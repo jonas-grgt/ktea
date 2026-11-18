@@ -47,6 +47,7 @@ All tables can be navigated using vi like bindings:
 ### Configuration
 
 All configuration is stored in `~/.config/ktea/config.yaml`
+(`$XDG_CONFIG_HOME/ktea/config.yaml` when `XDG_CONFIG_HOME` is set, on macOS too)
 
 All cluster configurations can be managed through the TUI even the initial one.
 
