@@ -499,7 +499,11 @@ func (m *Model) MarkMatches(filter *kadmin.Filter) {
 // metaInfo describes the record, key is its key as it is shown.
 func metaInfo(record *kadmin.ConsumerRecord, key string) string {
 	info := fmt.Sprintf("key: %s\ntimestamp: %s", key, record.Timestamp.Format(time.UnixDate))
-	if record.Payload.MessageType != "" {
+	switch record.Payload.MessageType {
+	case "":
+	case serdes.RawMessageType:
+		info += "\ntype: protobuf without schema\n(keys are field numbers)"
+	default:
 		info += "\ntype: " + record.Payload.MessageType
 	}
 	return info
