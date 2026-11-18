@@ -6,6 +6,7 @@ import (
 	"ktea/kadmin"
 	"ktea/keymap"
 	"ktea/kontext"
+	"ktea/serdes"
 	"ktea/styles"
 	"ktea/ui"
 	"ktea/ui/clipper"
@@ -33,6 +34,7 @@ var (
 	detailsNextRecord   = keymap.Define("details.next_record", "details", "n")
 	detailsPrevRecord   = keymap.Define("details.prev_record", "details", "p")
 	detailsProduce      = keymap.Define("details.produce", "details", "ctrl+p")
+	detailsProtobuf     = keymap.Define("details.protobuf_decoder", "details", "d")
 	detailsBack         = keymap.Define("details.back", "details", "esc")
 	detailsToggleFocus  = keymap.Define("details.toggle_focus", "details", "h", "left", "right")
 	detailsToggleSchema = keymap.Define("details.toggle_schema", "details", "tab")
@@ -74,8 +76,12 @@ type Model struct {
 	// filter is the search the records were found with, see MarkMatches
 	filter *kadmin.Filter
 	// matchLines are the lines of the payload with a match, matchIdx the one last jumped to, -1 for none
-	matchLines []int
-	matchIdx   int
+	matchLines    []int
+	matchIdx      int
+	protoDecoders *serdes.ProtobufDecoders
+	// compile compiles .proto files, replaceable for tests
+	compile    serdes.ProtoCompiler
+	protoModal *protoDecoderModal
 }
 
 type PayloadCopiedMsg struct {
@@ -107,13 +113,17 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	mainView := m.mainView(width, height)
 	sidebarView := m.sidebarView(ktx, width, height)
 
-	return ui.JoinVertical(
+	content := ui.JoinVertical(
 		lipgloss.Top,
 		notifierCmdbarView,
 		lipgloss.NewStyle().Render(lipgloss.JoinHorizontal(
 			lipgloss.Top,
 			m.border.View(mainView),
 			sidebarView)))
+	if m.protoModal != nil {
+		content = ui.Overlay(content, m.protoModal.View(ktx.WindowWidth), ktx.WindowWidth, ktx.AvailableHeight)
+	}
+	return content
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
@@ -127,10 +137,44 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	cmds = append(cmds, cmd)
 
 	switch msg := msg.(type) {
+	case protoDecoderClosedMsg:
+		m.protoModal = nil
+		return tea.Batch(cmds...)
+	case protoDecoderSavedMsg:
+		m.protoModal = nil
+		if cluster := m.config.ActiveCluster(); cluster != nil {
+			m.config.SetProtobufTopic(cluster.Name, msg.topic)
+		}
+		m.protoDecoders.SetTopic(msg.topic, msg.schema)
+		m.redecode()
+		m.notifierCmdbar.Notifier.ShowSuccessMsg("Protobuf decoder saved")
+		return tea.Batch(append(cmds, m.notifierCmdbar.Notifier.AutoHideCmd("record-details-page"))...)
+	case protoDecoderRemovedMsg:
+		m.protoModal = nil
+		if cluster := m.config.ActiveCluster(); cluster != nil {
+			m.config.DeleteProtobufTopic(cluster.Name, msg.topic)
+		}
+		m.protoDecoders.DeleteTopic(msg.topic)
+		m.redecode()
+		m.notifierCmdbar.Notifier.ShowSuccessMsg("Protobuf decoder removed")
+		return tea.Batch(append(cmds, m.notifierCmdbar.Notifier.AutoHideCmd("record-details-page"))...)
+	}
+
+	// the protobuf decoder modal captures all key presses while open
+	if m.protoModal != nil {
+		if _, ok := msg.(tea.KeyPressMsg); ok {
+			return m.protoModal.Update(msg)
+		}
+		cmds = append(cmds, m.protoModal.Update(msg))
+	}
+
+	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch {
 		case keymap.Matches(msg, detailsBack):
 			return m.navigator.ToCachedConsumptionPage()
+		case keymap.Matches(msg, detailsProtobuf):
+			m.openProtoModal()
 		case keymap.Matches(msg, detailsNextRecord):
 			cmds = m.handleNavigateToNext(cmds)
 		case keymap.Matches(msg, detailsPrevRecord):
@@ -391,14 +435,11 @@ func (m *Model) resetViews() {
 }
 
 func (m *Model) updateMetaInfo() {
-	key := m.record.Key
-	if key == "" {
-		key = "<null>"
-	}
+	key := "<null>"
 	if m.record.Key != "" {
-		key = ui.HighlightSpans(key, m.filter.KeySpans(key), false)
+		key = ui.HighlightSpans(m.record.Key, m.filter.KeySpans(m.record.Key), false)
 	}
-	m.metaInfo = fmt.Sprintf("key: %s\ntimestamp: %s", key, m.record.Timestamp.Format(time.UnixDate))
+	m.metaInfo = metaInfo(m.record, key)
 	if m.record.Err != nil {
 		m.err = m.record.Err
 		m.notifierCmdbar.Notifier.ShowError(m.record.Err)
@@ -455,6 +496,75 @@ func (m *Model) MarkMatches(filter *kadmin.Filter) {
 	}
 }
 
+// metaInfo describes the record, key is its key as it is shown.
+func metaInfo(record *kadmin.ConsumerRecord, key string) string {
+	info := fmt.Sprintf("key: %s\ntimestamp: %s", key, record.Timestamp.Format(time.UnixDate))
+	if record.Payload.MessageType != "" {
+		info += "\ntype: " + record.Payload.MessageType
+	}
+	return info
+}
+
+func keyOrNull(key string) string {
+	if key == "" {
+		return "<null>"
+	}
+	return key
+}
+
+func (m *Model) protoShortcut() statusbar.Shortcut {
+	return statusbar.Shortcut{Name: "Protobuf Decoder", Keybinding: keymap.Hint(detailsProtobuf)}
+}
+
+// topicName is the name of the topic of the records, empty when it is not known.
+func (m *Model) topicName() string {
+	if m.topic == nil {
+		return ""
+	}
+	return m.topic.Name
+}
+
+func (m *Model) openProtoModal() {
+	// decoders are configured per topic
+	if m.topic == nil {
+		return
+	}
+	var preselectedHeader string
+	if m.focus == headersViewFocus && len(m.record.Headers) > 0 {
+		preselectedHeader = m.record.Headers[m.headerKeyTable.Cursor()].Key
+	}
+	var protobufCfg *config.ProtobufConfig
+	if cluster := m.config.ActiveCluster(); cluster != nil {
+		protobufCfg = cluster.Protobuf
+	}
+	m.protoModal = newProtoDecoderModal(
+		m.topicName(),
+		m.record,
+		protobufCfg,
+		m.protoDecoders.Protoc(),
+		m.compile,
+		preselectedHeader,
+	)
+}
+
+// redecode decodes the records again after the protobuf decoder configuration changed.
+func (m *Model) redecode() {
+	records := make([]kadmin.ConsumerRecord, len(m.records))
+	for i, r := range m.records {
+		records[i] = r.RedecodeProtobuf(m.protoDecoders, m.topicName())
+	}
+	m.records = records
+
+	if m.recordIndex >= 0 && m.recordIndex < len(m.records) {
+		m.loadRecordAtIndex(m.recordIndex, nil)
+		return
+	}
+	record := m.record.RedecodeProtobuf(m.protoDecoders, m.topicName())
+	m.record = &record
+	m.resetViews()
+	m.updateMetaInfo()
+}
+
 func (m *Model) updatedFocussedArea(msg tea.Msg, cmds []tea.Cmd) []tea.Cmd {
 	// only update the component if no error is present
 	if m.err != nil {
@@ -478,8 +588,11 @@ func (m *Model) updatedFocussedArea(msg tea.Msg, cmds []tea.Cmd) []tea.Cmd {
 }
 
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	if m.protoModal != nil {
+		return m.protoModal.Shortcuts()
+	}
 	if m.err != nil {
-		return append([]statusbar.Shortcut{{"Go Back", keymap.Hint(detailsBack)}}, m.recordShortcuts()...)
+		return append([]statusbar.Shortcut{{"Go Back", keymap.Hint(detailsBack)}, m.protoShortcut()}, m.recordShortcuts()...)
 	}
 
 	whatToCopy := "Header Value"
@@ -494,6 +607,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{"Toggle Headers/Content", keymap.Hint(detailsToggleFocus)},
 		{"Go Back", keymap.Hint(detailsBack)},
 		{"Copy " + whatToCopy, keymap.Hint(detailsCopy)},
+		m.protoShortcut(),
 	}
 	// before the record navigation, the footer drops the last shortcuts when it is too narrow
 	if m.canJumpToMatch() {
@@ -576,13 +690,6 @@ func New(
 		notifierCmdBar.Notifier.ShowError(record.Err)
 	}
 
-	key := record.Key
-	if key == "" {
-		key = "<null>"
-	}
-
-	metaInfo := fmt.Sprintf("key: %s\ntimestamp: %s", key, record.Timestamp.Format(time.UnixDate))
-
 	cmdbar.BindNotificationHandler(notifierCmdBar, func(msg PayloadCopiedMsg, m *notifier.Model) (bool, tea.Cmd) {
 		m.ShowSuccessMsg("Payload copied")
 		return true, m.AutoHideCmd("record-details-page")
@@ -608,12 +715,7 @@ func New(
 		}
 	}
 
-	borderTitle := record.PayloadType()
-	b := border.New(
-		border.WithTabs(tabs...),
-		border.WithTitle("[ "+borderTitle+" ]"))
-
-	return &Model{
+	m := &Model{
 		matchIdx:       -1,
 		record:         record,
 		records:        records,
@@ -624,12 +726,18 @@ func New(
 		headerRows:     headerRows,
 		payload:        payload,
 		err:            err,
-		metaInfo:       metaInfo,
+		metaInfo:       metaInfo(record, keyOrNull(record.Key)),
 		clipWriter:     clipWriter,
 		notifierCmdbar: notifierCmdBar,
 		config:         ktx.Config(),
 		state:          recordView,
-		border:         b,
 		navigator:      navigator,
+		protoDecoders:  ktx.ProtoDecoders(),
+		compile:        serdes.CompileProtoDir,
 	}
+	// the payload type changes when navigating records or changing the protobuf decoder
+	m.border = border.New(
+		border.WithTabs(tabs...),
+		border.WithTitleFn(func() string { return "[ " + m.record.PayloadType() + " ]" }))
+	return m
 }

@@ -9,6 +9,7 @@ import (
 	"ktea/kcadmin"
 	"ktea/keymap"
 	"ktea/kontext"
+	"ktea/serdes"
 	"ktea/sradmin"
 	"ktea/styles"
 	"ktea/ui"
@@ -425,6 +426,10 @@ func (m *Model) recreateAdminClients(cluster *config.Cluster) error {
 		}
 	}
 	m.ka = ka
+
+	protoDecoders := serdes.NewProtobufDecoders(cluster.Protobuf)
+	m.ktx.SetProtoDecoders(protoDecoders)
+	m.ka.SetProtoDecoders(protoDecoders)
 
 	if cluster.HasSchemaRegistry() {
 		m.sra = sradmin.New(m.ktx.Config().ActiveCluster().SchemaRegistry)

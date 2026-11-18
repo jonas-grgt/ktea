@@ -29,7 +29,7 @@ func TestShortcutsFollowTheKeyBindings(t *testing.T) {
 	}))
 
 	newPage := func() *Model {
-		m, _ := New(testConfig(), kadmin.NewMockKadmin(), kadmin.ReadDetails{}, &kadmin.ListedTopic{}, false,
+		m, _ := New(testConfig(), kadmin.NewMockKadmin(), nil, kadmin.ReadDetails{}, &kadmin.ListedTopic{}, false,
 			tabs.NewMockTopicsTabNavigator())
 		return m.(*Model)
 	}
@@ -92,7 +92,7 @@ func TestShortcutsFollowTheKeyBindings(t *testing.T) {
 func TestBackKeyFollowsTheKeyBindings(t *testing.T) {
 	t.Cleanup(keymap.Reset)
 	newPage := func() *Model {
-		m, _ := New(testConfig(), kadmin.NewMockKadmin(), kadmin.ReadDetails{}, &kadmin.ListedTopic{}, false,
+		m, _ := New(testConfig(), kadmin.NewMockKadmin(), nil, kadmin.ReadDetails{}, &kadmin.ListedTopic{}, false,
 			tabs.NewMockTopicsTabNavigator())
 		page := m.(*Model)
 		page.Update(kadmin.EmptyTopicMsg{})

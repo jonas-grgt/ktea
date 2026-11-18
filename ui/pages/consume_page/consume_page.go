@@ -7,6 +7,7 @@ import (
 	"ktea/kadmin"
 	"ktea/keymap"
 	"ktea/kontext"
+	"ktea/serdes"
 	"ktea/styles"
 	"ktea/ui"
 	"ktea/ui/clipper"
@@ -57,6 +58,10 @@ type Model struct {
 	// cells caches the rows with their matches marked, for the width of the match column
 	cells      map[rowKey]matchCells
 	cellsWidth int
+	// protoDecoders decode protobuf records, decodedVersion is the version of their
+	// configuration the records were decoded with
+	protoDecoders  *serdes.ProtobufDecoders
+	decodedVersion uint64
 }
 
 // isStale reports whether msg belongs to a consumption that has been replaced
@@ -226,6 +231,8 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	}
 
 	switch msg := msg.(type) {
+	case ui.RegainedFocusMsg:
+		m.redecodeIfDecodersChanged()
 	case tea.KeyPressMsg:
 		if keymap.Matches(msg, keymap.RecordsBack) {
 			m.cancelConsumption()
@@ -367,6 +374,22 @@ func (m *Model) selectedRecord() *kadmin.ConsumerRecord {
 	}
 	record := m.recordForRow(m.rows[cursor])
 	return &record
+}
+
+// redecodeIfDecodersChanged decodes the records again when the protobuf decoder
+// configuration changed, e.g. in the record details page.
+func (m *Model) redecodeIfDecodersChanged() {
+	version := m.protoDecoders.Version()
+	if version == m.decodedVersion {
+		return
+	}
+	m.decodedVersion = version
+	// a new slice, as the records are shared with the record details page
+	records := make([]kadmin.ConsumerRecord, len(m.records))
+	for i, r := range m.records {
+		records[i] = r.RedecodeProtobuf(m.protoDecoders, m.readDetails.TopicName)
+	}
+	m.records = records
 }
 
 func (m *Model) recordForRow(row table.Row) kadmin.ConsumerRecord {
@@ -530,6 +553,7 @@ func (m *Model) Title() string {
 func New(
 	cfg *config.Config,
 	reader kadmin.RecordReader,
+	protoDecoders *serdes.ProtobufDecoders,
 	readDetails kadmin.ReadDetails,
 	topic *kadmin.ListedTopic,
 	openSearch bool,
@@ -546,6 +570,7 @@ func New(
 	m.config = cfg
 	m.clipWriter = clipper.New()
 	m.reader = reader
+	m.protoDecoders = protoDecoders
 	m.cmdBar = NewConsumptionCmdbar()
 	m.readDetails = readDetails
 	m.topic = topic
@@ -578,6 +603,7 @@ func (m *Model) startReading(details kadmin.ReadDetails) tea.Cmd {
 
 	m.readDetails = details
 	m.readStarted = true
+	m.decodedVersion = m.protoDecoders.Version()
 	m.source = nil
 	m.selected = nil
 	m.records = nil

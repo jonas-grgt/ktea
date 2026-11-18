@@ -14,7 +14,7 @@ import (
 func TestReboundSortKeyTogglesTheSortBar(t *testing.T) {
 	t.Cleanup(keymap.Reset)
 	require.NoError(t, keymap.Apply(map[string][]string{"records.sort": {"f8"}}))
-	page, _ := New(testConfig(), kadmin.NewMockKadmin(), kadmin.ReadDetails{}, &kadmin.ListedTopic{}, false,
+	page, _ := New(testConfig(), kadmin.NewMockKadmin(), nil, kadmin.ReadDetails{}, &kadmin.ListedTopic{}, false,
 		tabs.NewMockTopicsTabNavigator())
 	m := page.(*Model)
 

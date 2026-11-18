@@ -16,7 +16,7 @@ import (
 func TestProduceFromTheRecordsList(t *testing.T) {
 	topic := &kadmin.ListedTopic{Name: "orders", PartitionCount: 3}
 	newPage := func() *Model {
-		page, _ := New(testConfig(), kadmin.NewMockKadmin(), kadmin.NewDefaultReadDetails(topic), topic, false,
+		page, _ := New(testConfig(), kadmin.NewMockKadmin(), nil, kadmin.NewDefaultReadDetails(topic), topic, false,
 			tabs.NewMockTopicsTabNavigator())
 		m := page.(*Model)
 		var records []kadmin.ConsumerRecord
@@ -65,7 +65,7 @@ func TestProduceFromTheRecordsList(t *testing.T) {
 	})
 
 	t.Run("C-p works without records", func(t *testing.T) {
-		page, _ := New(testConfig(), kadmin.NewMockKadmin(), kadmin.NewDefaultReadDetails(topic), topic, false,
+		page, _ := New(testConfig(), kadmin.NewMockKadmin(), nil, kadmin.NewDefaultReadDetails(topic), topic, false,
 			tabs.NewMockTopicsTabNavigator())
 		page.Update(kadmin.EmptyTopicMsg{})
 

@@ -27,7 +27,7 @@ func newStartedMsg() *kadmin.ReadingStartedMsg {
 
 func newReadingPage() *Model {
 	topic := &kadmin.ListedTopic{Name: "orders", PartitionCount: 1}
-	page, _ := New(testConfig(), &recordingReader{}, kadmin.NewDefaultReadDetails(topic), topic, false, tabs.NewMockTopicsTabNavigator())
+	page, _ := New(testConfig(), &recordingReader{}, nil, kadmin.NewDefaultReadDetails(topic), topic, false, tabs.NewMockTopicsTabNavigator())
 	return page.(*Model)
 }
 
