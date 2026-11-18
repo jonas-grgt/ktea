@@ -23,7 +23,7 @@ import (
 func TestRecordPreview(t *testing.T) {
 	newPage := func() *Model {
 		topic := &kadmin.ListedTopic{Name: "orders", PartitionCount: 1}
-		page, _ := New(testConfig(), kadmin.NewMockKadmin(), kadmin.NewDefaultReadDetails(topic), topic, false, tabs.NewMockTopicsTabNavigator())
+		page, _ := New(testConfig(), kadmin.NewMockKadmin(), nil, kadmin.NewDefaultReadDetails(topic), topic, false, tabs.NewMockTopicsTabNavigator())
 		m := page.(*Model)
 		now := time.Now()
 		m.Update(kadmin.ConsumerRecordReceived{Records: []kadmin.ConsumerRecord{

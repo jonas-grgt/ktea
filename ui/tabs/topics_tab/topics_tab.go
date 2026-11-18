@@ -119,6 +119,7 @@ func (m *Model) ToConsumePage(msg tabs.ConsumePageDetails) tea.Cmd {
 	m.active, cmd = consume_page.New(
 		m.ktx.Config(),
 		m.ka,
+		m.ktx.ProtoDecoders(),
 		msg.ReadDetails,
 		msg.Topic,
 		msg.OpenSearch,

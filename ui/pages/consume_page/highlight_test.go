@@ -21,7 +21,7 @@ func pageWithRecords(t *testing.T, filter *kadmin.Filter, records ...kadmin.Cons
 	topic := &kadmin.ListedTopic{Name: "orders", PartitionCount: 1}
 	details := kadmin.NewDefaultReadDetails(topic)
 	details.Filter = filter
-	page, _ := New(testConfig(), kadmin.NewMockKadmin(), details, topic, false, tabs.NewMockTopicsTabNavigator())
+	page, _ := New(testConfig(), kadmin.NewMockKadmin(), nil, details, topic, false, tabs.NewMockTopicsTabNavigator())
 	m := page.(*Model)
 	m.Update(&kadmin.ReadingStartedMsg{})
 	m.Update(kadmin.ConsumerRecordReceived{Records: records})
