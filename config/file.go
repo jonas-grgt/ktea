@@ -66,6 +66,11 @@ func configPath() string {
 	return filepath.Join(configDir(), "config.yaml")
 }
 
+// KeymapPath is the file with the key bindings, see the keymap package.
+func KeymapPath() string {
+	return filepath.Join(configDir(), "keymap.yaml")
+}
+
 // ThemesDir is where user themes live, one <name>.yaml per theme.
 func ThemesDir() string {
 	return filepath.Join(configDir(), "themes")

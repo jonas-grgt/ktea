@@ -5,6 +5,7 @@ import (
 	"ktea/ccloud"
 	"ktea/config"
 	"ktea/kadmin"
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/sradmin"
 	"ktea/ui"
@@ -19,6 +20,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+)
+
+var (
+	actionBack   = keymap.Define("clusters.back", "clusters", "esc")
+	actionCreate = keymap.Define("clusters.create", "clusters", "ctrl+n")
+	actionEdit   = keymap.Define("clusters.edit", "clusters", "ctrl+e")
 )
 
 type state int
@@ -58,8 +65,8 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 
 	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "esc":
+		switch {
+		case keymap.Matches(msg, actionBack):
 			if m.escGoesBack {
 				return m.active.Update(msg)
 			}
@@ -68,12 +75,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				return m.toAddClusterPage()
 			}
 			return nil
-		case "ctrl+n":
+		case keymap.Matches(msg, actionCreate):
 			if _, ok := m.active.(*clusters_page.Model); ok {
 				// the key is not passed on, it would move the selection of the add cluster page
 				return m.toAddClusterPage()
 			}
-		case "ctrl+e":
+		case keymap.Matches(msg, actionEdit):
 			if clustersPage, ok := m.active.(*clusters_page.Model); ok {
 				clusterName := clustersPage.SelectedCluster()
 				selectedCluster := m.ktx.Config().FindClusterByName(*clusterName)

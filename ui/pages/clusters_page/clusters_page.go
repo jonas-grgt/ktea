@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"ktea/config"
 	"ktea/kadmin"
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/styles"
 	"ktea/ui"
@@ -22,6 +23,8 @@ import (
 	"sort"
 	"strings"
 )
+
+var actionSwitch = keymap.Define("clusters.switch", "clusters", "enter")
 
 type Model struct {
 	table         *table.Model
@@ -76,12 +79,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			return ClusterSwitchedMsg{activeCluster}
 		})
 	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "f2":
+		switch {
+		case keymap.Matches(msg, cmdbar.ActionDelete):
 			if !m.cmdBar.IsFocussed() && m.SelectedCluster() != nil {
 				return m.confirmDelete(*m.SelectedCluster())
 			}
-		case "enter":
+		case keymap.Matches(msg, actionSwitch):
 			if !m.cmdBar.IsFocussed() {
 				cmds = append(cmds, func() tea.Msg {
 					cluster := m.ktx.Config().FindClusterByName(*m.SelectedCluster())
@@ -132,7 +135,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		return m.confirm.Shortcuts()
 	}
 	return []statusbar.Shortcut{
-		{"Switch Cluster", "enter"},
+		{"Switch Cluster", keymap.Hint(actionSwitch)},
 		{"Edit", "C-e"},
 		{"Delete", "F2"},
 		{"Create", "C-n"},

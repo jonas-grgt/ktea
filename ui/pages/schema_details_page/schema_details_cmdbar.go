@@ -2,6 +2,7 @@ package schema_details_page
 
 import (
 	tea "charm.land/bubbletea/v2"
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/sradmin"
 	"ktea/ui"
@@ -9,6 +10,8 @@ import (
 	"ktea/ui/components/notifier"
 	"strconv"
 )
+
+var actionDeleteVersion = keymap.Define("schema_details.delete", "schema_details", "f2")
 
 type CmdBar struct {
 	notifierWidget cmdbar.CmdBar

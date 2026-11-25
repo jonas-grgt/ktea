@@ -6,11 +6,19 @@ import (
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
 	"ktea/kadmin"
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/styles"
 	"ktea/ui"
 	"ktea/ui/components/notifier"
 	"ktea/ui/tabs"
+)
+
+var (
+	actionSearch  = keymap.Define("topic_configs.search", "topic_configs", "/")
+	actionEdit    = keymap.Define("topic_configs.edit", "topic_configs", "e")
+	actionBack    = keymap.Define("topic_configs.back", "topic_configs", "esc")
+	actionConfirm = keymap.Define("topic_configs.confirm", "topic_configs", "enter")
 )
 
 type state int
@@ -55,11 +63,11 @@ func (m *CmdBarModel) Update(msg tea.Msg) (tea.Msg, tea.Cmd) {
 	case spinner.TickMsg:
 		return nil, m.notifier.Update(msg)
 	case tea.KeyPressMsg:
-		if msg.String() == "/" {
+		if keymap.Matches(msg, actionSearch) {
 			m.state = SEARCHING
 			m.searchInput.Focus()
 			return nil, nil
-		} else if msg.String() == "esc" {
+		} else if keymap.Matches(msg, actionBack) {
 			if m.state == SEARCHING {
 				m.searchInput = newSearchInput()
 			}
@@ -69,7 +77,7 @@ func (m *CmdBarModel) Update(msg tea.Msg) (tea.Msg, tea.Cmd) {
 				return nil, m.navigator.ToTopicsPage(false)
 			}
 			return nil, nil
-		} else if msg.String() == "enter" {
+		} else if keymap.Matches(msg, actionConfirm) {
 			if m.state == SEARCHING {
 				if m.GetSearchTerm() == "" {
 					m.state = HIDDEN
