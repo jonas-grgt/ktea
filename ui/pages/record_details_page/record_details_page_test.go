@@ -43,7 +43,7 @@ func TestRecordDetailsPage(t *testing.T) {
 
 		assert.Equal(t, mainViewFocus, m.focus)
 
-		m.Update(tests.Key('h'))
+		m.Update(tests.Key(tea.KeyLeft))
 
 		assert.Equal(t, headersViewFocus, m.focus)
 
@@ -153,7 +153,7 @@ func TestRecordDetailsPage(t *testing.T) {
 
 			assert.Contains(t, shortcuts, statusbar.Shortcut{
 				Name:       "Toggle Record/Schema",
-				Keybinding: "<tab>",
+				Keybinding: "tab",
 			})
 		})
 
@@ -395,7 +395,7 @@ func TestRecordDetailsPage(t *testing.T) {
 
 		m.View(tests.NewKontext(), tests.Renderer)
 
-		m.Update(tests.Key('h'))
+		m.Update(tests.Key(tea.KeyLeft))
 		m.Update(tests.Key(tea.KeyDown))
 		m.Update(tests.Key(tea.KeyDown))
 
@@ -446,7 +446,7 @@ func TestRecordDetailsPage(t *testing.T) {
 
 		m.View(tests.NewKontext(), tests.Renderer)
 
-		m.Update(tests.Key('h'))
+		m.Update(tests.Key(tea.KeyLeft))
 		m.Update(tests.Key(tea.KeyDown))
 		m.Update(tests.Key(tea.KeyDown))
 

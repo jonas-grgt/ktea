@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"ktea/config"
 	"ktea/kadmin"
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/styles"
 	"ktea/ui"
@@ -176,33 +177,34 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		if msg.String() == "esc" {
 			m.cancelConsumption()
 			return m.navigator.ToTopicsPage(false)
-		} else if (msg.String() == "/" || msg.String() == "ctrl+f") && !m.cmdBar.IsFocussed() {
-			m.search = newSearchModal(m.topic, m.readDetails, msg.String() == "ctrl+f")
+		} else if (keymap.Matches(msg, keymap.RecordsSearch) || keymap.Matches(msg, keymap.RecordsSearchExtended)) && !m.cmdBar.IsFocussed() {
+			m.search = newSearchModal(m.topic, m.readDetails, keymap.Matches(msg, keymap.RecordsSearchExtended))
 			return nil
-		} else if (msg.String() == "p" || msg.String() == "P") && m.canChangePreview() {
+		} else if keymap.Matches(msg, keymap.RecordsTogglePreview) && m.canChangePreview() {
 			settings := m.config.RecordsPreview
-			if msg.String() == "p" {
-				settings.Hidden = !settings.Hidden
-			} else if settings.AtBottom() {
+			settings.Hidden = !settings.Hidden
+			m.config.SetRecordsPreview(settings)
+			return nil
+		} else if keymap.Matches(msg, keymap.RecordsMovePreview) && m.canChangePreview() {
+			settings := m.config.RecordsPreview
+			if settings.AtBottom() {
 				settings.Position = config.PreviewRight
 			} else {
 				settings.Position = config.PreviewBottom
 			}
 			// a hidden preview is shown again when its position changes
-			if msg.String() == "P" {
-				settings.Hidden = false
-			}
+			settings.Hidden = false
 			m.config.SetRecordsPreview(settings)
 			return nil
-		} else if msg.String() == "c" && m.canCopy() {
+		} else if keymap.Matches(msg, keymap.RecordsCopy) && m.canCopy() {
 			record := m.selectedRecord()
 			m.preview.copied(record, m.clipWriter.Write(copyablePayload(record)))
 			return nil
-		} else if msg.String() == "f2" {
+		} else if keymap.Matches(msg, keymap.RecordsEndConsume) {
 			m.cancelConsumption()
 			m.consuming = false
 			cmds = append(cmds, ui.PublishMsg(kadmin.ConsumptionEndedMsg{}))
-		} else if msg.String() == "enter" {
+		} else if keymap.Matches(msg, keymap.RecordsOpen) {
 			if !m.cmdBar.IsFocussed() {
 				if len(m.records) > 0 {
 					selectedRow := m.rows[m.table.Cursor()]
@@ -415,7 +417,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 func (m *Model) withCopyShortcut(shortcuts []statusbar.Shortcut) []statusbar.Shortcut {
 	var extra []statusbar.Shortcut
 	if m.canCopy() {
-		extra = append(extra, statusbar.Shortcut{Name: "Copy Record", Keybinding: "c"})
+		extra = append(extra, statusbar.Shortcut{Name: "Copy Record", Keybinding: keymap.Hint(keymap.RecordsCopy)})
 	}
 	if m.canChangePreview() {
 		toggle, position := "Hide Preview", "Preview at Bottom"
@@ -426,8 +428,8 @@ func (m *Model) withCopyShortcut(shortcuts []statusbar.Shortcut) []statusbar.Sho
 			position = "Preview on Right"
 		}
 		extra = append(extra,
-			statusbar.Shortcut{Name: toggle, Keybinding: "p"},
-			statusbar.Shortcut{Name: position, Keybinding: "P"})
+			statusbar.Shortcut{Name: toggle, Keybinding: keymap.Hint(keymap.RecordsTogglePreview)},
+			statusbar.Shortcut{Name: position, Keybinding: keymap.Hint(keymap.RecordsMovePreview)})
 	}
 	if len(extra) == 0 {
 		return shortcuts
@@ -451,7 +453,7 @@ func New(
 ) (pages.Page, tea.Cmd) {
 	m := &Model{}
 
-	t := table.New(
+	t := ktable.NewTable(
 		table.WithFocused(true),
 		table.WithStyles(styles.Table.Styles),
 	)

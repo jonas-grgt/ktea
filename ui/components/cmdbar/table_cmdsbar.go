@@ -1,12 +1,26 @@
 package cmdbar
 
 import (
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/ui"
 	"ktea/ui/components/statusbar"
 
 	tea "charm.land/bubbletea/v2"
 )
+
+var (
+	actionSearch = keymap.Define("cmdbar.search", "cmdbar", "/")
+	// ActionDelete opens the delete confirmation of the selected row on the pages with a table.
+	ActionDelete = keymap.Define("cmdbar.delete", "cmdbar", "f2")
+	actionSort   = keymap.Define("cmdbar.sort", "cmdbar", "f3")
+)
+
+// SearchHint is the key that opens the search, e.g. "/".
+func SearchHint() string { return keymap.Hint(actionSearch) }
+
+// DeleteHint is the key that opens the delete confirmation, e.g. "F2".
+func DeleteHint() string { return keymap.Hint(ActionDelete) }
 
 type TableCmdsBar struct {
 	notifierCBar     CmdBar
@@ -52,10 +66,10 @@ func (m *TableCmdsBar) Update(msg tea.Msg) (tea.Msg, tea.Cmd) {
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "/":
+		switch {
+		case keymap.Matches(msg, actionSearch):
 			return m.handleSlash(msg)
-		case "f3":
+		case keymap.Matches(msg, actionSort):
 			if m.sortByCBar != nil {
 				return m.handleF3(msg)
 			}

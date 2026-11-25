@@ -3,6 +3,7 @@ package configs_page
 import (
 	"fmt"
 	"ktea/kadmin"
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/styles"
 	"ktea/ui"
@@ -64,7 +65,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		if m.cmdBar.IsLoading() {
 			return nil
 		}
-		if msg.String() == "e" && !m.cmdBar.IsFocused() {
+		if keymap.Matches(msg, actionEdit) && !m.cmdBar.IsFocused() {
 			if row := m.table.SelectedRow(); row != nil {
 				m.edit = newEditModal(m.topic, row[0], row[1])
 			}
@@ -129,9 +130,9 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		return m.edit.Shortcuts()
 	}
 	return []statusbar.Shortcut{
-		{"Search", "/"},
-		{"Edit", "e"},
-		{"Go Back", "esc"},
+		{"Search", keymap.Hint(actionSearch)},
+		{"Edit", keymap.Hint(actionEdit)},
+		{"Go Back", keymap.Hint(actionBack)},
 	}
 }
 
@@ -143,7 +144,7 @@ func New(configUpdater kadmin.ConfigUpdater, topicConfigLister kadmin.TopicConfi
 	m := &Model{}
 	m.cmdBar = NewCmdBar(topicConfigLister, topic, navigator)
 	m.updater = configUpdater
-	t := table.New(
+	t := ktable.NewTable(
 		table.WithStyles(styles.Table.Styles),
 	)
 	m.table = &t

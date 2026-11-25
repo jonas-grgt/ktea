@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"ktea/config"
 	"ktea/kadmin"
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/styles"
 	"ktea/ui"
@@ -24,6 +25,16 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+)
+
+// Actions of the record view.
+var (
+	detailsCopy         = keymap.Define("details.copy", "details", "c")
+	detailsNextRecord   = keymap.Define("details.next_record", "details", "ctrl+n")
+	detailsPrevRecord   = keymap.Define("details.prev_record", "details", "ctrl+p")
+	detailsBack         = keymap.Define("details.back", "details", "esc")
+	detailsToggleFocus  = keymap.Define("details.toggle_focus", "details", "left", "right")
+	detailsToggleSchema = keymap.Define("details.toggle_schema", "details", "tab")
 )
 
 type focus bool
@@ -108,21 +119,21 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "esc":
+		switch {
+		case keymap.Matches(msg, detailsBack):
 			return m.navigator.ToCachedConsumptionPage()
-		case "ctrl+n":
+		case keymap.Matches(msg, detailsNextRecord):
 			cmds = m.handleNavigateToNext(cmds)
-		case "ctrl+p":
+		case keymap.Matches(msg, detailsPrevRecord):
 			cmds = m.handleNavigateToPrev(cmds)
-		case "h", "left", "right":
+		case keymap.Matches(msg, detailsToggleFocus):
 			if len(m.record.Headers) >= 1 {
 				m.focus = !m.focus
 				m.border.Focused = m.focus == mainViewFocus
 			}
-		case "c":
+		case keymap.Matches(msg, detailsCopy):
 			cmds = m.handleCopy(cmds)
-		case "tab":
+		case keymap.Matches(msg, detailsToggleSchema):
 			if m.record.Payload.Schema != "" && m.focus == mainViewFocus {
 				m.state = !m.state
 				m.border.NextTab()
@@ -388,21 +399,21 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 	if m.err == nil {
 		shortcuts := []statusbar.Shortcut{
 			{"Toggle Headers/Content", "h/left/right"},
-			{"Go Back", "esc"},
-			{"Copy " + whatToCopy, "c"},
+			{"Go Back", keymap.Hint(detailsBack)},
+			{"Copy " + whatToCopy, keymap.Hint(detailsCopy)},
 		}
 
 		if len(m.records) > 1 {
 			shortcuts = append(shortcuts, []statusbar.Shortcut{
-				{"Next Record", "ctrl+n"},
-				{"Prev Record", "ctrl+p"},
+				{"Next Record", keymap.Hint(detailsNextRecord)},
+				{"Prev Record", keymap.Hint(detailsPrevRecord)},
 			}...)
 		}
 
 		if m.config.ActiveCluster().HasSchemaRegistry() && m.focus == mainViewFocus {
 			shortcuts = append(shortcuts, statusbar.Shortcut{
 				Name:       "Toggle Record/Schema",
-				Keybinding: "<tab>",
+				Keybinding: keymap.Hint(detailsToggleSchema),
 			})
 		}
 
@@ -410,7 +421,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 	}
 
 	return []statusbar.Shortcut{
-		{"Go Back", "esc"},
+		{"Go Back", keymap.Hint(detailsBack)},
 	}
 }
 
