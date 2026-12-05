@@ -472,6 +472,52 @@ func TestCreateCluster(t *testing.T) {
 		}, msgs[0].(kadmin.MockConnectionCheckedMsg).Cluster)
 	})
 
+	t.Run("Transport TLS verified against system CAs and Auth Method AWS_MSK_IAM", func(t *testing.T) {
+		// given
+		page, _ := createClusterPage(withContext(tests.NewKontext()))
+		kb := tests.NewKeyboard(page)
+		// and: name is entered
+		kb.Type("TST").Enter()
+		// and: select Color
+		kb.Enter()
+		// and: host is entered
+		kb.Type("localhost:9098").Enter()
+		// and: transport TLS
+		kb.Down().Enter()
+		// and: verification broker cert
+		kb.Enter()
+		// and: CA Cert path is left empty (system CAs)
+		kb.Enter()
+		// and: skip client cert (optional)
+		kb.Enter()
+		// and: skip client key (optional)
+		kb.Enter()
+		// and: Auth Method AWS_MSK_IAM
+		kb.Down().Down().Down().Down().Enter()
+		// and: region is entered
+		kb.Type("eu-west-1").Enter()
+		// and: profile is entered
+		kb.Type("dev").Enter()
+
+		msgs := kb.Submit()
+
+		// then
+		assert.Len(t, msgs, 1)
+		assert.IsType(t, kadmin.MockConnectionCheckedMsg{}, msgs[0])
+		// and
+		cluster := msgs[0].(kadmin.MockConnectionCheckedMsg).Cluster
+		assert.Equal(t, config.TLSConfig{
+			Enable:     true,
+			SkipVerify: false,
+			CACertPath: "",
+		}, cluster.TLSConfig)
+		assert.Equal(t, config.SASLConfig{
+			AuthMethod: config.AuthMethodAWSMSKIAM,
+			AWSRegion:  "eu-west-1",
+			AWSProfile: "dev",
+		}, cluster.SASLConfig)
+	})
+
 	t.Run("Display notification when cluster has been created", func(t *testing.T) {
 		// given
 		page, _ := createClusterPage()
@@ -803,6 +849,115 @@ func TestClusterForm(t *testing.T) {
 				assert.Contains(t, render, "> Plaintext")
 				assert.Contains(t, render, "┃ > NONE")
 			})
+		})
+
+		t.Run("selecting AWS_MSK_IAM displays region and profile fields", func(t *testing.T) {
+			// given
+			ktx := tests.NewKontext()
+			page, _ := createClusterPage(withContext(ktx))
+			kb := tests.NewKeyboard(page)
+			// and: name is entered
+			kb.Type("TST").Enter()
+			// and: select Color
+			kb.Enter()
+			// and: Host is entered
+			kb.Type("localhost:9098").Enter()
+			// and: Transport Plaintext
+			kb.Enter()
+			// and: Auth Method SASL_PLAINTEXT shows the username and password fields
+			kb.Down()
+			assert.Contains(t, ansi.Strip(page.View(ktx, tests.Renderer)), "SASL username")
+			// when: Auth Method AWS_MSK_IAM
+			kb.Down().Down().Down()
+
+			// then
+			render := ansi.Strip(page.View(ktx, tests.Renderer))
+			assert.Contains(t, render, "AWS_MSK_IAM")
+			assert.Contains(t, render, "AWS region")
+			assert.Contains(t, render, "AWS profile (optional)")
+			assert.NotContains(t, render, "SASL username")
+			assert.NotContains(t, render, "SASL password")
+		})
+
+		t.Run("AWS_MSK_IAM requires TLS transport", func(t *testing.T) {
+			// given
+			page, ktx := createClusterPage(withContext(tests.NewKontext()))
+			kb := tests.NewKeyboard(page)
+			// and: name is entered
+			kb.Type("TST").Enter()
+			// and: select Color
+			kb.Enter()
+			// and: Host is entered
+			kb.Type("localhost:9098").Enter()
+			// and: Transport Plaintext
+			kb.Enter()
+
+			// when: Auth Method AWS_MSK_IAM is selected
+			kb.Down().Down().Down().Down().Enter()
+
+			// then
+			render := ansi.Strip(page.View(ktx, tests.Renderer))
+			assert.Contains(t, render, "AWS_MSK_IAM requires TLS transport")
+		})
+
+		t.Run("editing an MSK IAM cluster without a TLS block selects TLS", func(t *testing.T) {
+			cluster := config.Cluster{
+				Name:             "msk",
+				Color:            styles.ColorGreen,
+				BootstrapServers: []string{"localhost:9098"},
+				TLSConfig:        config.TLSConfig{Enable: false, CACertPath: "/stale/ca.pem"},
+				SASLConfig: config.SASLConfig{
+					AuthMethod: config.AuthMethodAWSMSKIAM,
+					AWSRegion:  "eu-west-1",
+				},
+			}
+
+			m, _ := createEditClusterPage(withClusterToEdit(&cluster))
+
+			assert.Equal(t, transportOptionTLS, m.cFormValues.transportOption)
+			assert.Equal(t, verificationOptionBroker, m.cFormValues.verificationOption)
+			assert.Empty(t, m.cFormValues.brokerCACertPath, "a disabled TLS block is ignored")
+		})
+
+		t.Run("AWS region must be a valid region code", func(t *testing.T) {
+			for _, region := range []string{"EU-WEST-1", "eu west 1", "eu-west"} {
+				t.Run(region, func(t *testing.T) {
+					assert.Error(t, validateAWSRegion(region))
+				})
+			}
+			for _, region := range []string{"eu-west-1", "us-gov-west-1", " ap-southeast-3 ", "eusc-de-east-1"} {
+				t.Run(region, func(t *testing.T) {
+					assert.NoError(t, validateAWSRegion(region))
+				})
+			}
+		})
+
+		t.Run("AWS region and profile are stored trimmed", func(t *testing.T) {
+			// given
+			page, _ := createClusterPage(withContext(tests.NewKontext()))
+			kb := tests.NewKeyboard(page)
+			kb.Type("TST").Enter()
+			kb.Enter()
+			kb.Type("localhost:9098").Enter()
+			// and: transport TLS, verify against system CAs, no client cert/key
+			kb.Down().Enter()
+			kb.Enter()
+			kb.Enter()
+			kb.Enter()
+			kb.Enter()
+			// and: Auth Method AWS_MSK_IAM
+			kb.Down().Down().Down().Down().Enter()
+
+			// when: region and profile have stray whitespace
+			kb.Type(" eu-west-1 ").Enter()
+			kb.Type(" dev ").Enter()
+			msgs := kb.Submit()
+
+			// then
+			assert.Len(t, msgs, 1)
+			sasl := msgs[0].(kadmin.MockConnectionCheckedMsg).Cluster.SASLConfig
+			assert.Equal(t, "eu-west-1", sasl.AWSRegion)
+			assert.Equal(t, "dev", sasl.AWSProfile)
 		})
 
 		t.Run("filling all SASL fields creates cluster", func(t *testing.T) {

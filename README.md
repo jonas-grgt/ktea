@@ -239,6 +239,20 @@ to add one.
 - None (no authentication)
 - SASL 
     - Plaintext
+    - SCRAM-SHA-256 / SCRAM-SHA-512
+- AWS MSK IAM (`AWS_MSK_IAM`), signed with the default AWS credential chain or a named profile.
+  MSK IAM listeners (port 9098) require TLS, so ktea always connects over TLS for this method.
+  Without a `tls` block (or with `enable: false`) the broker certificate is verified against the system CAs.
+  `awsRegion` may be omitted when the profile or `AWS_REGION` sets a region.
+
+```yaml
+      sasl:
+          authMethod: AWS_MSK_IAM
+          awsRegion: eu-west-1 # optional when the profile sets a region
+          awsProfile: dev # optional
+      tls:
+          enable: true # no caCertPath: the system CAs are used
+```
 
 ## Features
 

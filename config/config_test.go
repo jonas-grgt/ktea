@@ -505,3 +505,35 @@ func TestConfig(t *testing.T) {
 		assert.Nil(t, cluster)
 	})
 }
+
+func TestToCluster(t *testing.T) {
+	details := RegistrationDetails{
+		Name:       "prd",
+		Host:       "localhost:9092",
+		Username:   userJohn,
+		Password:   pwdJohn,
+		AWSRegion:  "eu-west-1",
+		AWSProfile: "dev",
+	}
+
+	tests := []struct {
+		method AuthMethod
+		want   SASLConfig
+	}{
+		{AuthMethodNone, SASLConfig{AuthMethod: AuthMethodNone}},
+		{AuthMethodSASLPlaintext, SASLConfig{AuthMethod: AuthMethodSASLPlaintext, Username: userJohn, Password: pwdJohn}},
+		{AuthMethodSASLSCRAMSHA256, SASLConfig{AuthMethod: AuthMethodSASLSCRAMSHA256, Username: userJohn, Password: pwdJohn}},
+		{AuthMethodSASLSCRAMSHA512, SASLConfig{AuthMethod: AuthMethodSASLSCRAMSHA512, Username: userJohn, Password: pwdJohn}},
+		{AuthMethodAWSMSKIAM, SASLConfig{AuthMethod: AuthMethodAWSMSKIAM, AWSRegion: "eu-west-1", AWSProfile: "dev"}},
+		// an unknown method keeps its name instead of silently becoming no auth
+		{"UNKNOWN", SASLConfig{AuthMethod: "UNKNOWN"}},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.method), func(t *testing.T) {
+			d := details
+			d.AuthMethod = tt.method
+
+			assert.Equal(t, tt.want, ToCluster(d).SASLConfig)
+		})
+	}
+}
