@@ -57,9 +57,12 @@ func TestClientCredentialsTokenProvider(t *testing.T) {
 }
 
 func TestToSaramaCfgOAuthBearer(t *testing.T) {
-	cfg := ToSaramaCfg(&config.Cluster{
+	cfg, err := ToSaramaCfg(&config.Cluster{
 		SASLConfig: config.SASLConfig{AuthMethod: config.AuthMethodSASLOAuthBearer},
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !cfg.Net.SASL.Enable || cfg.Net.SASL.Mechanism != "OAUTHBEARER" || cfg.Net.SASL.TokenProvider == nil {
 		t.Errorf("OAUTHBEARER not configured: %+v", cfg.Net.SASL)
 	}
