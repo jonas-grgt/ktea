@@ -17,6 +17,7 @@ import (
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"github.com/jonas-grgt/ktea/ui/tabs"
 	"reflect"
+	"regexp"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -44,10 +45,10 @@ type formState int
 type Option func(m *Model)
 
 const (
-	authMethodNone          authSelection = 0
-	authMethodSaslPlaintext authSelection = 1
-	authMethodSaslScram     authSelection = 2
-	authMethodNotSelected   authSelection = 3
+	// which credential fields the selected auth method adds to the form
+	authFieldsNone     authSelection = 0
+	authFieldsUserPass authSelection = 1
+	authFieldsAwsIam   authSelection = 2
 
 	none              formState       = 6
 	loading           formState       = 7
@@ -58,30 +59,29 @@ const (
 )
 
 type Model struct {
-	navigator                                 tabs.ClustersTabNavigator
-	form                                      *huh.Form // the active form
-	formState                                 formState
-	srForm                                    *huh.Form
-	cForm                                     *huh.Form
-	cFormValues                               *clusterFormValues
-	clusterToEdit                             *config.Cluster
-	isEditing                                 bool
-	notifierCmdBar                            *cmdbar.NotifierCmdBar
-	ktx                                       *kontext.ProgramKtx
-	clusterRegisterer                         config.ClusterRegisterer
-	kConnChecker                              kadmin.ConnChecker
-	srConnChecker                             sradmin.ConnChecker
-	authSelState                              authSelection
-	transportOption                           transportOption
-	verificationOption                        verificationOption
-	preEditName                               *string
-	shortcuts                                 []statusbar.Shortcut
-	title                                     string
-	border                                    *border.Model
-	kcModel                                   *UpsertKcModel
-	hasVerificationStatePreviouslyNotSelected bool
-	validateCert                              kadmin.CertValidationFunc
-	clusterSaved                              bool
+	navigator          tabs.ClustersTabNavigator
+	form               *huh.Form // the active form
+	formState          formState
+	srForm             *huh.Form
+	cForm              *huh.Form
+	cFormValues        *clusterFormValues
+	clusterToEdit      *config.Cluster
+	isEditing          bool
+	notifierCmdBar     *cmdbar.NotifierCmdBar
+	ktx                *kontext.ProgramKtx
+	clusterRegisterer  config.ClusterRegisterer
+	kConnChecker       kadmin.ConnChecker
+	srConnChecker      sradmin.ConnChecker
+	authSelState       authSelection
+	transportOption    transportOption
+	verificationOption verificationOption
+	preEditName        *string
+	shortcuts          []statusbar.Shortcut
+	title              string
+	border             *border.Model
+	kcModel            *UpsertKcModel
+	validateCert       kadmin.CertValidationFunc
+	clusterSaved       bool
 }
 
 type transportOption string
@@ -112,6 +112,8 @@ type clusterFormValues struct {
 	clientKeyPath        string
 	username             string
 	password             string
+	awsRegion            string
+	awsProfile           string
 	srURL                string
 	srUsername           string
 	srPassword           string
@@ -199,7 +201,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		case keymap.Matches(msg, actionReset):
 			m.cFormValues = &clusterFormValues{}
 			if activeTab == cTab {
-				m.authSelState = authMethodNone
+				m.authSelState = authFieldsNone
 				m.transportOption = transportOptionNotSelected
 				m.verificationOption = verificationOptionNotSelected
 				m.cForm = m.createCForm()
@@ -333,31 +335,12 @@ func (m *Model) updateClusterTab() (tea.Cmd, bool) {
 
 	m.updateVO()
 
-	if !m.cFormValues.selectedSASLAuthMethod() &&
-		(m.authSelState == authMethodSaslPlaintext || m.authSelState == authMethodSaslScram) {
-		// if SASL authentication mode was previously selected and switched back to none
+	if fields := m.cFormValues.authFields(); fields != m.authSelState {
+		// the selected auth method needs different credential fields
+		m.authSelState = fields
 		m.cForm = m.createCForm()
 		m.form = m.cForm
-		if m.cFormValues.selectedTLSTransportOption() {
-			if m.cFormValues.selectedBrokerVerificationOption() {
-				m.nextField(8)
-			} else {
-				m.nextField(7)
-			}
-		} else {
-			m.nextField(4)
-		}
-		m.authSelState = authMethodNone
-	} else if m.cFormValues.selectedSASLAuthMethod() &&
-		(m.authSelState == authMethodNotSelected || m.authSelState == authMethodNone) {
-		// SASL authentication mode selected and previously nothing or none auth mode was selected
-		m.cForm = m.createCForm()
-		m.form = m.cForm
-		if m.cFormValues.authMethod == config.AuthMethodSASLPlaintext {
-			m.authSelState = authMethodSaslPlaintext
-		} else {
-			m.authSelState = authMethodSaslScram
-		}
+		// move focus back to the auth method field
 		if m.cFormValues.selectedTLSTransportOption() {
 			if m.cFormValues.selectedBrokerVerificationOption() {
 				m.nextField(8)
@@ -386,7 +369,6 @@ func (m *Model) updateTransportOption() {
 
 		m.verificationOption = verificationOptionNotSelected
 		m.cFormValues.verificationOption = verificationOptionNotSelected
-		m.hasVerificationStatePreviouslyNotSelected = true
 
 		m.cForm = m.createCForm()
 		m.form = m.cForm
@@ -396,15 +378,16 @@ func (m *Model) updateTransportOption() {
 
 func (m *Model) updateVO() {
 	if m.cFormValues.selectedBrokerVerificationOption() && m.verificationOption != verificationOptionBroker {
+		// verification got its default because TLS was just selected: keep
+		// focus on transport. Otherwise the user changed it: keep focus there.
+		focus := 4
+		if m.prevSelNoVO() {
+			focus = 3
+		}
 		m.cForm = m.createCForm()
 		m.form = m.cForm
 		m.verificationOption = verificationOptionBroker
-		m.nextField(3)
-		if m.hasVerificationStatePreviouslyNotSelected {
-			m.hasVerificationStatePreviouslyNotSelected = false
-		} else {
-			m.nextField(1)
-		}
+		m.nextField(focus)
 	} else if !m.cFormValues.selectedBrokerVerificationOption() && m.verificationOption == verificationOptionBroker {
 		m.cForm = m.createCForm()
 		m.form = m.cForm
@@ -505,10 +488,8 @@ func (m *Model) getRegistrationDetails() config.RegistrationDetails {
 		}
 	}
 
-	var authMethod config.AuthMethod
-	if m.cFormValues.selectedSASLAuthMethod() {
-		authMethod = m.cFormValues.authMethod
-	} else {
+	authMethod := m.cFormValues.authMethod
+	if m.cFormValues.authFields() == authFieldsNone {
 		authMethod = config.AuthMethodNone
 	}
 
@@ -521,6 +502,8 @@ func (m *Model) getRegistrationDetails() config.RegistrationDetails {
 		TLSConfig:  m.cFormValues.toTLSConfig(),
 		Username:   m.cFormValues.username,
 		Password:   m.cFormValues.password,
+		AWSRegion:  strings.TrimSpace(m.cFormValues.awsRegion),
+		AWSProfile: strings.TrimSpace(m.cFormValues.awsProfile),
 	}
 	if m.cFormValues.schemaRegistryEnabled() {
 		details.SchemaRegistry = &config.SchemaRegistryDetails{
@@ -544,10 +527,17 @@ func (m *Model) getRegistrationDetails() config.RegistrationDetails {
 	return details
 }
 
-func (cv *clusterFormValues) selectedSASLAuthMethod() bool {
-	return cv.authMethod == config.AuthMethodSASLPlaintext ||
-		cv.authMethod == config.AuthMethodSASLSCRAMSHA256 ||
-		cv.authMethod == config.AuthMethodSASLSCRAMSHA512
+func (cv *clusterFormValues) authFields() authSelection {
+	switch cv.authMethod {
+	case config.AuthMethodSASLPlaintext,
+		config.AuthMethodSASLSCRAMSHA256,
+		config.AuthMethodSASLSCRAMSHA512:
+		return authFieldsUserPass
+	case config.AuthMethodAWSMSKIAM:
+		return authFieldsAwsIam
+	default:
+		return authFieldsNone
+	}
 }
 
 func (cv *clusterFormValues) schemaRegistryEnabled() bool {
@@ -570,6 +560,32 @@ func (m *Model) nextField(count int) {
 	for i := 0; i < count; i++ {
 		m.form.NextField()
 	}
+}
+
+// awsRegionPattern matches region codes such as eu-west-1, us-gov-west-1 or eusc-de-east-1.
+var awsRegionPattern = regexp.MustCompile(`^[a-z]{2,}(-[a-z]+)+-[0-9]+$`)
+
+// validateAWSRegion checks the region the MSK IAM token is signed for. A
+// malformed region signs for a host the broker does not accept, which only
+// shows up later as an authentication failure.
+func validateAWSRegion(v string) error {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return errors.New("AWS region cannot be empty")
+	}
+	if !awsRegionPattern.MatchString(v) {
+		return fmt.Errorf("%q is not an AWS region, expected e.g. eu-west-1", v)
+	}
+	return nil
+}
+
+// validateOptionalCert accepts an empty path, in which case the system CAs
+// are used to verify the server certificate.
+func (m *Model) validateOptionalCert(certFile string) error {
+	if certFile == "" {
+		return nil
+	}
+	return m.validateCert(certFile)
 }
 
 func (m *Model) createCForm() *huh.Form {
@@ -641,15 +657,9 @@ func (m *Model) createCForm() *huh.Form {
 	if m.cFormValues.selectedBrokerVerificationOption() {
 		caCert := huh.NewInput().
 			Value(&m.cFormValues.brokerCACertPath).
-			Title("Path to Broker CA Certificate").
+			Title("Path to Broker CA Certificate (optional, defaults to system CAs)").
 			Placeholder("/path/to/ca.pem").
-			Validate(func(certFile string) error {
-				if certFile == "" {
-					return errors.New("broker CA Certificate Path cannot be empty")
-				}
-
-				return m.validateCert(certFile)
-			})
+			Validate(m.validateOptionalCert)
 		clusterFields = append(clusterFields, caCert)
 	}
 
@@ -673,11 +683,28 @@ func (m *Model) createCForm() *huh.Form {
 			huh.NewOption("SASL_PLAINTEXT", config.AuthMethodSASLPlaintext),
 			huh.NewOption("SASL_SCRAM_SHA256", config.AuthMethodSASLSCRAMSHA256),
 			huh.NewOption("SASL_SCRAM_SHA512", config.AuthMethodSASLSCRAMSHA512),
-		)
+			huh.NewOption("AWS_MSK_IAM", config.AuthMethodAWSMSKIAM),
+		).
+		Validate(func(v config.AuthMethod) error {
+			if v == config.AuthMethodAWSMSKIAM && !m.cFormValues.selectedTLSTransportOption() {
+				return errors.New("AWS_MSK_IAM requires TLS transport")
+			}
+			return nil
+		})
 
 	clusterFields = append(clusterFields, auth)
 
-	if m.cFormValues.selectedSASLAuthMethod() {
+	switch m.cFormValues.authFields() {
+	case authFieldsAwsIam:
+		region := huh.NewInput().
+			Value(&m.cFormValues.awsRegion).
+			Title("AWS region").
+			Validate(validateAWSRegion)
+		profile := huh.NewInput().
+			Value(&m.cFormValues.awsProfile).
+			Title("AWS profile (optional)")
+		clusterFields = append(clusterFields, region, profile)
+	case authFieldsUserPass:
 		username := huh.NewInput().
 			Value(&m.cFormValues.username).
 			Title("SASL username")
@@ -734,14 +761,9 @@ func (m *Model) createSrForm() *huh.Form {
 		if m.cFormValues.srVerificationOption == verificationOptionBroker {
 			caCert := huh.NewInput().
 				Value(&m.cFormValues.srCACertPath).
-				Title("Path to CA Certificate").
+				Title("Path to CA Certificate (optional, defaults to system CAs)").
 				Placeholder("/path/to/ca.pem").
-				Validate(func(certFile string) error {
-					if certFile == "" {
-						return errors.New("CA Certificate Path cannot be empty")
-					}
-					return m.validateCert(certFile)
-				})
+				Validate(m.validateOptionalCert)
 			fields = append(fields, caCert)
 		}
 
@@ -871,15 +893,10 @@ func NewCreateClusterPage(
 
 	model.clusterRegisterer = registerer
 
-	model.authSelState = authMethodNotSelected
+	model.authSelState = model.cFormValues.authFields()
 	model.transportOption = transportOptionNotSelected
 	model.verificationOption = verificationOptionNotSelected
-	model.hasVerificationStatePreviouslyNotSelected = true
 	model.formState = none
-
-	if model.cFormValues.selectedSASLAuthMethod() {
-		model.authSelState = authMethodSaslPlaintext
-	}
 
 	for _, option := range options {
 		option(&model)
@@ -907,7 +924,8 @@ func NewEditClusterPage(
 	formValues.authMethod = cluster.SASLConfig.AuthMethod
 	formValues.username = cluster.SASLConfig.Username
 	formValues.password = cluster.SASLConfig.Password
-	formValues.authMethod = cluster.SASLConfig.AuthMethod
+	formValues.awsRegion = cluster.SASLConfig.AWSRegion
+	formValues.awsProfile = cluster.SASLConfig.AWSProfile
 	if cluster.TLSConfig.Enable {
 		formValues.transportOption = transportOptionTLS
 		if cluster.TLSConfig.SkipVerify {
@@ -918,6 +936,10 @@ func NewEditClusterPage(
 		}
 		formValues.clientCertPath = cluster.TLSConfig.ClientCert
 		formValues.clientKeyPath = cluster.TLSConfig.ClientKey
+	} else if cluster.SASLConfig.AuthMethod == config.AuthMethodAWSMSKIAM {
+		// MSK IAM implies TLS verified against the system CAs, see kadmin.ToSaramaCfg
+		formValues.transportOption = transportOptionTLS
+		formValues.verificationOption = verificationOptionBroker
 	} else {
 		formValues.transportOption = transportOptionPlaintext
 	}
@@ -987,16 +1009,8 @@ func NewEditClusterPage(
 	)
 
 	model.clusterRegisterer = registerer
-	model.authSelState = authMethodNotSelected
+	model.authSelState = model.cFormValues.authFields()
 	model.formState = none
-
-	if model.cFormValues.selectedSASLAuthMethod() {
-		if model.cFormValues.authMethod == config.AuthMethodSASLPlaintext {
-			model.authSelState = authMethodSaslPlaintext
-		} else {
-			model.authSelState = authMethodSaslScram
-		}
-	}
 
 	for _, o := range options {
 		o(&model)
