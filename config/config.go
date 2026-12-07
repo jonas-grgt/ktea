@@ -15,12 +15,17 @@ const (
 	AuthMethodSASLPlaintext   AuthMethod = "SASL_PLAINTEXT"
 	AuthMethodSASLSCRAMSHA256 AuthMethod = "SASL_SCRAM_SHA256"
 	AuthMethodSASLSCRAMSHA512 AuthMethod = "SASL_SCRAM_SHA512"
+	AuthMethodAWSMSKIAM       AuthMethod = "AWS_MSK_IAM"
 )
 
 type SASLConfig struct {
 	Username   string     `yaml:"username"`
 	Password   string     `yaml:"password"`
 	AuthMethod AuthMethod `yaml:"authMethod"`
+	// AWSRegion is the region of the MSK cluster. When empty, the region of the AWS profile (or AWS_REGION) is used.
+	AWSRegion string `yaml:"awsRegion,omitempty"`
+	// AWSProfile is optional, when empty the default AWS credential chain is used.
+	AWSProfile string `yaml:"awsProfile,omitempty"`
 }
 
 type SchemaRegistryConfig struct {
@@ -101,6 +106,8 @@ type RegistrationDetails struct {
 	NewName              *string
 	Username             string
 	Password             string
+	AWSRegion            string
+	AWSProfile           string
 	SchemaRegistry       *SchemaRegistryDetails
 	KafkaConnectClusters []KafkaConnectClusterDetails
 }
@@ -198,16 +205,22 @@ func ToCluster(details RegistrationDetails) Cluster {
 		TLSConfig:        details.TLSConfig,
 	}
 
-	if details.AuthMethod == AuthMethodSASLPlaintext || details.AuthMethod == AuthMethodSASLSCRAMSHA256 || details.AuthMethod == AuthMethodSASLSCRAMSHA512 {
+	// keep only the credentials that belong to the auth method
+	switch details.AuthMethod {
+	case AuthMethodSASLPlaintext, AuthMethodSASLSCRAMSHA256, AuthMethodSASLSCRAMSHA512:
 		cluster.SASLConfig = SASLConfig{
+			AuthMethod: details.AuthMethod,
 			Username:   details.Username,
 			Password:   details.Password,
-			AuthMethod: details.AuthMethod,
 		}
-	} else if details.AuthMethod == AuthMethodNone {
+	case AuthMethodAWSMSKIAM:
 		cluster.SASLConfig = SASLConfig{
 			AuthMethod: details.AuthMethod,
+			AWSRegion:  details.AWSRegion,
+			AWSProfile: details.AWSProfile,
 		}
+	default:
+		cluster.SASLConfig = SASLConfig{AuthMethod: details.AuthMethod}
 	}
 
 	if details.SchemaRegistry != nil {

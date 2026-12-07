@@ -98,7 +98,10 @@ func TestSaramaKadminWithMTLS(t *testing.T) {
 			},
 		}
 
-		cfg := ToSaramaCfg(cluster)
+		cfg, err := ToSaramaCfg(cluster)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		if !cfg.Net.TLS.Enable {
 			t.Fatal("Expected TLS to be enabled")
@@ -137,7 +140,10 @@ func TestSaramaKadminWithMTLS(t *testing.T) {
 			},
 		}
 
-		cfg := ToSaramaCfg(cluster)
+		cfg, err := ToSaramaCfg(cluster)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		if !cfg.Net.TLS.Enable {
 			t.Fatal("Expected TLS to be enabled")
@@ -151,7 +157,7 @@ func TestSaramaKadminWithMTLS(t *testing.T) {
 			t.Fatalf("Expected 0 certificates, got %d", len(cfg.Net.TLS.Config.Certificates))
 		}
 
-		_, err := NewSaramaKadmin(cluster)
+		_, err = NewSaramaKadmin(cluster)
 		if err != nil {
 			t.Fatalf("Failed to connect with TLS: %v", err)
 		}

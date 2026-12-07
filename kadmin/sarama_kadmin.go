@@ -69,7 +69,9 @@ type ConnCheckErrMsg struct {
 	Err error
 }
 
-func ToSaramaCfg(cluster *config.Cluster) *sarama.Config {
+const netTimeout = 5 * time.Second
+
+func ToSaramaCfg(cluster *config.Cluster) (*sarama.Config, error) {
 	cfg := sarama.NewConfig()
 	cfg.Producer.Return.Successes = true
 	cfg.Producer.RequiredAcks = sarama.WaitForAll
@@ -103,14 +105,21 @@ func ToSaramaCfg(cluster *config.Cluster) *sarama.Config {
 
 		cfg.Net.TLS.Enable = true
 		cfg.Net.TLS.Config = tlsConfig
+	} else if cluster.SASLConfig.AuthMethod == config.AuthMethodAWSMSKIAM {
+		// MSK IAM listeners only accept TLS, so IAM implies TLS verified
+		// against the system CAs. The settings of a disabled TLS block are ignored.
+		cfg.Net.TLS.Enable = true
+		cfg.Net.TLS.Config = &tls.Config{}
 	}
 
-	if cluster.SASLConfig.AuthMethod == config.AuthMethodSASLPlaintext {
+	switch cluster.SASLConfig.AuthMethod {
+	case "", config.AuthMethodNone:
+	case config.AuthMethodSASLPlaintext:
 		cfg.Net.SASL.Enable = true
 		cfg.Net.SASL.Mechanism = sarama.SASLTypePlaintext
 		cfg.Net.SASL.User = cluster.SASLConfig.Username
 		cfg.Net.SASL.Password = cluster.SASLConfig.Password
-	} else if cluster.SASLConfig.AuthMethod == config.AuthMethodSASLSCRAMSHA256 {
+	case config.AuthMethodSASLSCRAMSHA256:
 		cfg.Net.SASL.Enable = true
 		cfg.Net.SASL.Mechanism = sarama.SASLTypeSCRAMSHA256
 		cfg.Net.SASL.User = cluster.SASLConfig.Username
@@ -118,7 +127,7 @@ func ToSaramaCfg(cluster *config.Cluster) *sarama.Config {
 		cfg.Net.SASL.SCRAMClientGeneratorFunc = func() sarama.SCRAMClient {
 			return &XDGSCRAMClient{HashGeneratorFcn: SHA256}
 		}
-	} else if cluster.SASLConfig.AuthMethod == config.AuthMethodSASLSCRAMSHA512 {
+	case config.AuthMethodSASLSCRAMSHA512:
 		cfg.Net.SASL.Enable = true
 		cfg.Net.SASL.Mechanism = sarama.SASLTypeSCRAMSHA512
 		cfg.Net.SASL.User = cluster.SASLConfig.Username
@@ -126,18 +135,34 @@ func ToSaramaCfg(cluster *config.Cluster) *sarama.Config {
 		cfg.Net.SASL.SCRAMClientGeneratorFunc = func() sarama.SCRAMClient {
 			return &XDGSCRAMClient{HashGeneratorFcn: SHA512}
 		}
+	case config.AuthMethodAWSMSKIAM:
+		cfg.Net.SASL.Enable = true
+		cfg.Net.SASL.Mechanism = sarama.SASLTypeOAuth
+		cfg.Net.SASL.TokenProvider = &mskIAMTokenProvider{
+			region:  cluster.SASLConfig.AWSRegion,
+			profile: cluster.SASLConfig.AWSProfile,
+			// signing runs inside the SASL handshake, keep it within the network budget
+			timeout: netTimeout,
+		}
+	default:
+		return nil, fmt.Errorf("cluster %q has unknown authMethod %q", cluster.Name, cluster.SASLConfig.AuthMethod)
 	}
 
-	cfg.Net.DialTimeout = 5 * time.Second
-	cfg.Net.ReadTimeout = 5 * time.Second
-	cfg.Net.WriteTimeout = 5 * time.Second
+	cfg.Net.DialTimeout = netTimeout
+	cfg.Net.ReadTimeout = netTimeout
+	cfg.Net.WriteTimeout = netTimeout
 
-	return cfg
+	return cfg, nil
 }
 
 func NewSaramaKadmin(cluster *config.Cluster) (Kadmin, error) {
-	cfg := ToSaramaCfg(cluster)
-
+	cfg, err := ToSaramaCfg(cluster)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkTokenProvider(cfg); err != nil {
+		return nil, err
+	}
 	client, err := sarama.NewClient(cluster.BootstrapServers, cfg)
 	if err != nil {
 		return nil, err
@@ -169,9 +194,12 @@ func CheckKafkaConnectivity(cluster *config.Cluster) tea.Msg {
 	connectedChan := make(chan bool)
 	errChan := make(chan error)
 
-	cfg := ToSaramaCfg(cluster)
-
-	go doCheckConnectivity(cluster.BootstrapServers, cfg, errChan, connectedChan)
+	cfg, err := ToSaramaCfg(cluster)
+	if err != nil {
+		go func() { errChan <- err }()
+	} else {
+		go doCheckConnectivity(cluster.BootstrapServers, cfg, errChan, connectedChan)
+	}
 
 	return ConnCheckStartedMsg{
 		Cluster:   cluster,
@@ -182,6 +210,10 @@ func CheckKafkaConnectivity(cluster *config.Cluster) tea.Msg {
 
 func doCheckConnectivity(servers []string, config *sarama.Config, errChan chan error, connectedChan chan bool) {
 	MaybeIntroduceLatency()
+	if err := checkTokenProvider(config); err != nil {
+		errChan <- err
+		return
+	}
 	c, err := sarama.NewClient(servers, config)
 	if err != nil {
 		errChan <- err
