@@ -5,18 +5,127 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"ktea/config"
 	"ktea/kadmin"
+	"ktea/kontext"
 	"ktea/sradmin"
 	"ktea/styles"
 	"ktea/tests"
 	"ktea/ui/components/statusbar"
+	"ktea/ui/pages/add_cluster_page"
+	"ktea/ui/pages/ccloud_cluster_page"
 	"ktea/ui/pages/clusters_page"
+	"ktea/ui/pages/create_cluster_page"
+	"os/exec"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 )
 
+// withConfluentCLI pretends the Confluent CLI is installed or not.
+func withConfluentCLI(t *testing.T, installed bool) {
+	orig := lookPath
+	t.Cleanup(func() { lookPath = orig })
+	lookPath = func(string) (string, error) {
+		if installed {
+			return "/usr/local/bin/confluent", nil
+		}
+		return "", exec.ErrNotFound
+	}
+}
+
+// enter presses enter and feeds the resulting form messages back until another page opens.
+// The commands of the new page are not run, the confluent cloud page would run the CLI.
+func enter(tab *Model) {
+	page := tab.active
+	cmd := tab.Update(tests.Key(tea.KeyEnter))
+	for i := 0; i < 3 && cmd != nil && tab.active == page; i++ {
+		cmd = tab.Update(cmd())
+	}
+}
+
+func TestAddCluster(t *testing.T) {
+	withConfluentCLI(t, true)
+	noClusters := func() *kontext.ProgramKtx {
+		return tests.NewKontext(tests.WithConfig(&config.Config{Clusters: []config.Cluster{}}))
+	}
+
+	t.Run("without clusters asks how to add the first one", func(t *testing.T) {
+		ktx := noClusters()
+		tab, _ := New(ktx, kadmin.MockConnChecker, sradmin.MockConnChecker, statusbar.New())
+
+		render := ansi.Strip(tab.View(ktx, tests.Renderer))
+
+		assert.Contains(t, render, "How do you want to add the cluster?")
+		assert.Contains(t, render, "Manually")
+		assert.Contains(t, render, "Confluent Cloud")
+	})
+
+	t.Run("manually opens the create cluster form", func(t *testing.T) {
+		ktx := noClusters()
+		tab, _ := New(ktx, kadmin.MockConnChecker, sradmin.MockConnChecker, statusbar.New())
+		tab.View(ktx, tests.Renderer)
+
+		enter(tab)
+
+		assert.IsType(t, &create_cluster_page.Model{}, tab.active)
+	})
+
+	t.Run("confluent cloud opens the confluent cloud page", func(t *testing.T) {
+		ktx := noClusters()
+		tab, _ := New(ktx, kadmin.MockConnChecker, sradmin.MockConnChecker, statusbar.New())
+		tab.View(ktx, tests.Renderer)
+
+		tab.Update(tests.Key(tea.KeyDown))
+		enter(tab)
+
+		assert.IsType(t, &ccloud_cluster_page.Model{}, tab.active)
+	})
+
+	t.Run("esc on the create cluster form goes back to choosing without clusters", func(t *testing.T) {
+		ktx := noClusters()
+		tab, _ := New(ktx, kadmin.MockConnChecker, sradmin.MockConnChecker, statusbar.New())
+		tab.View(ktx, tests.Renderer)
+		enter(tab)
+
+		tab.Update(tests.Key(tea.KeyEsc))
+
+		assert.IsType(t, &add_cluster_page.Model{}, tab.active)
+	})
+
+	t.Run("c-n on the clusters page asks how to add the cluster", func(t *testing.T) {
+		ktx := tests.NewKontext(tests.WithConfig(&config.Config{Clusters: []config.Cluster{{
+			Name:             "prd",
+			Active:           true,
+			BootstrapServers: []string{"localhost:9092"},
+		}}}))
+		tab, _ := New(ktx, kadmin.MockConnChecker, sradmin.MockConnChecker, statusbar.New())
+		tab.View(ktx, tests.Renderer)
+
+		tab.Update(tests.Ctrl('n'))
+
+		render := ansi.Strip(tab.View(ktx, tests.Renderer))
+		assert.Contains(t, render, "How do you want to add the cluster?")
+		assert.Contains(t, render, "> Manually", "c-n is not passed on to the select")
+	})
+
+	t.Run("without the confluent CLI c-n opens the create cluster form", func(t *testing.T) {
+		withConfluentCLI(t, false)
+		ktx := tests.NewKontext(tests.WithConfig(&config.Config{Clusters: []config.Cluster{{
+			Name:             "prd",
+			Active:           true,
+			BootstrapServers: []string{"localhost:9092"},
+		}}}))
+		tab, _ := New(ktx, kadmin.MockConnChecker, sradmin.MockConnChecker, statusbar.New())
+		tab.View(ktx, tests.Renderer)
+
+		tab.Update(tests.Ctrl('n'))
+
+		assert.IsType(t, &create_cluster_page.Model{}, tab.active)
+	})
+}
+
 func TestClustersTab(t *testing.T) {
+	withConfluentCLI(t, false)
 	ktx := tests.NewKontext()
 	t.Run("When no cluster exists, open create new form", func(t *testing.T) {
 		// given

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -35,11 +34,12 @@ func ExecRunner(binary string) Runner {
 	}
 }
 
-// Login runs `confluent login` interactively.
-func Login(binary string) error {
-	cmd := exec.Command(binary, "login")
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	return cmd.Run()
+// Binary is the Confluent CLI executable.
+const Binary = "confluent"
+
+// LoginCmd is `confluent login`, to be run interactively in the terminal.
+func LoginCmd() *exec.Cmd {
+	return exec.Command(Binary, "login")
 }
 
 type Environment struct {

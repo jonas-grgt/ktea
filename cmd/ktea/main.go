@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"image/color"
-	"ktea/ccloud"
 	"ktea/config"
 	"ktea/kadmin"
 	"ktea/kcadmin"
@@ -81,6 +80,8 @@ type Model struct {
 	termBg, termFg color.Color
 	painted        bool
 	quitting       bool
+	// addConfluentCluster opens the Confluent Cloud page once the config is loaded
+	addConfluentCluster bool
 }
 
 // RetryClusterConnectionMsg is an internal Msg
@@ -254,14 +255,25 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmd := m.boostrapUI(msg.Config.ActiveCluster())
 			cmds = append(cmds, cmd)
 
-			m.tabs.GoToTab(topicsTabLbl)
+			if m.addConfluentCluster {
+				m.tabs.GoToTab(clustersTabLbl)
+				m.tabCtrl = m.clustersTabCtrl
+				cmds = append(cmds, m.clustersTabCtrl.ToCCloudClusterPage())
+			} else {
+				m.tabs.GoToTab(topicsTabLbl)
+			}
 
 			return m, tea.Batch(cmds...)
 		} else {
 			m.statusbar = statusbar.New()
-			tCtrl, cmd := clusters_tab.New(m.ktx, kadmin.CheckKafkaConnectivity, sradmin.CheckSchemaRegistryConn, m.statusbar)
-			m.tabCtrl = tCtrl
+			var cmd tea.Cmd
+			// kept, otherwise the next message recreates the tab losing its page
+			m.clustersTabCtrl, cmd = clusters_tab.New(m.ktx, kadmin.CheckKafkaConnectivity, sradmin.CheckSchemaRegistryConn, m.statusbar)
+			m.tabCtrl = m.clustersTabCtrl
 			m.tabs = tab.New(clustersTab, settingsTab)
+			if m.addConfluentCluster {
+				cmd = tea.Batch(cmd, m.clustersTabCtrl.ToCCloudClusterPage())
+			}
 			return m, cmd
 		}
 
@@ -430,12 +442,10 @@ func NewModel(
 }
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "confluent" {
-		if err := ccloud.Run(config.New(config.NewDefaultIO())); err != nil {
-			fmt.Fprintln(os.Stderr, "ktea:", err)
-			os.Exit(1)
-		}
-		return
+	addConfluentCluster := len(os.Args) > 1 && os.Args[1] == "confluent"
+	if addConfluentCluster {
+		// parse the flags following the subcommand
+		os.Args = append(os.Args[:1], os.Args[2:]...)
 	}
 
 	var (
@@ -443,7 +453,7 @@ func main() {
 		plainFontsParam bool
 	)
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Usage:\n  ktea [flags]\n  ktea confluent    add a Confluent Cloud cluster using the Confluent CLI\n\nFlags:\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage:\n  ktea [flags]\n  ktea confluent [flags]    start by adding a Confluent Cloud cluster using the Confluent CLI\n\nFlags:\n")
 		flag.PrintDefaults()
 	}
 	flag.Var(&debugParam, "debug", "enable debug logging: --debug writes ./debug.log, --debug=PATH writes to PATH\n(a directory gets PATH/debug.log); --debug PATH with a space is not supported")
@@ -472,6 +482,7 @@ func main() {
 		model.termBg = bg
 		model.isDark = tea.BackgroundColorMsg{Color: bg}.IsDark()
 	}
+	model.addConfluentCluster = addConfluentCluster
 	p := tea.NewProgram(model)
 
 	if debugParam.enabled {
