@@ -1,7 +1,6 @@
 package ccloud
 
 import (
-	"bytes"
 	"errors"
 	"ktea/config"
 	"strings"
@@ -105,21 +104,15 @@ func TestKeyDescription(t *testing.T) {
 	assert.Equal(t, "ktea 2026-11-18 14:05:07", KeyDescription(time.Date(2026, 11, 18, 14, 5, 7, 0, time.UTC)))
 }
 
-func TestWizardApply(t *testing.T) {
-	now := time.Date(2026, 11, 18, 14, 5, 7, 0, time.UTC)
+func TestSave(t *testing.T) {
 	sr := &SchemaRegistry{ID: "lsrc-1", EndpointURL: "https://psrc-1.confluent.cloud"}
-	s := setup{
-		env:      Environment{ID: "env-1", Name: "prod"},
-		cluster:  KafkaCluster{ID: "lkc-1", Name: "orders", Endpoint: "SASL_SSL://pkc-1.confluent.cloud:9092"},
-		name:     "orders-prod",
-		color:    "#00FF00",
-		sr:       sr,
-		activate: true,
-	}
-	newWizard := func(fake *fakeCLI, cfg *config.Config) (*Wizard, *bytes.Buffer) {
-		config.NewInMemoryConfigIO(cfg)
-		out := &bytes.Buffer{}
-		return &Wizard{cli: NewCLI(fake.run), cfg: cfg, now: func() time.Time { return now }, out: out}, out
+	s := Setup{
+		Env:            Environment{ID: "env-1", Name: "prod"},
+		Cluster:        KafkaCluster{ID: "lkc-1", Name: "orders", Endpoint: "SASL_SSL://pkc-1.confluent.cloud:9092"},
+		Name:           "orders-prod",
+		Color:          "#00FF00",
+		SchemaRegistry: sr,
+		Description:    "ktea 2026-11-18 14:05:07",
 	}
 	keys := func() *fakeCLI {
 		return &fakeCLI{responses: map[string]string{
@@ -127,24 +120,26 @@ func TestWizardApply(t *testing.T) {
 			"api-key create --resource lsrc-1": `{"api_key": "SR-KEY", "api_secret": "SR-SECRET"}`,
 		}}
 	}
+	newConfig := func(clusters ...config.Cluster) *config.Config {
+		cfg := &config.Config{Clusters: clusters}
+		config.NewInMemoryConfigIO(cfg)
+		return cfg
+	}
 
-	t.Run("creates api keys and adds the active cluster", func(t *testing.T) {
+	t.Run("creates api keys and adds the cluster", func(t *testing.T) {
 		fake := keys()
-		cfg := &config.Config{Clusters: []config.Cluster{{Name: "local", Active: true}}}
-		w, out := newWizard(fake, cfg)
+		cfg := newConfig(config.Cluster{Name: "local", Active: true})
 
-		require.NoError(t, w.apply(s))
+		saved, err := Save(NewCLI(fake.run), s, cfg)
 
+		require.NoError(t, err)
 		assert.Equal(t, []string{
 			"api-key create --resource lkc-1 --environment env-1 --description ktea 2026-11-18 14:05:07 --output json",
 			"api-key create --resource lsrc-1 --environment env-1 --description ktea 2026-11-18 14:05:07 --output json",
 		}, fake.calls)
-		cluster := cfg.FindClusterByName("orders-prod")
-		require.NotNil(t, cluster)
-		assert.Equal(t, config.Cluster{
+		expected := config.Cluster{
 			Name:             "orders-prod",
 			Color:            "#00FF00",
-			Active:           true,
 			BootstrapServers: []string{"pkc-1.confluent.cloud:9092"},
 			SASLConfig: config.SASLConfig{
 				Username:   "KAFKA-KEY",
@@ -157,24 +152,27 @@ func TestWizardApply(t *testing.T) {
 				Password: "SR-SECRET",
 			},
 			TLSConfig: config.TLSConfig{Enable: true},
-		}, *cluster)
-		assert.False(t, cfg.FindClusterByName("local").Active)
-		assert.NotContains(t, out.String(), "SECRET")
+		}
+		assert.Equal(t, expected, *cfg.FindClusterByName("orders-prod"))
+		assert.Equal(t, expected, *saved.Registered.Cluster)
+		assert.NoError(t, saved.SchemaRegistryErr)
+		assert.True(t, cfg.FindClusterByName("local").Active, "the active cluster is unchanged")
 	})
 
 	t.Run("updates an existing cluster keeping its kafka connect clusters", func(t *testing.T) {
-		cfg := &config.Config{Clusters: []config.Cluster{{
+		cfg := newConfig(config.Cluster{
 			Name:                 "orders-prod",
 			Active:               true,
 			KafkaConnectClusters: []config.KafkaConnectConfig{{Name: "connect", Url: "https://connect"}},
-		}}}
-		w, _ := newWizard(keys(), cfg)
+		})
 		noSR := s
-		noSR.sr = nil
+		noSR.SchemaRegistry = nil
 
-		require.NoError(t, w.apply(noSR))
+		_, err := Save(NewCLI(keys().run), noSR, cfg)
 
+		require.NoError(t, err)
 		require.Len(t, cfg.Clusters, 1)
+		assert.True(t, cfg.Clusters[0].Active)
 		assert.Equal(t, "KAFKA-KEY", cfg.Clusters[0].SASLConfig.Username)
 		assert.Nil(t, cfg.Clusters[0].SchemaRegistry)
 		assert.Equal(t, []config.KafkaConnectConfig{{Name: "connect", Url: "https://connect"}}, cfg.Clusters[0].KafkaConnectClusters)
@@ -183,22 +181,23 @@ func TestWizardApply(t *testing.T) {
 	t.Run("skips the schema registry when its api key can not be created", func(t *testing.T) {
 		fake := keys()
 		fake.errs = map[string]error{"api-key create --resource lsrc-1": errors.New("forbidden")}
-		cfg := &config.Config{}
-		w, out := newWizard(fake, cfg)
+		cfg := newConfig()
 
-		require.NoError(t, w.apply(s))
+		saved, err := Save(NewCLI(fake.run), s, cfg)
 
+		require.NoError(t, err)
 		assert.Nil(t, cfg.FindClusterByName("orders-prod").SchemaRegistry)
-		assert.Contains(t, out.String(), "Skipping Schema Registry: forbidden")
+		assert.ErrorContains(t, saved.SchemaRegistryErr, "forbidden")
 	})
 
 	t.Run("does not change the config when the kafka api key can not be created", func(t *testing.T) {
 		fake := keys()
 		fake.errs = map[string]error{"api-key create --resource lkc-1": errors.New("forbidden")}
-		cfg := &config.Config{}
-		w, _ := newWizard(fake, cfg)
+		cfg := newConfig()
 
-		assert.ErrorContains(t, w.apply(s), "forbidden")
+		_, err := Save(NewCLI(fake.run), s, cfg)
+
+		assert.ErrorContains(t, err, "forbidden")
 		assert.Empty(t, cfg.Clusters)
 	})
 }

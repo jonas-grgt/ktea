@@ -231,15 +231,14 @@ to add one.
 
 #### Confluent Cloud
 
-With the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) installed, run
+With the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) installed,
+adding a cluster (`C-n` in the clusters tab, or upon startup without clusters) lets you choose between
+adding it manually or from Confluent Cloud. Running `ktea confluent` starts ktea right there.
 
-```sh
-ktea confluent
-```
-
-to add a Confluent Cloud cluster. The wizard lets you choose the environment and Kafka cluster
-(offering to run `confluent login` when needed), creates an API key described as `ktea <date time>`
-and optionally a second one for the environment's Schema Registry, and saves the cluster to `config.yaml`.
+You choose the environment and Kafka cluster (ktea offers to run `confluent login` when needed),
+then ktea creates an API key described as `ktea <date time>` and optionally a second one for the
+environment's Schema Registry, and saves the cluster to `config.yaml`.
+New API keys can take a minute or two to become active before you can switch to the cluster.
 
 #### TLS support
 

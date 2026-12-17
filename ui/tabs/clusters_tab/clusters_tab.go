@@ -2,6 +2,7 @@ package clusters_tab
 
 import (
 	"fmt"
+	"ktea/ccloud"
 	"ktea/config"
 	"ktea/kadmin"
 	"ktea/kontext"
@@ -9,8 +10,12 @@ import (
 	"ktea/ui"
 	"ktea/ui/components/statusbar"
 	"ktea/ui/pages"
+	"ktea/ui/pages/add_cluster_page"
+	"ktea/ui/pages/ccloud_cluster_page"
 	"ktea/ui/pages/clusters_page"
 	"ktea/ui/pages/create_cluster_page"
+	"os/exec"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -28,6 +33,8 @@ type Model struct {
 	kConnChecker  kadmin.ConnChecker
 	srConnChecker sradmin.ConnChecker
 	escGoesBack   bool
+	// confluentInstalled offers adding Confluent Cloud clusters
+	confluentInstalled bool
 }
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -56,24 +63,15 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			if m.escGoesBack {
 				return m.active.Update(msg)
 			}
+			// without clusters esc goes back to choosing how to add the first one
+			if _, ok := m.active.(*add_cluster_page.Model); !ok && m.confluentInstalled {
+				return m.toAddClusterPage()
+			}
 			return nil
 		case "ctrl+n":
 			if _, ok := m.active.(*clusters_page.Model); ok {
-				m.active = create_cluster_page.NewCreateClusterPage(
-					m,
-					m.kConnChecker,
-					m.srConnChecker,
-					m.ktx.Config(),
-					m.ktx,
-					[]statusbar.Shortcut{
-						{"Confirm", "enter"},
-						{"Next Field", "tab"},
-						{"Prev. Field", "s-tab"},
-						{"Reset Form", "C-r"},
-						{"Go Back", "esc"},
-					},
-					kadmin.CertValidator,
-				)
+				// the key is not passed on, it would move the selection of the add cluster page
+				return m.toAddClusterPage()
 			}
 		case "ctrl+e":
 			if clustersPage, ok := m.active.(*clusters_page.Model); ok {
@@ -107,6 +105,59 @@ func (m *Model) ToClustersPage() tea.Cmd {
 	return cmd
 }
 
+// toAddClusterPage lets the user choose how to add a cluster,
+// unless the Confluent CLI is not installed: then it can only be added manually.
+func (m *Model) toAddClusterPage() tea.Cmd {
+	if !m.confluentInstalled {
+		return m.ToCreateClusterPage()
+	}
+	shortcuts := []statusbar.Shortcut{{"Confirm", "enter"}}
+	if m.config.HasClusters() {
+		shortcuts = append(shortcuts, statusbar.Shortcut{"Go Back", "esc"})
+	}
+	m.active = add_cluster_page.New(m, m.ktx, shortcuts)
+	m.statusbar.SetProvider(m.active)
+	return nil
+}
+
+func (m *Model) ToCreateClusterPage() tea.Cmd {
+	shortcuts := []statusbar.Shortcut{
+		{"Confirm", "enter"},
+		{"Next Field", "tab"},
+		{"Prev. Field", "s-tab"},
+		{"Reset Form", "C-r"},
+	}
+	var options []create_cluster_page.Option
+	if m.config.HasClusters() || m.confluentInstalled {
+		shortcuts = append(shortcuts, statusbar.Shortcut{"Go Back", "esc"})
+	}
+	if !m.config.HasClusters() {
+		options = append(options, create_cluster_page.WithTitle("Clusters / Register"))
+	}
+	m.active = create_cluster_page.NewCreateClusterPage(
+		m,
+		m.kConnChecker,
+		m.srConnChecker,
+		m.ktx.Config(),
+		m.ktx,
+		shortcuts,
+		kadmin.CertValidator,
+		options...,
+	)
+	m.statusbar.SetProvider(m.active)
+	return nil
+}
+
+func (m *Model) ToCCloudClusterPage() tea.Cmd {
+	var cmd tea.Cmd
+	m.active, cmd = ccloud_cluster_page.New(m, m.ktx, ccloud.NewCLI(ccloud.ExecRunner(ccloud.Binary)), ccloud.LoginCmd, time.Now)
+	m.statusbar.SetProvider(m.active)
+	return cmd
+}
+
+// lookPath finds the Confluent CLI, replaced in tests.
+var lookPath = exec.LookPath
+
 func New(
 	ktx *kontext.ProgramKtx,
 	kConnChecker kadmin.ConnChecker,
@@ -120,28 +171,16 @@ func New(
 	m.ktx = ktx
 	m.config = ktx.Config()
 	m.statusbar = stsBar
+	_, err := lookPath(ccloud.Binary)
+	m.confluentInstalled = err == nil
 	if m.config.HasClusters() {
 		var listPage, c = clusters_page.New(ktx, m.kConnChecker)
 		cmd = c
 		m.escGoesBack = true
 		m.active = listPage
 	} else {
-		m.active = create_cluster_page.NewCreateClusterPage(
-			&m,
-			m.kConnChecker,
-			m.srConnChecker,
-			m.ktx.Config(),
-			m.ktx,
-			[]statusbar.Shortcut{
-				{"Confirm", "enter"},
-				{"Next Field", "tab"},
-				{"Prev. Field", "s-tab"},
-				{"Reset Form", "C-r"},
-			},
-			kadmin.CertValidator,
-			create_cluster_page.WithTitle("Clusters / Register"),
-		)
 		m.escGoesBack = false
+		m.toAddClusterPage()
 	}
 	m.statusbar.SetProvider(m.active)
 
