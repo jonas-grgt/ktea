@@ -96,6 +96,16 @@ func render(page *Model, ktx *kontext.ProgramKtx) string {
 	return ansi.Strip(page.View(ktx, tests.Renderer))
 }
 
+// borderWidth is the width of the bottom border line.
+func borderWidth(render string) int {
+	for _, line := range strings.Split(render, "\n") {
+		if strings.HasPrefix(line, "╰") {
+			return ansi.StringWidth(strings.TrimRight(line, " "))
+		}
+	}
+	return 0
+}
+
 func TestCCloudClusterPage(t *testing.T) {
 	t.Run("adds a cluster", func(t *testing.T) {
 		fake := newFake()
@@ -149,6 +159,31 @@ func TestCCloudClusterPage(t *testing.T) {
 
 			assert.Contains(t, render(page, ktx), "> prod (env-2)")
 		})
+	})
+
+	t.Run("asks to log in again when logging in fails", func(t *testing.T) {
+		fake := newFake()
+		fake.errs = map[string]error{"environment list": errors.New("session expired")}
+		page, ktx, _ := newPage(fake)
+
+		feed(page, page.Update(loggedInMsg{errors.New("Error: incorrect email or password")}))
+
+		r := render(page, ktx)
+		assert.Contains(t, r, "Run confluent login now?")
+		assert.Contains(t, r, "Login failed: Error: incorrect email or password")
+	})
+
+	t.Run("the border keeps the full width without a form", func(t *testing.T) {
+		fake := newFake()
+		fake.errs = map[string]error{"environment list": errors.New("session expired")}
+		page, ktx, _ := newPage(fake)
+		withForm := render(page, ktx)
+
+		feed(page, page.Update(loggedInMsg{}))
+
+		r := render(page, ktx)
+		require.Contains(t, r, "Press <ESC> to go back.")
+		assert.Equal(t, borderWidth(withForm), borderWidth(r))
 	})
 
 	t.Run("fails when listing the environments fails after logging in", func(t *testing.T) {
