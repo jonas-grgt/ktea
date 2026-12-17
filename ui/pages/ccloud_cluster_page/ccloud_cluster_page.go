@@ -2,8 +2,10 @@
 package ccloud_cluster_page
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"ktea/ccloud"
 	"ktea/kontext"
 	"ktea/styles"
@@ -12,6 +14,7 @@ import (
 	"ktea/ui/components/cmdbar"
 	"ktea/ui/components/statusbar"
 	"ktea/ui/tabs"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -94,7 +97,9 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		mainView = renderer.RenderWithStyle("Press <ESC> to go back.", styles.Form)
 	}
 
+	// the width is set, without a form the border would otherwise shrink to the text
 	mainView = m.border.View(lipgloss.NewStyle().
+		Width(ktx.WindowWidth - 2).
 		PaddingBottom(ktx.AvailableHeight - 2).
 		Render(mainView))
 
@@ -111,7 +116,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		return m.onEnvsListed(msg)
 	case loggedInMsg:
 		if msg.err != nil {
-			return m.fail("Confluent login failed", msg.err)
+			return m.askLogin("Login failed: " + msg.err.Error())
 		}
 		m.loggedIn = true
 		return m.listEnvs()
@@ -145,7 +150,14 @@ func (m *Model) next() tea.Cmd {
 			return m.navigator.ToClustersPage()
 		}
 		m.step = stepLoading
-		return tea.ExecProcess(m.login(), func(err error) tea.Msg {
+		login := m.login()
+		// keep the error, the terminal output is gone once ktea is back
+		var stderr bytes.Buffer
+		login.Stderr = io.MultiWriter(os.Stderr, &stderr)
+		return tea.ExecProcess(login, func(err error) tea.Msg {
+			if msg := strings.TrimSpace(stderr.String()); err != nil && msg != "" {
+				err = errors.New(msg)
+			}
 			return loggedInMsg{err}
 		})
 	case stepEnv:
@@ -179,14 +191,7 @@ func (m *Model) onEnvsListed(msg envsListedMsg) tea.Cmd {
 			return m.fail("Unable to list Confluent Cloud environments", msg.err)
 		}
 		// most likely the session expired
-		m.step = stepLogin
-		m.confirmed = true
-		m.form = newForm(m.ktx, huh.NewConfirm().
-			Title("Run confluent login now?").
-			Description(msg.err.Error()).
-			Value(&m.confirmed))
-		m.notifierCmdBar.Notifier.Idle()
-		return nil
+		return m.askLogin(msg.err.Error())
 	}
 	if len(msg.envs) == 0 {
 		return m.fail("Unable to add a Confluent Cloud cluster", errors.New("no Confluent Cloud environments found"))
@@ -201,6 +206,17 @@ func (m *Model) onEnvsListed(msg envsListedMsg) tea.Cmd {
 	m.form = newForm(m.ktx, selectField("Environment", m.envs, &m.envIdx, func(e ccloud.Environment) string {
 		return fmt.Sprintf("%s (%s)", e.Name, e.ID)
 	}))
+	m.notifierCmdBar.Notifier.Idle()
+	return nil
+}
+
+func (m *Model) askLogin(reason string) tea.Cmd {
+	m.step = stepLogin
+	m.confirmed = true
+	m.form = newForm(m.ktx, huh.NewConfirm().
+		Title("Run confluent login now?").
+		Description(reason).
+		Value(&m.confirmed))
 	m.notifierCmdBar.Notifier.Idle()
 	return nil
 }
