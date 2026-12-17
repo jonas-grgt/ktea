@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
@@ -116,7 +117,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		return m.onEnvsListed(msg)
 	case loggedInMsg:
 		if msg.err != nil {
-			return m.askLogin("Login failed: " + msg.err.Error())
+			return m.askLogin("Confluent login failed", msg.err.Error(), "Try again", "Go back")
 		}
 		m.loggedIn = true
 		return m.listEnvs()
@@ -191,7 +192,8 @@ func (m *Model) onEnvsListed(msg envsListedMsg) tea.Cmd {
 			return m.fail("Unable to list Confluent Cloud environments", msg.err)
 		}
 		// most likely the session expired
-		return m.askLogin(msg.err.Error())
+		return m.askLogin("Log in to Confluent Cloud",
+			msg.err.Error()+"\n\nktea runs `confluent login` in this terminal.", "Continue", "Stop")
 	}
 	if len(msg.envs) == 0 {
 		return m.fail("Unable to add a Confluent Cloud cluster", errors.New("no Confluent Cloud environments found"))
@@ -210,12 +212,14 @@ func (m *Model) onEnvsListed(msg envsListedMsg) tea.Cmd {
 	return nil
 }
 
-func (m *Model) askLogin(reason string) tea.Cmd {
+func (m *Model) askLogin(title, reason, login, stop string) tea.Cmd {
 	m.step = stepLogin
 	m.confirmed = true
 	m.form = newForm(m.ktx, huh.NewConfirm().
-		Title("Run confluent login now?").
+		Title(title).
 		Description(reason).
+		Affirmative(login).
+		Negative(stop).
 		Value(&m.confirmed))
 	m.notifierCmdBar.Notifier.Idle()
 	return nil
@@ -296,6 +300,8 @@ func (m *Model) askSettings() tea.Cmd {
 		fields = append(fields, huh.NewConfirm().
 			Title("Configure Schema Registry "+m.sr.ID+"?").
 			Description("Creates a second API key").
+			Affirmative("Configure").
+			Negative("Skip").
 			Value(&m.useSR))
 	}
 	m.form = newForm(m.ktx, fields...)
@@ -313,8 +319,10 @@ func (m *Model) askConfirmation() tea.Cmd {
 	m.setup.Description = ccloud.KeyDescription(m.now())
 	m.confirmed = true
 	m.form = newForm(m.ktx, huh.NewConfirm().
-		Title("Create API key(s) and save the cluster?").
+		Title("Create API key(s) and save the cluster").
 		Description(m.summary()).
+		Affirmative("Continue").
+		Negative("Stop").
 		Value(&m.confirmed))
 	return nil
 }
@@ -384,7 +392,11 @@ func newForm(ktx *kontext.ProgramKtx, fields ...huh.Field) *huh.Form {
 	for _, f := range fields {
 		groups = append(groups, huh.NewGroup(f).WithWidth(ktx.WindowWidth-3))
 	}
-	form := huh.NewForm(groups...).WithTheme(styles.Huh)
+	// y/n would contradict the labels of the confirm buttons
+	keymap := huh.NewDefaultKeyMap()
+	keymap.Confirm.Accept = key.NewBinding(key.WithDisabled())
+	keymap.Confirm.Reject = key.NewBinding(key.WithDisabled())
+	form := huh.NewForm(groups...).WithTheme(styles.Huh).WithKeyMap(keymap)
 	form.Init()
 	return form
 }
