@@ -819,9 +819,8 @@ func TestLastDataOffset(t *testing.T) {
 		createSinglePartitionTopic(t, topic)
 		produceTransactionally(t, topic, 10)
 
-		end, err := sk.client.GetOffset(topic, 0, sarama.OffsetNewest)
-		assert.NoError(t, err)
-		assert.Equal(t, int64(11), end)
+		// 10 records + commit marker
+		end := awaitEndOffset(t, sk, topic, 11)
 
 		last, err := sk.lastDataOffset(topic, 0, 0, end)
 		assert.NoError(t, err)
@@ -837,13 +836,7 @@ func TestLastDataOffset(t *testing.T) {
 		produceAbortedTransaction(t, topic, 3)
 
 		// 5 records + commit marker + 3 records + abort marker
-		var end int64
-		assert.EventuallyWithT(t, func(c *assert.CollectT) {
-			var err error
-			end, err = sk.client.GetOffset(topic, 0, sarama.OffsetNewest)
-			assert.NoError(c, err)
-			assert.Equal(c, int64(10), end)
-		}, 5*time.Second, 50*time.Millisecond)
+		end := awaitEndOffset(t, sk, topic, 10)
 
 		last, err := sk.lastDataOffset(topic, 0, 0, end)
 		assert.NoError(t, err)
@@ -856,6 +849,7 @@ func TestLastDataOffset(t *testing.T) {
 		topic := topicName()
 		createSinglePartitionTopic(t, topic)
 		produceTransactionally(t, topic, 2)
+		awaitEndOffset(t, sk, topic, 3)
 
 		// only the commit marker at offset 2
 		last, err := sk.lastDataOffset(topic, 0, 2, 3)
@@ -864,6 +858,19 @@ func TestLastDataOffset(t *testing.T) {
 
 		ka.DeleteTopic(topic)
 	})
+}
+
+// awaitEndOffset waits for the end offset of the topic's partition 0 to reach expected.
+// Transaction markers are written asynchronously, after the commit or abort returned.
+func awaitEndOffset(t *testing.T, sk *SaramaKafkaAdmin, topic string, expected int64) int64 {
+	var end int64
+	assert.EventuallyWithT(t, func(c *assert.CollectT) {
+		var err error
+		end, err = sk.client.GetOffset(topic, 0, sarama.OffsetNewest)
+		assert.NoError(c, err)
+		assert.Equal(c, expected, end)
+	}, 5*time.Second, 50*time.Millisecond)
+	return end
 }
 
 func produceTransactionally(t *testing.T, topic string, count int) {
