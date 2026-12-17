@@ -122,10 +122,12 @@ func TestCCloudClusterPage(t *testing.T) {
 		assert.Contains(t, render(page, ktx), "Color")
 		enter(page)
 		assert.Contains(t, render(page, ktx), "Configure Schema Registry lsrc-1?")
+		assert.Contains(t, render(page, ktx), "Skip")
 		enter(page)
 
 		r := render(page, ktx)
-		assert.Contains(t, r, "Create API key(s) and save the cluster?")
+		assert.Contains(t, r, "Create API key(s) and save the cluster")
+		assert.Contains(t, r, "Continue")
 		assert.Contains(t, r, `API key "ktea 2026-11-18 14:05:07" for Kafka cluster lkc-1`)
 		assert.Contains(t, r, `API key "ktea 2026-11-18 14:05:07" for Schema Registry lsrc-1`)
 		assert.Contains(t, r, `Adds the cluster "orders"`)
@@ -150,8 +152,11 @@ func TestCCloudClusterPage(t *testing.T) {
 		page, ktx, _ := newPage(fake)
 
 		r := render(page, ktx)
-		assert.Contains(t, r, "Run confluent login now?")
+		assert.Contains(t, r, "Log in to Confluent Cloud")
 		assert.Contains(t, r, "session expired")
+		assert.Contains(t, r, "Continue")
+		assert.Contains(t, r, "Stop")
+		assert.NotContains(t, r, "Yes")
 
 		t.Run("and lists them again after logging in", func(t *testing.T) {
 			fake.errs = nil
@@ -169,8 +174,10 @@ func TestCCloudClusterPage(t *testing.T) {
 		feed(page, page.Update(loggedInMsg{errors.New("Error: incorrect email or password")}))
 
 		r := render(page, ktx)
-		assert.Contains(t, r, "Run confluent login now?")
-		assert.Contains(t, r, "Login failed: Error: incorrect email or password")
+		assert.Contains(t, r, "Confluent login failed")
+		assert.Contains(t, r, "Error: incorrect email or password")
+		assert.Contains(t, r, "Try again")
+		assert.Contains(t, r, "Go back")
 	})
 
 	t.Run("the border keeps the full width without a form", func(t *testing.T) {
@@ -195,7 +202,7 @@ func TestCCloudClusterPage(t *testing.T) {
 
 		r := render(page, ktx)
 		assert.Contains(t, r, "Unable to list Confluent Cloud environments")
-		assert.NotContains(t, r, "Run confluent login now?")
+		assert.NotContains(t, r, "Log in to Confluent Cloud")
 	})
 
 	t.Run("declining to log in goes back", func(t *testing.T) {
@@ -203,7 +210,7 @@ func TestCCloudClusterPage(t *testing.T) {
 		fake.errs = map[string]error{"environment list": errors.New("session expired")}
 		page, _, _ := newPage(fake)
 
-		page.Update(tests.Key(tea.KeyLeft)) // select No
+		page.Update(tests.Key(tea.KeyLeft)) // select Stop
 		msgs := enter(page)
 
 		assert.Contains(t, msgs, tabs.ToClustersPageCalledMsg{})
