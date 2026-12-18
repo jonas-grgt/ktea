@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// WriteDefaults writes the default keys of all actions in the format of keymap.yaml, grouped by scope.
-// The output is a valid keymap.yaml itself, so lines can be copied and changed.
+// WriteDefaults writes the default keys of all actions in the format of key-map.yaml, grouped by scope.
+// The output is a valid key-map.yaml itself, so lines can be copied and changed.
 func WriteDefaults(w io.Writer) error {
 	byScope := map[string][]Action{}
 	for a, d := range definitions {
@@ -17,7 +17,7 @@ func WriteDefaults(w io.Writer) error {
 	}
 
 	var b strings.Builder
-	b.WriteString("# Default keys of ktea. Copy the lines to change into keymap.yaml.\n")
+	b.WriteString("# Default keys of ktea. Copy the lines to change into key-map.yaml.\n")
 	b.WriteString("# A list replaces the default keys, [] unbinds the action.\n")
 	for _, scope := range slices.Sorted(maps.Keys(byScope)) {
 		actions := byScope[scope]

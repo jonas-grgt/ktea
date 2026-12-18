@@ -26,7 +26,7 @@ func TestWriteDefaultsLoadsAsKeymapFile(t *testing.T) {
 
 	var out bytes.Buffer
 	require.NoError(t, WriteDefaults(&out))
-	path := filepath.Join(t.TempDir(), "keymap.yaml")
+	path := filepath.Join(t.TempDir(), "key-map.yaml")
 	require.NoError(t, os.WriteFile(path, out.Bytes(), 0o600))
 
 	overrides, err := Load(path)

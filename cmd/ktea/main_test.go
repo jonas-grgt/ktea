@@ -4,6 +4,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"ktea/config"
 	"ktea/kadmin"
+	"ktea/keymap"
 	"ktea/kontext"
 	"os"
 	"path/filepath"
@@ -13,6 +14,18 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestMain keeps the tests away from the key bindings and themes of the user.
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "ktea-config-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("XDG_CONFIG_HOME", dir)
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
 
 func TestKtea(t *testing.T) {
 
@@ -176,4 +189,19 @@ func TestKtea(t *testing.T) {
 			assert.Contains(t, view, expectedLayout)
 		})
 	})
+}
+
+func TestInvalidKeyMapStartsWithTheDefaults(t *testing.T) {
+	t.Cleanup(keymap.Reset)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	require.NoError(t, os.MkdirAll(filepath.Dir(config.KeymapPath()), 0o755))
+	require.NoError(t, os.WriteFile(config.KeymapPath(), []byte("records.nope: [x]\n"), 0o600))
+	disableNerdFonts := true
+	model := NewModel(&disableNerdFonts, kadmin.NewMockKadminInstantiator(), config.NewInMemoryConfigIO(&config.Config{}))
+
+	model.Update(config.LoadedMsg{Config: config.New(config.NewInMemoryConfigIO(&config.Config{}))})
+
+	assert.NoError(t, model.startErr, "ktea starts")
+	assert.False(t, model.quitting)
+	assert.ErrorContains(t, keymap.FileError(), `unknown action "records.nope"`)
 }

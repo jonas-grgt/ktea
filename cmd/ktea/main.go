@@ -245,13 +245,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.clustersTabCtrl.Update(msg)
 		}
 	case config.LoadedMsg:
-		overrides, err := keymap.Load(config.KeymapPath())
-		if err == nil {
-			err = keymap.Apply(overrides)
-		}
-		if err != nil {
-			m.startErr = err
-			return m, tea.Quit
+		// an invalid file falls back to the defaults, the status bar shows why
+		if err := keymap.LoadFile(config.KeymapPath()); err != nil {
+			log.Warn("key bindings not applied", "err", err)
 		}
 		scheme, err := styles.Load(msg.Config.Theme, config.ThemesDir(), m.isDark)
 		if err != nil {
@@ -451,7 +447,7 @@ func NewModel(
 }
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "keymap" {
+	if len(os.Args) > 1 && os.Args[1] == "key-map" {
 		if err := keymap.WriteDefaults(os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "ktea:", err)
 			os.Exit(1)
@@ -470,7 +466,7 @@ func main() {
 		plainFontsParam bool
 	)
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Usage:\n  ktea [flags]\n  ktea confluent [flags]    start by adding a Confluent Cloud cluster using the Confluent CLI\n  ktea keymap               print the default keys for keymap.yaml\n\nFlags:\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage:\n  ktea [flags]\n  ktea confluent [flags]    start by adding a Confluent Cloud cluster using the Confluent CLI\n  ktea key-map              print the default keys for key-map.yaml\n\nFlags:\n")
 		flag.PrintDefaults()
 	}
 	flag.Var(&debugParam, "debug", "enable debug logging: --debug writes ./debug.log, --debug=PATH writes to PATH\n(a directory gets PATH/debug.log); --debug PATH with a space is not supported")
