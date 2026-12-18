@@ -1,4 +1,11 @@
+# the local dev cluster started with `make up`, no credentials
 clusters:
     - name: local
       color: '#00FF00'
       active: true
+      servers:
+        - localhost:9092
+      sasl:
+        authMethod: NONE
+      schemaRegistry:
+        url: http://localhost:8081

@@ -16,7 +16,6 @@ CGO_ENABLED=0 go build -o "$work/ktea" ./cmd/ktea
 # an isolated config, the user's ~/.config/ktea is not used
 mkdir -p "$work/config/ktea"
 install -m 644 docs/screenshots/config/config.yaml "$work/config/ktea/config.yaml"
-install -m 600 docs/screenshots/config/connections.yaml "$work/config/ktea/connections.yaml"
 export XDG_CONFIG_HOME="$work/config"
 export KTEA_BIN="$work/ktea"
 
