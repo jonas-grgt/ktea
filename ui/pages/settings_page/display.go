@@ -1,0 +1,93 @@
+package settings_page
+
+import (
+	"ktea/config"
+	"ktea/kontext"
+	"ktea/ui"
+	"ktea/ui/components/border"
+	"ktea/ui/components/statusbar"
+	ktable "ktea/ui/components/table"
+
+	"charm.land/bubbles/v2/table"
+	tea "charm.land/bubbletea/v2"
+)
+
+// Display lists the display settings, enter changes the selected one and saves it.
+type Display struct {
+	ktx    *kontext.ProgramKtx
+	table  table.Model
+	border *border.Model
+}
+
+const (
+	settingPreview = iota
+	settingPreviewPosition
+)
+
+func (m *Display) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
+	preview := m.ktx.Config().RecordsPreview
+	shown, position := "Shown", "Right"
+	if preview.Hidden {
+		shown = "Hidden"
+	}
+	if preview.AtBottom() {
+		position = "Bottom"
+	}
+	m.table.SetColumns([]table.Column{
+		{Title: "Setting", Width: 24},
+		{Title: "Value", Width: max(ktx.WindowWidth-32, 10)},
+	})
+	m.table.SetWidth(ktx.WindowWidth - 2)
+	m.table.SetHeight(ktx.AvailableHeight - 2)
+	m.table.SetRows([]table.Row{
+		settingPreview:         {"Record preview", shown},
+		settingPreviewPosition: {"Record preview position", position},
+	})
+	return renderer.Render(m.border.View(ktable.View(&m.table)))
+}
+
+func (m *Display) Update(msg tea.Msg) tea.Cmd {
+	if msg, ok := msg.(tea.KeyPressMsg); ok && msg.Code == tea.KeyEnter {
+		m.change()
+		return nil
+	}
+	var cmd tea.Cmd
+	m.table, cmd = m.table.Update(msg)
+	return cmd
+}
+
+// change switches the selected setting to its other value.
+func (m *Display) change() {
+	cfg := m.ktx.Config()
+	preview := cfg.RecordsPreview
+	switch m.table.Cursor() {
+	case settingPreview:
+		preview.Hidden = !preview.Hidden
+	case settingPreviewPosition:
+		if preview.AtBottom() {
+			preview.Position = config.PreviewRight
+		} else {
+			preview.Position = config.PreviewBottom
+		}
+	}
+	cfg.SetRecordsPreview(preview)
+}
+
+func (m *Display) Shortcuts() []statusbar.Shortcut {
+	return []statusbar.Shortcut{
+		{Name: "Change", Keybinding: "enter"},
+		{Name: "Go Back", Keybinding: "esc"},
+	}
+}
+
+func (m *Display) Title() string {
+	return "Settings / Display"
+}
+
+func NewDisplay(ktx *kontext.ProgramKtx) *Display {
+	return &Display{
+		ktx:    ktx,
+		table:  ktable.NewDefaultTable(),
+		border: border.New(border.WithTitle("Display")),
+	}
+}
