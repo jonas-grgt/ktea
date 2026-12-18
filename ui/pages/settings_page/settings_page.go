@@ -105,11 +105,12 @@ func (m *Model) currentTheme() string {
 func (m *Model) Shortcuts() []statusbar.Shortcut {
 	return []statusbar.Shortcut{
 		{Name: "Apply Theme", Keybinding: "enter"},
+		{Name: "Go Back", Keybinding: "esc"},
 	}
 }
 
 func (m *Model) Title() string {
-	return "Settings"
+	return "Settings / Themes"
 }
 
 func New(ktx *kontext.ProgramKtx, themesDir string, isDark bool) *Model {
