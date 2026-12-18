@@ -141,9 +141,7 @@ func (m *Model) render() string {
 
 	var views []string
 	if !m.logoless {
-		logoView := m.renderer.Render("   ___        
- |/ |  _   _.
- |\ | (/_ (_|  " + version)
+		logoView := m.renderer.Render("   ___        \n |/ |  _   _.\n |\ | (/_ (_|  " + version)
 		views = append(views, logoView)
 	}
 
