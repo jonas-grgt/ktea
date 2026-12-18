@@ -35,4 +35,16 @@ func TestSettingsTab(t *testing.T) {
 
 	tab.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	assert.Contains(t, render(), "Description", "back in the menu")
+
+	tab.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	tab.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	tab.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	assert.Contains(t, render(), "Key Bindings")
+
+	tab.Update(tea.KeyPressMsg{Code: '/', Text: "/"})
+	tab.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+	assert.Contains(t, render(), "Default", "esc closes the filter, the key bindings stay")
+
+	tab.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+	assert.Contains(t, render(), "Description", "back in the menu")
 }

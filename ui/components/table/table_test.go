@@ -69,3 +69,13 @@ func TestConfiguredKeyMovesTheTable(t *testing.T) {
 	m = send(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 	assert.Equal(t, before, m.Cursor(), "the replaced key no longer pages")
 }
+
+func TestChangedKeysApplyToExistingTablesWhenRendered(t *testing.T) {
+	m := newTestTable(t)
+	require.NoError(t, keymap.Apply(map[string][]string{"table.down": {"ctrl+n"}}))
+
+	View(&m)
+	m = send(t, m, tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl})
+
+	assert.Equal(t, 1, m.Cursor(), "the table follows the new key without being created again")
+}

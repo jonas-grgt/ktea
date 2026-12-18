@@ -74,6 +74,11 @@ func (n *navigatorMock) ToDisplayPage() tea.Cmd {
 	return nil
 }
 
+func (n *navigatorMock) ToKeysPage() tea.Cmd {
+	n.opened = "keys"
+	return nil
+}
+
 func TestMenu(t *testing.T) {
 	newMenu := func() (*Menu, *navigatorMock) {
 		nav := &navigatorMock{}

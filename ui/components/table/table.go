@@ -35,10 +35,11 @@ func tableKeyMap() table.KeyMap {
 	}
 }
 
-// View renders t with the current theme's table styles.
-// Tables copy their styles when created, so re-apply them to follow theme changes.
+// View renders t with the current theme's table styles and keys.
+// Tables copy their styles and keys when created, so re-apply them to follow theme and key changes.
 func View(t *table.Model) string {
 	t.SetStyles(styles.Table.Styles)
+	t.KeyMap = tableKeyMap()
 	return t.View()
 }
 

@@ -14,6 +14,7 @@ import (
 type Navigator interface {
 	ToThemesPage() tea.Cmd
 	ToDisplayPage() tea.Cmd
+	ToKeysPage() tea.Cmd
 }
 
 type menuItem struct {
@@ -24,6 +25,7 @@ type menuItem struct {
 var menuItems = []menuItem{
 	{"Themes", "Colors of ktea", Navigator.ToThemesPage},
 	{"Display", "How the selected record is previewed", Navigator.ToDisplayPage},
+	{"Key Bindings", "The keys of every action, saved in key-map.yaml", Navigator.ToKeysPage},
 }
 
 // Menu lists the groups of settings, enter opens the selected one.
