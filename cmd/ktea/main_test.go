@@ -230,25 +230,3 @@ func TestLogolessFlag(t *testing.T) {
 	assert.NotContains(t, withoutLogoView, "|/ |  _   _.")
 	assert.Equal(t, withLogo.ktx.AvailableHeight+3, withoutLogo.ktx.AvailableHeight)
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
