@@ -12,6 +12,7 @@ import (
 	"ktea/styles"
 	"ktea/ui"
 	"ktea/ui/components/cmdbar"
+	"ktea/ui/components/confirm"
 	"ktea/ui/components/notifier"
 	"ktea/ui/components/statusbar"
 	ktable "ktea/ui/components/table"
@@ -30,8 +31,9 @@ type UpsertKcModel struct {
 	registerer      tea.Cmd
 	formValues
 	state
-	deleteCmdbar *cmdbar.DeleteCmdBar[string]
-	navigator    tabs.ClustersTabNavigator
+	confirm   *confirm.Model
+	deleter   ClusterDeleter
+	navigator tabs.ClustersTabNavigator
 }
 
 type state int
@@ -87,6 +89,10 @@ func (m *UpsertKcModel) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
+	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
+		return m.confirm.Update(key)
+	}
+
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
@@ -100,10 +106,10 @@ func (m *UpsertKcModel) Update(msg tea.Msg) tea.Cmd {
 			}
 			return nil
 		case "f2":
-			clusterName := m.table.SelectedRow()[0]
-			m.deleteCmdbar.Delete(clusterName)
-			_, _, cmd := m.deleteCmdbar.Update(msg)
-			return cmd
+			if m.state == listing && m.table.SelectedRow() != nil {
+				m.confirmDelete(m.table.SelectedRow()[0])
+				return nil
+			}
 		case "ctrl+n":
 			m.state = entering
 			m.resetFormValues()
@@ -157,13 +163,7 @@ func (m *UpsertKcModel) Update(msg tea.Msg) tea.Cmd {
 		if len(m.connectClusters) == 0 {
 			m.state = entering
 		}
-		m.deleteCmdbar.Hide()
 		return nil
-	}
-
-	if m.deleteCmdbar.IsFocussed() {
-		_, _, cmd := m.deleteCmdbar.Update(msg)
-		return cmd
 	}
 
 	if m.state == entering {
@@ -238,7 +238,21 @@ func (m *UpsertKcModel) clusterDetails() []config.KafkaConnectClusterDetails {
 	return details
 }
 
+func (m *UpsertKcModel) confirmDelete(cluster string) {
+	m.confirm.Open(
+		"Delete Kafka Connect Cluster",
+		cluster+lipgloss.NewStyle().
+			Foreground(styles.Current.Accent).
+			Bold(true).
+			Render(" will be deleted permanently"),
+		func() tea.Msg { return m.deleter(cluster) },
+	)
+}
+
 func (m *UpsertKcModel) Shortcuts() []statusbar.Shortcut {
+	if m.confirm.IsOpen() {
+		return m.confirm.Shortcuts()
+	}
 	return []statusbar.Shortcut{
 		{"Go back", "esc"},
 		{"Edit Connect Cluster", "C-e"},
@@ -316,15 +330,8 @@ func NewUpsertKcModel(
 		m.state = entering
 	}
 
-	deleteMsgFunc := func(c string) string {
-		return c + " will be permanently deleted!"
-	}
-	deleteFunc := func(c string) tea.Cmd {
-		return func() tea.Msg {
-			return deleter(c)
-		}
-	}
-	m.deleteCmdbar = cmdbar.NewDeleteCmdBar[string](deleteMsgFunc, deleteFunc)
+	m.deleter = deleter
+	m.confirm = confirm.New()
 
 	cmdbar.BindNotificationHandler(m.cmdBar, func(msg kcadmin.ConnCheckStartedMsg, m *notifier.Model) (bool, tea.Cmd) {
 		return true, m.SpinWithLoadingMsg("Testing cluster connectivity")

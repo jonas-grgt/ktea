@@ -9,6 +9,7 @@ import (
 	"ktea/ui"
 	"ktea/ui/components/border"
 	"ktea/ui/components/cmdbar"
+	"ktea/ui/components/confirm"
 	"ktea/ui/components/notifier"
 	"ktea/ui/components/statusbar"
 	ktable "ktea/ui/components/table"
@@ -38,7 +39,9 @@ const (
 type Model struct {
 	table           table.Model
 	rows            []table.Row
-	tcb             *TableCmdsBar
+	tcb             *cmdbar.TableCmdsBar
+	confirm         *confirm.Model
+	deleter         sradmin.SubjectDeleter
 	border          *border.Model
 	subjects        []sradmin.Subject
 	visibleSubjects []sradmin.Subject
@@ -92,7 +95,8 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		m.goToTop = false
 	}
 
-	return ui.JoinVertical(lipgloss.Top, cmdBarView, m.border.View(ktable.View(&m.table)))
+	content := ui.JoinVertical(lipgloss.Top, cmdBarView, m.border.View(ktable.View(&m.table)))
+	return m.confirm.View(content, ktx.WindowWidth, ktx.AvailableHeight)
 }
 
 func (m *Model) columnTitle(title string) string {
@@ -109,15 +113,25 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
+	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
+		return m.confirm.Update(key)
+	}
+
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
+		case "f2":
+			if !m.tcb.IsFocussed() && m.SelectedSubject() != nil {
+				m.confirmDelete(m.SelectedSubject().Name)
+				return nil
+			}
 		case "tab":
 			m.border.NextTab()
 			m.table.GotoTop()
-			m.tcb.Reset()
+			m.tcb.ResetSearch()
+			m.tcb.Hide()
 		case "f5":
 			m.state = loading
 			m.subjects = nil
@@ -163,7 +177,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		}
 	}
 
-	_, cmd := m.tcb.Update(msg, m.SelectedSubject())
+	_, cmd := m.tcb.Update(msg)
 	m.tableFocussed = !m.tcb.IsFocussed()
 	cmds = append(cmds, cmd)
 
@@ -256,7 +270,33 @@ func (m *Model) filterSubjectsBySearchTerm(subjects []sradmin.Subject) []sradmin
 	return resSubjects
 }
 
+// confirmDelete asks to confirm deleting the subject: soft from the active subjects,
+// hard (permanently) from the soft deleted ones.
+func (m *Model) confirmDelete(subject string) {
+	hard := m.border.ActiveTab() == deletedTabLbl
+	deleteType := "soft"
+	if hard {
+		deleteType = "hard"
+	}
+	m.confirm.Open(
+		"Delete Subject",
+		subject+lipgloss.NewStyle().
+			Foreground(styles.Current.Accent).
+			Bold(true).
+			Render(fmt.Sprintf(" will be deleted (%s)", deleteType)),
+		func() tea.Msg {
+			if hard {
+				return m.deleter.HardDeleteSubject(subject)
+			}
+			return m.deleter.SoftDeleteSubject(subject)
+		},
+	)
+}
+
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	if m.confirm.IsOpen() {
+		return m.confirm.Shortcuts()
+	}
 	shortcuts := m.tcb.Shortcuts()
 	if shortcuts == nil {
 		var extraShortcuts []statusbar.Shortcut
@@ -334,30 +374,6 @@ func New(srClient sradmin.Client, navigator tabs.SrTabNavigator) (*Model, tea.Cm
 		lister:        srClient,
 		state:         initialized,
 		navigator:     navigator,
-	}
-
-	deleteMsgFn := func(subject sradmin.Subject) string {
-		var deleteType string
-		if model.border.ActiveTab() == activeTabLbl {
-			deleteType = "soft"
-		} else {
-			deleteType = "hard"
-		}
-		message := subject.Name + lipgloss.NewStyle().
-			Foreground(styles.Current.Accent).
-			Bold(true).
-			Render(fmt.Sprintf(" will be deleted (%s)", deleteType))
-		return message
-	}
-
-	deleteFn := func(subject sradmin.Subject) tea.Cmd {
-		return func() tea.Msg {
-			if model.border.ActiveTab() == activeTabLbl {
-				return srClient.SoftDeleteSubject(subject.Name)
-			} else {
-				return srClient.HardDeleteSubject(subject.Name)
-			}
-		}
 	}
 
 	notifierCmdBar := cmdbar.NewNotifierCmdBar("subjects-page")
@@ -449,9 +465,9 @@ func New(srClient sradmin.Client, navigator tabs.SrTabNavigator) (*Model, tea.Cm
 			return border.KeyValueTitle("Total Subjects", fmt.Sprintf(" %d/%d", len(model.rows), len(model.subjects)), model.tableFocussed) + compLevel
 		}))
 
-	model.tcb = NewTableCmdsBar(
-		srClient,
-		cmdbar.NewDeleteCmdBar(deleteMsgFn, deleteFn),
+	model.confirm = confirm.New()
+	model.deleter = srClient
+	model.tcb = cmdbar.NewTableCmdsBar(
 		cmdbar.NewSearchCmdBar("Search subjects by name"),
 		notifierCmdBar,
 		sortByBar,

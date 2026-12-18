@@ -269,7 +269,7 @@ func TestSchemaDetailsPage(t *testing.T) {
 
 			render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
 
-			assert.Regexp(t, "┃ 🗑️  Delete version 2 of schema?\\W+Delete!\\W+Cancel.", render)
+			assert.Regexp(t, "Delete version 2 of schema?\\W+Delete!\\W+Cancel.", render)
 		})
 
 		t.Run("esc cancels deletion", func(t *testing.T) {
@@ -277,7 +277,7 @@ func TestSchemaDetailsPage(t *testing.T) {
 
 			render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
 
-			assert.NotRegexp(t, "┃ 🗑️  Delete version 2 of schema?\\W+Delete!\\W+Cancel.", render)
+			assert.NotRegexp(t, "Delete version 2 of schema?\\W+Delete!\\W+Cancel.", render)
 			assert.Contains(t, render, "ID      : 123")
 		})
 
@@ -288,7 +288,7 @@ func TestSchemaDetailsPage(t *testing.T) {
 
 			render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
 
-			assert.NotRegexp(t, "┃ 🗑️  Delete version 2 of schema?\\W+Delete!\\W+Cancel.", render)
+			assert.NotRegexp(t, "Delete version 2 of schema?\\W+Delete!\\W+Cancel.", render)
 			assert.Contains(t, render, "ID      : 123")
 		})
 

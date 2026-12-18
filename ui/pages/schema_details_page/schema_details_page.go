@@ -11,6 +11,7 @@ import (
 	"ktea/ui"
 	"ktea/ui/clipper"
 	"ktea/ui/components/chips"
+	"ktea/ui/components/confirm"
 	"ktea/ui/components/notifier"
 	"ktea/ui/components/statusbar"
 	"ktea/ui/tabs"
@@ -22,6 +23,8 @@ import (
 
 type Model struct {
 	cmdbar                  *CmdBar
+	confirm                 *confirm.Model
+	schemaDeleter           sradmin.SchemaDeleter
 	schemas                 []sradmin.Schema
 	vp                      *viewport.Model
 	subject                 sradmin.Subject
@@ -82,7 +85,7 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		m.versionChips = chips.New("Versions")
 	}
 
-	return ui.JoinVertical(lipgloss.Top, views...)
+	return m.confirm.View(ui.JoinVertical(lipgloss.Top, views...), ktx.WindowWidth, ktx.AvailableHeight)
 }
 
 func (m *Model) createVersionChipsView() {
@@ -95,6 +98,10 @@ func (m *Model) createVersionChipsView() {
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
+	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
+		return m.confirm.Update(key)
+	}
+
 	var cmds []tea.Cmd
 
 	if m.cmdbar.active == nil {
@@ -105,9 +112,14 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
+		case "f2":
+			if m.cmdbar.active == nil && m.schemas != nil {
+				m.confirmDelete()
+				return nil
+			}
 		case "esc":
 			if m.cmdbar.active != nil {
-				pmsg, _ := m.cmdbar.Update(msg, m.versionChips.SelectedLabel())
+				pmsg, _ := m.cmdbar.Update(msg)
 				if pmsg == nil {
 					return nil
 				}
@@ -162,7 +174,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		}
 	}
 
-	msg, cmd := m.cmdbar.Update(msg, m.versionChips.SelectedLabel())
+	msg, cmd := m.cmdbar.Update(msg)
 	cmds = append(cmds, cmd)
 
 	if m.vp != nil {
@@ -174,7 +186,25 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
+func (m *Model) confirmDelete() {
+	version, err := strconv.Atoi(m.versionChips.SelectedLabel())
+	if err != nil {
+		panic(fmt.Sprintf("Version (%s) cannot be converted to int", m.versionChips.SelectedLabel()))
+	}
+	subject := m.subject.Name
+	m.confirm.Open(
+		"Delete Schema Version",
+		lipgloss.NewStyle().Foreground(styles.Current.Accent).Bold(true).Render("Delete version ")+
+			lipgloss.NewStyle().Bold(true).Render(strconv.Itoa(version))+
+			lipgloss.NewStyle().Foreground(styles.Current.Accent).Bold(true).Render(" of schema?"),
+		func() tea.Msg { return m.schemaDeleter.DeleteSchema(subject, version) },
+	)
+}
+
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	if m.confirm.IsOpen() {
+		return m.confirm.Shortcuts()
+	}
 	return []statusbar.Shortcut{
 		{
 			Name:       "Prev Version",
@@ -240,12 +270,6 @@ func New(
 		navigator:    navigator,
 	}
 
-	deleteFunc := func(version int) tea.Cmd {
-		return func() tea.Msg {
-			return schemaDeleter.DeleteSchema(subject.Name, version)
-		}
-	}
-
 	schemaDeletedMsg := func(msg sradmin.SchemaDeletedMsg, m *notifier.Model) (bool, tea.Cmd) {
 		if len(model.updatedSchemas) == 0 {
 			m.ShowSuccessMsg(fmt.Sprintf("Deleted last schema with version %d of subject, returning to subjects list.", msg.Version))
@@ -255,7 +279,9 @@ func New(
 		return true, m.AutoHideCmd("schema-details-cmd-bar")
 	}
 
-	model.cmdbar = NewCmdBar(deleteFunc, schemaDeletedMsg)
+	model.cmdbar = NewCmdBar(schemaDeletedMsg)
+	model.confirm = confirm.New()
+	model.schemaDeleter = schemaDeleter
 
 	return model, func() tea.Msg {
 		return schemaLister.ListVersions(subject.Name, subject.Versions)

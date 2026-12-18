@@ -2,12 +2,8 @@ package schema_details_page
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
-	"fmt"
-	"image/color"
 	"ktea/kontext"
 	"ktea/sradmin"
-	"ktea/styles"
 	"ktea/ui"
 	"ktea/ui/components/cmdbar"
 	"ktea/ui/components/notifier"
@@ -16,7 +12,6 @@ import (
 
 type CmdBar struct {
 	notifierWidget cmdbar.CmdBar
-	deleteCmdBar   *cmdbar.DeleteCmdBar[int]
 	active         cmdbar.CmdBar
 }
 
@@ -27,7 +22,7 @@ func (c *CmdBar) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	return ""
 }
 
-func (c *CmdBar) Update(msg tea.Msg, selection string) (tea.Msg, tea.Cmd) {
+func (c *CmdBar) Update(msg tea.Msg) (tea.Msg, tea.Cmd) {
 	// when the notifier is active and has priority (because of a loading spinner) it should handle all msgs
 	if c.active == c.notifierWidget {
 		if c.notifierWidget.(*cmdbar.NotifierCmdBar).Notifier.HasPriority() {
@@ -47,25 +42,6 @@ func (c *CmdBar) Update(msg tea.Msg, selection string) (tea.Msg, tea.Cmd) {
 		return msg, cmd
 	}
 
-	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "f2":
-			active, pmsg, cmd := c.deleteCmdBar.Update(msg)
-			if active {
-				c.active = c.deleteCmdBar
-				version, err := strconv.Atoi(selection)
-				if err != nil {
-					panic(fmt.Sprintf("Version (%s) cannot be converted to int", selection))
-				}
-				c.deleteCmdBar.Delete(version)
-			} else {
-				c.active = nil
-			}
-			return pmsg, cmd
-		}
-	}
-
 	if c.active != nil {
 		active, pmsg, cmd := c.active.Update(msg)
 		if !active {
@@ -76,7 +52,7 @@ func (c *CmdBar) Update(msg tea.Msg, selection string) (tea.Msg, tea.Cmd) {
 	return msg, nil
 }
 
-func NewCmdBar(deleteFunc cmdbar.DeleteFn[int], schemaDeletedNotifier cmdbar.NotificationHandler[sradmin.SchemaDeletedMsg]) *CmdBar {
+func NewCmdBar(schemaDeletedNotifier cmdbar.NotificationHandler[sradmin.SchemaDeletedMsg]) *CmdBar {
 	schemaListingStartedNotifier := func(msg sradmin.SchemaListingStarted, m *notifier.Model) (bool, tea.Cmd) {
 		cmd := m.SpinWithLoadingMsg("Loading schema")
 		return true, cmd
@@ -104,22 +80,8 @@ func NewCmdBar(deleteFunc cmdbar.DeleteFn[int], schemaDeletedNotifier cmdbar.Not
 		return true, m.AutoHideCmd("schema-details-cmd-bar")
 	})
 
-	deleteMsgFunc := func(schemaId int) string {
-		return renderFG("Delete version ", styles.Current.Accent) +
-			renderFG(fmt.Sprintf("%d", schemaId), styles.Current.Text) +
-			renderFG(" of schema?", styles.Current.Accent)
-	}
-
 	return &CmdBar{
 		notifierWidget: notifierCmdBar,
 		active:         notifierCmdBar,
-		deleteCmdBar:   cmdbar.NewDeleteCmdBar[int](deleteMsgFunc, deleteFunc),
 	}
-}
-
-func renderFG(value string, c color.Color) string {
-	return lipgloss.NewStyle().
-		Foreground(c).
-		Bold(true).
-		Render(value)
 }

@@ -177,3 +177,50 @@ func TestKcFormStaysVisibleWhileSubmitting(t *testing.T) {
 	assert.Contains(t, render, "dev sink cluster")
 	assert.Contains(t, render, "http://localhost:8083")
 }
+
+func TestKcDelete(t *testing.T) {
+	ktx := tests.NewKontext()
+	var deleted string
+	deleter := func(name string) tea.Msg {
+		deleted = name
+		return config.ConnectClusterDeleted{Name: name}
+	}
+
+	t.Run("F2 asks to confirm and deletes the selected cluster", func(t *testing.T) {
+		m := NewUpsertKcModel(
+			tabs.NewMockClustersTabNavigator(),
+			ktx,
+			deleter,
+			[]config.KafkaConnectConfig{{Name: "s3-sink", Url: "http://localhost:8083"}},
+			kcadmin.NewMockConnChecker(),
+			cmdbar.NewNotifierCmdBar("test"),
+			mockKafkaConnectRegisterer,
+		)
+		m.View(ktx, tests.Renderer)
+
+		m.Update(tests.Key(tea.KeyF2))
+		assert.True(t, m.confirm.IsOpen())
+
+		m.Update(tests.Key('d'))
+		cmd := m.Update(tests.Key(tea.KeyEnter))
+
+		assert.False(t, m.confirm.IsOpen())
+		assert.Equal(t, config.ConnectClusterDeleted{Name: "s3-sink"}, cmd())
+		assert.Equal(t, "s3-sink", deleted)
+	})
+
+	t.Run("F2 on the form does nothing", func(t *testing.T) {
+		m := NewUpsertKcModel(
+			tabs.NewMockClustersTabNavigator(),
+			ktx,
+			deleter,
+			[]config.KafkaConnectConfig{},
+			kcadmin.NewMockConnChecker(),
+			cmdbar.NewNotifierCmdBar("test"),
+			mockKafkaConnectRegisterer,
+		)
+
+		assert.NotPanics(t, func() { m.Update(tests.Key(tea.KeyF2)) })
+		assert.False(t, m.confirm.IsOpen())
+	})
+}
