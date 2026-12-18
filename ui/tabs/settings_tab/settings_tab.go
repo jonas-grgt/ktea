@@ -1,6 +1,7 @@
 package settings_tab
 
 import (
+	"ktea/config"
 	"ktea/kontext"
 	"ktea/ui"
 	"ktea/ui/components/statusbar"
@@ -29,13 +30,25 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
-	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == "esc" && m.active != m.menu {
+	if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == "esc" && m.active != m.menu && !capturesEsc(m.active) {
 		m.active = m.menu
 		m.statusbar.SetProvider(m.active)
 		return nil
 	}
 	m.statusbar.SetProvider(m.active)
 	return m.active.Update(msg)
+}
+
+// capturesEsc reports whether the page uses esc itself, e.g. to close a popup, instead of going back to the menu.
+func capturesEsc(page pages.Page) bool {
+	p, ok := page.(interface{ CapturesEsc() bool })
+	return ok && p.CapturesEsc()
+}
+
+func (m *Model) ToKeysPage() tea.Cmd {
+	m.active = settings_page.NewKeys(config.KeymapPath())
+	m.statusbar.SetProvider(m.active)
+	return nil
 }
 
 func (m *Model) ToThemesPage() tea.Cmd {
