@@ -102,6 +102,8 @@ type Keys struct {
 	// filter narrows the bindings while filtering or once confirmed with enter
 	filter    textinput.Model
 	filtering bool
+	// edit is the popup that changes the keys of the selected action, nil when closed
+	edit *keyEdit
 }
 
 func (m *Keys) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -142,8 +144,11 @@ func (m *Keys) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	m.table.SetHeight(ktx.AvailableHeight - 2 - lipgloss.Height(strings.Join(above, "\n")) + boolToInt(len(above) == 0))
 	m.table.SetRows(rows)
 
-	view := m.border.View(ktable.View(&m.table))
-	return renderer.Render(ui.JoinVertical(lipgloss.Top, append(above, view)...))
+	view := ui.JoinVertical(lipgloss.Top, append(above, m.border.View(ktable.View(&m.table)))...)
+	if m.edit != nil {
+		view = ui.Overlay(view, m.edit.View(ktx.WindowWidth), ktx.WindowWidth, ktx.AvailableHeight)
+	}
+	return renderer.Render(view)
 }
 
 func boolToInt(b bool) int {
@@ -178,12 +183,24 @@ func (m *Keys) filtered() []keymap.Binding {
 
 func (m *Keys) Update(msg tea.Msg) tea.Cmd {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
+		if m.edit != nil {
+			if m.edit.Update(key) {
+				m.edit = nil
+			}
+			return nil
+		}
 		if m.filtering {
 			return m.updateFilter(key)
 		}
-		if key.String() == "/" {
+		switch key.String() {
+		case "/":
 			m.filtering = true
 			return m.filter.Focus()
+		case "enter", "e":
+			if b := m.selected(); b != nil {
+				m.edit = newKeyEdit(*b, m.path)
+			}
+			return nil
 		}
 	}
 	// the default keys of the table, as changed table keys could make this page impossible to navigate
@@ -212,9 +229,9 @@ func (m *Keys) updateFilter(key tea.KeyPressMsg) tea.Cmd {
 	return cmd
 }
 
-// CapturesEsc reports whether esc belongs to the page: it closes the filter instead of leaving the page.
+// CapturesEsc reports whether esc belongs to the page: it closes the popup or the filter instead of leaving the page.
 func (m *Keys) CapturesEsc() bool {
-	return m.filtering
+	return m.edit != nil || m.filtering
 }
 
 // selected is the binding under the cursor, nil when no binding is shown.
@@ -227,6 +244,9 @@ func (m *Keys) selected() *keymap.Binding {
 }
 
 func (m *Keys) Shortcuts() []statusbar.Shortcut {
+	if m.edit != nil {
+		return m.edit.Shortcuts()
+	}
 	if m.filtering {
 		return []statusbar.Shortcut{
 			{Name: "Keep Filter", Keybinding: "enter"},
@@ -234,6 +254,7 @@ func (m *Keys) Shortcuts() []statusbar.Shortcut {
 		}
 	}
 	return []statusbar.Shortcut{
+		{Name: "Edit", Keybinding: "enter/e"},
 		{Name: "Filter", Keybinding: "/"},
 		{Name: "Go Back", Keybinding: "esc"},
 	}
