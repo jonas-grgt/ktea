@@ -1,10 +1,12 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestResolveConfigDir(t *testing.T) {
@@ -42,6 +44,23 @@ func TestRecordsPreviewIsSaved(t *testing.T) {
 		cfg := New(NewDefaultIO())
 
 		assert.Equal(t, RecordsPreview{Hidden: true, Position: PreviewBottom}, cfg.RecordsPreview)
+	})
+}
+
+func TestHideShortcutsIsSaved(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	t.Run("defaults to showing the shortcuts", func(t *testing.T) {
+		assert.False(t, New(NewDefaultIO()).HideShortcuts)
+	})
+
+	t.Run("is read back", func(t *testing.T) {
+		New(NewDefaultIO()).SetHideShortcuts(true)
+
+		assert.True(t, New(NewDefaultIO()).HideShortcuts)
+		content, err := os.ReadFile(configPath())
+		require.NoError(t, err)
+		assert.Contains(t, string(content), "hideShortcuts: true")
 	})
 }
 

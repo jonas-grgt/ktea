@@ -58,6 +58,28 @@ func TestDisplay(t *testing.T) {
 
 		assert.Equal(t, config.PreviewRight, cfg.RecordsPreview.Position)
 	})
+
+	t.Run("shows the shortcuts footer by default", func(t *testing.T) {
+		page, _ := newPage()
+
+		assert.Regexp(t, `Shortcuts footer\s+Shown`, render(page))
+	})
+
+	t.Run("enter hides and shows the shortcuts footer, saving it", func(t *testing.T) {
+		page, cfg := newPage()
+		page.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+		page.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+
+		page.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+		assert.True(t, cfg.HideShortcuts)
+		assert.Regexp(t, `Shortcuts footer\s+Hidden`, render(page))
+		assert.False(t, cfg.RecordsPreview.Hidden, "the preview is not changed")
+
+		page.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+		assert.False(t, cfg.HideShortcuts)
+	})
 }
 
 type navigatorMock struct {
