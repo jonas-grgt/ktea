@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the README screenshots and demo GIF with VHS (https://github.com/charmbracelet/vhs).
+# Regenerates the demo GIF of the README with VHS (https://github.com/charmbracelet/vhs).
 #
 # Needs the dev cluster with generated data: make up && make generate
 # Uses vhs from the PATH, or from nixpkgs when nix is available.
@@ -15,7 +15,7 @@ CGO_ENABLED=0 go build -o "$work/ktea" ./cmd/ktea
 
 # an isolated config, the user's ~/.config/ktea is not used
 mkdir -p "$work/config/ktea"
-install -m 644 docs/screenshots/config/config.yaml "$work/config/ktea/config.yaml"
+install -m 644 docs/demo/config/config.yaml "$work/config/ktea/config.yaml"
 export XDG_CONFIG_HOME="$work/config"
 export KTEA_BIN="$work/ktea"
 
@@ -28,7 +28,5 @@ else
 	exit 1
 fi
 
-for tape in topics-page records-page schema-page consumer-lag demo; do
-	echo "Rendering $tape"
-	"${vhs[@]}" "docs/screenshots/$tape.tape"
-done
+echo "Rendering docs/demo/demo.gif"
+"${vhs[@]}" docs/demo/demo.tape
