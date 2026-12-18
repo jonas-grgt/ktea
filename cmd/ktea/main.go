@@ -84,6 +84,8 @@ type Model struct {
 	quitting       bool
 	// addConfluentCluster opens the Confluent Cloud page once the config is loaded
 	addConfluentCluster bool
+	// logoless hides the ASCII logo at the top of the screen
+	logoless bool
 }
 
 // RetryClusterConnectionMsg is an internal Msg
@@ -134,8 +136,12 @@ func (m *Model) render() string {
 	}
 
 	var views []string
-	logoView := m.renderer.Render("   ___        \n |/ |  _   _.\n |\\ | (/_ (_|  " + version)
-	views = append(views, logoView)
+	if !m.logoless {
+		logoView := m.renderer.Render("   ___        
+ |/ |  _   _.
+ |\ | (/_ (_|  " + version)
+		views = append(views, logoView)
+	}
 
 	tabsView := m.tabs.View(m.ktx, m.renderer)
 	views = append(views, tabsView)
@@ -480,6 +486,7 @@ func main() {
 	var (
 		debugParam      debugFlag
 		plainFontsParam bool
+		logolessParam   bool
 	)
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Usage:\n  ktea [flags]\n  ktea confluent [flags]    start by adding a Confluent Cloud cluster using the Confluent CLI\n  ktea key-map              print the default keys for key-map.yaml\n\nFlags:\n")
@@ -487,6 +494,7 @@ func main() {
 	}
 	flag.Var(&debugParam, "debug", "enable debug logging: --debug writes ./debug.log, --debug=PATH writes to PATH\n(a directory gets PATH/debug.log); --debug PATH with a space is not supported")
 	flag.BoolVar(&plainFontsParam, "plain-fonts", false, "disable NerdFonts (if you see weird icons)")
+	flag.BoolVar(&logolessParam, "logoless", false, "hide the ktea logo")
 	flag.Parse()
 
 	plainFontParamSet := false
@@ -512,6 +520,7 @@ func main() {
 		model.isDark = tea.BackgroundColorMsg{Color: bg}.IsDark()
 	}
 	model.addConfluentCluster = addConfluentCluster
+	model.logoless = logolessParam
 	p := tea.NewProgram(model)
 
 	if debugParam.enabled {
