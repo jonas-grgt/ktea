@@ -65,8 +65,8 @@ func (m *Model) View(_ *kontext.ProgramKtx, _ *ui.Renderer) string {
 }
 
 var (
-	actionChipsPrevious = keymap.Define("chips.previous", "chips", "left")
-	actionChipsNext     = keymap.Define("chips.next", "chips", "right")
+	actionChipsPrevious = keymap.Define("chips.previous", "chips", "h", "left")
+	actionChipsNext     = keymap.Define("chips.next", "chips", "l", "right")
 	actionChipsActivate = keymap.Define("chips.activate", "chips", "enter")
 )
 

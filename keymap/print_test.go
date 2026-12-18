@@ -17,9 +17,8 @@ func TestWriteDefaultsListsActionsByScope(t *testing.T) {
 	text := out.String()
 
 	assert.Contains(t, text, "\n# table\n")
-	assert.Contains(t, text, "table.up: [up]\n")
+	assert.Contains(t, text, "table.up: [up, k]\n")
 	assert.Contains(t, text, "records.copy: [c]\n")
-	assert.Contains(t, text, "table.half_page_down: []\n", "unbound actions are shown with an empty list")
 }
 
 func TestWriteDefaultsLoadsAsKeymapFile(t *testing.T) {

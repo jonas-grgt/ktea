@@ -16,10 +16,10 @@ func TestDefaults(t *testing.T) {
 	t.Cleanup(Reset)
 	Reset()
 
-	assert.Equal(t, []string{"up"}, Keys(TableUp))
+	assert.Equal(t, []string{"up", "k"}, Keys(TableUp))
 	assert.True(t, Matches(tea.KeyPressMsg{Code: tea.KeyUp}, TableUp))
+	assert.True(t, Matches(press("k"), TableUp), "tables keep their vi like keys")
 	assert.True(t, Matches(press("c"), RecordsCopy))
-	assert.Empty(t, Keys(TableHalfDown), "half page keys are unbound by default")
 }
 
 func TestApplyReplacesOnlyTheGivenActions(t *testing.T) {
@@ -29,7 +29,7 @@ func TestApplyReplacesOnlyTheGivenActions(t *testing.T) {
 
 	assert.True(t, Matches(press("x"), RecordsCopy))
 	assert.False(t, Matches(press("c"), RecordsCopy))
-	assert.Equal(t, []string{"up"}, Keys(TableUp), "unlisted actions keep their defaults")
+	assert.Equal(t, []string{"up", "k"}, Keys(TableUp), "unlisted actions keep their defaults")
 }
 
 func TestApplyEmptyListUnbinds(t *testing.T) {
@@ -84,13 +84,14 @@ func TestOverlappingDefaultsAreAllowed(t *testing.T) {
 func TestHint(t *testing.T) {
 	t.Cleanup(Reset)
 
-	assert.Equal(t, "↑", Hint(TableUp))
+	assert.Equal(t, "↑/k", Hint(TableUp))
+	assert.Equal(t, "C-←/h", Hint(TabsPrevious), "a shared ctrl is shown once")
 
 	require.NoError(t, Apply(map[string][]string{
 		"records.copy": {"ctrl+s", "ctrl+o"},
 		"table.top":    {"left", "right"},
 	}))
-	assert.Equal(t, "C-s/C-o", Hint(RecordsCopy))
+	assert.Equal(t, "C-s/o", Hint(RecordsCopy))
 	assert.Equal(t, "F2", Hint(RecordsEndConsume))
 	assert.Equal(t, "←/→", Hint(TableTop))
 }

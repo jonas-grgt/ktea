@@ -14,8 +14,8 @@ import (
 )
 
 var (
-	actionSortPrevious = keymap.Define("cmdbar.sort_previous", "cmdbar", "left")
-	actionSortNext     = keymap.Define("cmdbar.sort_next", "cmdbar", "right")
+	actionSortPrevious = keymap.Define("cmdbar.sort_previous", "cmdbar", "h", "left")
+	actionSortNext     = keymap.Define("cmdbar.sort_next", "cmdbar", "l", "right")
 )
 
 const (
