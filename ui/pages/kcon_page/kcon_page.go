@@ -14,6 +14,7 @@ import (
 	"ktea/ui"
 	"ktea/ui/components/border"
 	"ktea/ui/components/cmdbar"
+	"ktea/ui/components/confirm"
 	"ktea/ui/components/notifier"
 	"ktea/ui/components/statusbar"
 	ktable "ktea/ui/components/table"
@@ -27,7 +28,8 @@ import (
 
 type Model struct {
 	border     *border.Model
-	cmdBar     *cmdbar.TableCmdsBar[string]
+	cmdBar     *cmdbar.TableCmdsBar
+	confirm    *confirm.Model
 	table      *table.Model
 	stsSpinner *spinner.Model
 	sort       cmdbar.SortLabel
@@ -76,7 +78,8 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	m.table.SetHeight(ktx.AvailableHeight - 2)
 
 	tableView := m.border.View(ktable.View(m.table))
-	return ui.JoinVertical(lipgloss.Top, cmdBarView, tableView)
+	content := ui.JoinVertical(lipgloss.Top, cmdBarView, tableView)
+	return m.confirm.View(content, ktx.WindowWidth, ktx.AvailableHeight)
 }
 
 type ConnectorStateAlreadyChanging struct {
@@ -86,11 +89,20 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
+	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
+		return m.confirm.Update(key)
+	}
+
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
+		case "f2":
+			if !m.cmdBar.IsFocussed() && m.table.SelectedRow() != nil {
+				m.confirmDelete(m.selectedConnector())
+				return nil
+			}
 		case "esc":
 			if !m.cmdBar.IsFocussed() {
 				return m.navigator.ToKConsPage()
@@ -176,11 +188,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		delete(*m.connectors, msg.Name)
 	}
 
-	var (
-		selection = m.selectedConnector()
-		cmd       tea.Cmd
-	)
-	_, cmd = m.cmdBar.Update(msg, &selection)
+	_, cmd := m.cmdBar.Update(msg)
 	m.border.Focused = !m.cmdBar.IsFocussed()
 	if cmd != nil {
 		cmds = append(cmds, cmd)
@@ -259,7 +267,21 @@ func (m *Model) selectedConnector() string {
 	return selectedConnector
 }
 
+func (m *Model) confirmDelete(connector string) {
+	m.confirm.Open(
+		"Delete Connector",
+		connector+lipgloss.NewStyle().
+			Foreground(styles.Current.Accent).
+			Bold(true).
+			Render(" will be deleted permanently"),
+		func() tea.Msg { return m.kca.DeleteConnector(connector) },
+	)
+}
+
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	if m.confirm.IsOpen() {
+		return m.confirm.Shortcuts()
+	}
 	if m.cmdBar.IsFocussed() {
 		shortCuts := m.cmdBar.Shortcuts()
 		if shortCuts != nil {
@@ -461,22 +483,8 @@ func New(
 		},
 	)
 
-	deleteMsgFunc := func(connector string) string {
-		message := connector + lipgloss.NewStyle().
-			Foreground(styles.Current.Accent).
-			Bold(true).
-			Render(" will be deleted permanently")
-		return message
-	}
-
-	deleteFunc := func(name string) tea.Cmd {
-		return func() tea.Msg {
-			return kca.DeleteConnector(name)
-		}
-	}
-
+	m.confirm = confirm.New()
 	m.cmdBar = cmdbar.NewTableCmdsBar(
-		cmdbar.NewDeleteCmdBar[string](deleteMsgFunc, deleteFunc),
 		cmdbar.NewSearchCmdBar("Search connectors by name"),
 		notifierCmdBar,
 		sortByCmdBar)

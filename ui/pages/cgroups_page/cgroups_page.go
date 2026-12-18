@@ -9,6 +9,7 @@ import (
 	"ktea/ui"
 	"ktea/ui/components/border"
 	"ktea/ui/components/cmdbar"
+	"ktea/ui/components/confirm"
 	"ktea/ui/components/notifier"
 	"ktea/ui/components/statusbar"
 	ktable "ktea/ui/components/table"
@@ -36,7 +37,9 @@ type Model struct {
 	lister        kadmin.CGroupLister
 	table         table.Model
 	border        *border.Model
-	tcb           *cmdbar.TableCmdsBar[string]
+	tcb           *cmdbar.TableCmdsBar
+	confirm       *confirm.Model
+	deleter       kadmin.CGroupDeleter
 	groups        []*kadmin.ConsumerGroup
 	rows          []table.Row
 	tableFocussed bool
@@ -68,18 +71,28 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		m.goToTop = false
 	}
 
-	return ui.JoinVertical(lipgloss.Top, cmdBarView, m.border.View(ktable.View(&m.table)))
+	content := ui.JoinVertical(lipgloss.Top, cmdBarView, m.border.View(ktable.View(&m.table)))
+	return m.confirm.View(content, ktx.WindowWidth, ktx.AvailableHeight)
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
+	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
+		return m.confirm.Update(key)
+	}
+
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
+		case "f2":
+			if !m.tcb.IsFocussed() && m.table.SelectedRow() != nil {
+				m.confirmDelete(*m.SelectedCGroup())
+				return nil
+			}
 		case "enter":
 			// only accept enter when the table is focussed
 			if !m.tcb.IsFocussed() {
@@ -108,7 +121,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	var cmd tea.Cmd
 
-	msg, cmd = m.tcb.Update(msg, m.SelectedCGroup())
+	msg, cmd = m.tcb.Update(msg)
 	m.tableFocussed = !m.tcb.IsFocussed()
 	cmds = append(cmds, cmd)
 
@@ -191,7 +204,21 @@ func (m *Model) SelectedCGroup() *string {
 	return &selectedTopic
 }
 
+func (m *Model) confirmDelete(group string) {
+	m.confirm.Open(
+		"Delete Consumer Group",
+		group+lipgloss.NewStyle().
+			Foreground(styles.Current.Accent).
+			Bold(true).
+			Render(" will be deleted permanently"),
+		func() tea.Msg { return m.deleter.DeleteCGroup(group) },
+	)
+}
+
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	if m.confirm.IsOpen() {
+		return m.confirm.Shortcuts()
+	}
 	if m.tcb.IsFocussed() {
 		shortCuts := m.tcb.Shortcuts()
 		if shortCuts != nil {
@@ -223,20 +250,6 @@ func New(
 	// Use ktable.NewDefaultTable() instead of direct initialization
 	t := ktable.NewDefaultTable()
 	m.table = t
-
-	deleteMsgFunc := func(topic string) string {
-		message := topic + lipgloss.NewStyle().
-			Foreground(styles.Current.Accent).
-			Bold(true).
-			Render(" will be deleted permanently")
-		return message
-	}
-
-	deleteFunc := func(group string) tea.Cmd {
-		return func() tea.Msg {
-			return deleter.DeleteCGroup(group)
-		}
-	}
 
 	notifierCmdBar := cmdbar.NewNotifierCmdBar("cgroups-page")
 
@@ -325,8 +338,9 @@ func New(
 		}),
 	)
 
-	m.tcb = cmdbar.NewTableCmdsBar[string](
-		cmdbar.NewDeleteCmdBar(deleteMsgFunc, deleteFunc),
+	m.confirm = confirm.New()
+	m.deleter = deleter
+	m.tcb = cmdbar.NewTableCmdsBar(
 		cmdbar.NewSearchCmdBar("Search Consumer Group"),
 		notifierCmdBar,
 		sortByBar,

@@ -13,6 +13,7 @@ import (
 	"ktea/ui"
 	"ktea/ui/components/border"
 	"ktea/ui/components/cmdbar"
+	"ktea/ui/components/confirm"
 	"ktea/ui/components/notifier"
 	"ktea/ui/components/statusbar"
 	ktable "ktea/ui/components/table"
@@ -27,7 +28,8 @@ type Model struct {
 	rows          []table.Row
 	border        *border.Model
 	ktx           *kontext.ProgramKtx
-	cmdBar        *cmdbar.TableCmdsBar[string]
+	cmdBar        *cmdbar.TableCmdsBar
+	confirm       *confirm.Model
 	tableFocussed bool
 	connChecker   kadmin.ConnChecker
 }
@@ -47,11 +49,16 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	m.table.SetWidth(ktx.WindowWidth - 2)
 	m.table.SetHeight(ktx.AvailableTableHeight())
 
-	return ui.JoinVertical(lipgloss.Top, cmdBarView, m.border.View(ktable.View(m.table)))
+	content := ui.JoinVertical(lipgloss.Top, cmdBarView, m.border.View(ktable.View(m.table)))
+	return m.confirm.View(content, ktx.WindowWidth, ktx.AvailableHeight)
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	log.Debug(reflect.TypeOf(msg))
+
+	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
+		return m.confirm.Update(key)
+	}
 
 	var cmds []tea.Cmd
 
@@ -70,6 +77,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		})
 	case tea.KeyPressMsg:
 		switch msg.String() {
+		case "f2":
+			if !m.cmdBar.IsFocussed() && m.SelectedCluster() != nil {
+				return m.confirmDelete(*m.SelectedCluster())
+			}
 		case "enter":
 			if !m.cmdBar.IsFocussed() {
 				cmds = append(cmds, func() tea.Msg {
@@ -80,7 +91,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		}
 	}
 
-	msg, cmd := m.cmdBar.Update(msg, m.SelectedCluster())
+	msg, cmd := m.cmdBar.Update(msg)
 	m.tableFocussed = !m.cmdBar.IsFocussed()
 	cmds = append(cmds, cmd)
 
@@ -96,7 +107,30 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
+// confirmDelete asks to confirm deleting the cluster, unless it is the active one,
+// which cannot be deleted.
+func (m *Model) confirmDelete(cluster string) tea.Cmd {
+	if m.ktx.Config().ActiveCluster().Name == cluster {
+		return func() tea.Msg { return ActiveClusterDeleteErrMsg{} }
+	}
+	m.confirm.Open(
+		"Delete Cluster",
+		cluster+lipgloss.NewStyle().
+			Foreground(styles.Current.Accent).
+			Bold(true).
+			Render(" will be deleted permanently"),
+		func() tea.Msg {
+			m.ktx.Config().DeleteCluster(cluster)
+			return config.ClusterDeletedMsg{Name: cluster}
+		},
+	)
+	return nil
+}
+
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	if m.confirm.IsOpen() {
+		return m.confirm.Shortcuts()
+	}
 	return []statusbar.Shortcut{
 		{"Switch Cluster", "enter"},
 		{"Edit", "C-e"},
@@ -151,32 +185,7 @@ func New(
 	model.connChecker = connChecker
 	model.tableFocussed = true
 
-	deleteFunc := func(subject string) tea.Cmd {
-		return func() tea.Msg {
-			selectedCluster := *model.SelectedCluster()
-			model.ktx.Config().DeleteCluster(selectedCluster)
-			return config.ClusterDeletedMsg{Name: selectedCluster}
-		}
-	}
-	deleteMsgFunc := func(subject string) string {
-		message := subject + lipgloss.NewStyle().
-			Foreground(styles.Current.Accent).
-			Bold(true).
-			Render(" will be deleted permanently")
-		return message
-	}
-
-	validateFunc := func(clusterName string) (bool, tea.Cmd) {
-		if ktx.Config().ActiveCluster().Name == clusterName {
-			return false, func() tea.Msg {
-				return ActiveClusterDeleteErrMsg{}
-			}
-		}
-		return true, nil
-	}
-
 	searchCmdBar := cmdbar.NewSearchCmdBar("Search clusters by name")
-	deleteCmdBar := cmdbar.NewDeleteCmdBar(deleteMsgFunc, deleteFunc, cmdbar.WithValidateFn(validateFunc))
 	notifierCmdBar := cmdbar.NewNotifierCmdBar("clusters-page")
 
 	clusterDeletedHandler := func(msg config.ClusterDeletedMsg, m *notifier.Model) (bool, tea.Cmd) {
@@ -219,8 +228,8 @@ func New(
 	model.ktx = ktx
 	t := ktable.NewDefaultTable()
 	model.table = &t
+	model.confirm = confirm.New()
 	model.cmdBar = cmdbar.NewTableCmdsBar(
-		deleteCmdBar,
 		searchCmdBar,
 		notifierCmdBar,
 		nil,

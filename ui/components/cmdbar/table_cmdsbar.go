@@ -8,9 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-type TableCmdsBar[T any] struct {
+type TableCmdsBar struct {
 	notifierCBar     CmdBar
-	deleteCBar       *DeleteCmdBar[T]
 	searchCBar       *SearchCmdBar
 	sortByCBar       *SortByCmdBar
 	activeCBar       CmdBar
@@ -19,14 +18,14 @@ type TableCmdsBar[T any] struct {
 
 type NotifierConfigurerFunc func(notifier *NotifierCmdBar)
 
-func (m *TableCmdsBar[T]) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
+func (m *TableCmdsBar) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	if m.activeCBar != nil {
 		return m.activeCBar.View(ktx, renderer)
 	}
 	return ""
 }
 
-func (m *TableCmdsBar[T]) Update(msg tea.Msg, selection *T) (tea.Msg, tea.Cmd) {
+func (m *TableCmdsBar) Update(msg tea.Msg) (tea.Msg, tea.Cmd) {
 	// when the notifier is active
 	if m.activeCBar == m.notifierCBar {
 		// and has priority (because of a loading spinner) it should handle all msgs
@@ -56,14 +55,9 @@ func (m *TableCmdsBar[T]) Update(msg tea.Msg, selection *T) (tea.Msg, tea.Cmd) {
 		switch msg.String() {
 		case "/":
 			return m.handleSlash(msg)
-		case "f2":
-			if selection != nil {
-				return m.handleF2(selection, msg)
-			}
-			return nil, nil
 		case "f3":
 			if m.sortByCBar != nil {
-				return m.handleF3(msg, pmsg, cmd)
+				return m.handleF3(msg)
 			}
 			return pmsg, cmd
 		}
@@ -85,11 +79,10 @@ func (m *TableCmdsBar[T]) Update(msg tea.Msg, selection *T) (tea.Msg, tea.Cmd) {
 	return msg, nil
 }
 
-func (m *TableCmdsBar[T]) handleSlash(msg tea.Msg) (tea.Msg, tea.Cmd) {
+func (m *TableCmdsBar) handleSlash(msg tea.Msg) (tea.Msg, tea.Cmd) {
 	active, pmsg, cmd := m.searchCBar.Update(msg)
 	if active {
 		m.activeCBar = m.searchCBar
-		m.deleteCBar.active = false
 		if m.sortByCBar != nil {
 			m.sortByCBar.Active = false
 		}
@@ -99,75 +92,57 @@ func (m *TableCmdsBar[T]) handleSlash(msg tea.Msg) (tea.Msg, tea.Cmd) {
 	return pmsg, cmd
 }
 
-func (m *TableCmdsBar[T]) handleF3(msg tea.Msg, pmsg tea.Msg, cmd tea.Cmd) (tea.Msg, tea.Cmd) {
+func (m *TableCmdsBar) handleF3(msg tea.Msg) (tea.Msg, tea.Cmd) {
 	active, pmsg, cmd := m.sortByCBar.Update(msg)
 	if !active {
 		m.activeCBar = nil
 	} else {
 		m.activeCBar = m.sortByCBar
 		m.searchCBar.Hide()
-		m.deleteCBar.Hide()
 	}
 	return pmsg, cmd
 }
 
-func (m *TableCmdsBar[T]) handleF2(selection *T, msg tea.Msg) (tea.Msg, tea.Cmd) {
-	active, pmsg, cmd := m.deleteCBar.Update(msg)
-	if active {
-		m.activeCBar = m.deleteCBar
-		m.deleteCBar.Delete(*selection)
-		m.searchCBar.state = hidden
-		if m.sortByCBar != nil {
-			m.sortByCBar.Active = false
-		}
-	} else {
-		m.activeCBar = nil
-	}
-	return pmsg, cmd
-}
-
-func (m *TableCmdsBar[T]) HasSearchedAtLeastOneChar() bool {
+func (m *TableCmdsBar) HasSearchedAtLeastOneChar() bool {
 	return m.searchCBar.IsSearching() && len(m.GetSearchTerm()) > 0
 }
 
-func (m *TableCmdsBar[T]) IsFocussed() bool {
+func (m *TableCmdsBar) IsFocussed() bool {
 	return m.activeCBar != nil && m.activeCBar.IsFocussed()
 }
 
-func (m *TableCmdsBar[T]) GetSearchTerm() string {
+func (m *TableCmdsBar) GetSearchTerm() string {
 	return m.searchCBar.GetSearchTerm()
 }
 
-func (m *TableCmdsBar[T]) Shortcuts() []statusbar.Shortcut {
+func (m *TableCmdsBar) Shortcuts() []statusbar.Shortcut {
 	if m.activeCBar == nil {
 		return nil
 	}
 	return m.activeCBar.Shortcuts()
 }
 
-func (m *TableCmdsBar[T]) ResetSearch() {
+func (m *TableCmdsBar) ResetSearch() {
 	m.searchCBar.Reset()
 }
 
-func (m *TableCmdsBar[T]) Hide() {
+func (m *TableCmdsBar) Hide() {
 	m.searchCBar.state = hidden
-	m.deleteCBar.Hide()
-	m.sortByCBar.Active = false
+	if m.sortByCBar != nil {
+		m.sortByCBar.Active = false
+	}
 	m.activeCBar = nil
 }
 
-func NewTableCmdsBar[T any](
-	deleteCmdBar *DeleteCmdBar[T],
+func NewTableCmdsBar(
 	searchCmdBar *SearchCmdBar,
 	notifierCmdBar *NotifierCmdBar,
 	sortByCmdBar *SortByCmdBar,
-) *TableCmdsBar[T] {
-	return &TableCmdsBar[T]{
-		notifierCmdBar,
-		deleteCmdBar,
-		searchCmdBar,
-		sortByCmdBar,
-		notifierCmdBar,
-		false,
+) *TableCmdsBar {
+	return &TableCmdsBar{
+		notifierCBar: notifierCmdBar,
+		searchCBar:   searchCmdBar,
+		sortByCBar:   sortByCmdBar,
+		activeCBar:   notifierCmdBar,
 	}
 }

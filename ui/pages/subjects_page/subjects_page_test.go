@@ -386,7 +386,7 @@ func TestSubjectsPage(t *testing.T) {
 
 		// render so the table's first row is selected
 		render := ansi.Strip(subjectsPage.View(tests.NewKontext(), tests.Renderer))
-		assert.NotRegexp(t, "┃ 🗑️  subject1 will be deleted permanently\\W+Delete!\\W+Cancel.", render)
+		assert.NotRegexp(t, "subject1 will be deleted permanently\\W+Delete!\\W+Cancel.", render)
 
 		t.Run("F2 triggers subject soft delete", func(t *testing.T) {
 			subjectsPage.Update(tests.Key(tea.KeyDown))
@@ -394,7 +394,8 @@ func TestSubjectsPage(t *testing.T) {
 
 			render = ansi.Strip(subjectsPage.View(tests.NewKontext(), tests.Renderer))
 
-			assert.Regexp(t, "┃ 🗑️  subject1 will be deleted \\(soft\\)\\W+Delete!\\W+Cancel.", render)
+			assert.Regexp(t, "subject1 will be deleted \\(soft\\)", render)
+			assert.Regexp(t, "Delete!\\W+Cancel.", render)
 
 			t.Run("Enter soft deletes the subject", func(t *testing.T) {
 				subjectsPage.Update(tests.Key('d'))
@@ -417,7 +418,8 @@ func TestSubjectsPage(t *testing.T) {
 
 			render = ansi.Strip(subjectsPage.View(tests.NewKontext(), tests.Renderer))
 
-			assert.Regexp(t, "┃ 🗑️  subject99 will be deleted \\(soft\\)\\W+Delete!\\W+Cancel.", render)
+			assert.Regexp(t, "subject99 will be deleted \\(soft\\)", render)
+			assert.Regexp(t, "Delete!\\W+Cancel.", render)
 
 			t.Run("Enter soft deletes the subject", func(t *testing.T) {
 				subjectsPage.Update(tests.Key('d'))
@@ -442,7 +444,8 @@ func TestSubjectsPage(t *testing.T) {
 
 			render = ansi.Strip(subjectsPage.View(tests.NewKontext(), tests.Renderer))
 
-			assert.Regexp(t, "┃ 🗑️  subject72 will be deleted \\(soft\\)\\W+Delete!\\W+Cancel.", render)
+			assert.Regexp(t, "subject72 will be deleted \\(soft\\)", render)
+			assert.Regexp(t, "Delete!\\W+Cancel.", render)
 
 			// reset search
 			subjectsPage.Update(tests.Key('/'))
@@ -599,7 +602,8 @@ func TestSubjectsPage(t *testing.T) {
 
 			render = ansi.Strip(subjectsPage.View(tests.NewKontext(), tests.Renderer))
 
-			assert.Regexp(t, "┃ 🗑️  subject11 will be deleted \\(hard\\)\\W+Delete!\\W+Cancel.", render)
+			assert.Regexp(t, "subject11 will be deleted \\(hard\\)", render)
+			assert.Regexp(t, "Delete!\\W+Cancel.", render)
 
 		})
 
@@ -656,7 +660,7 @@ func TestSubjectsPage(t *testing.T) {
 				}, shortcuts)
 		})
 
-		t.Run("cmdbar shortcuts have priority", func(t *testing.T) {
+		t.Run("delete popup shortcuts have priority", func(t *testing.T) {
 
 			subjectsPage.Update(tests.Key(tea.KeyDown))
 			subjectsPage.Update(tests.Key(tea.KeyF2))
@@ -668,7 +672,7 @@ func TestSubjectsPage(t *testing.T) {
 					{Name: "Confirm", Keybinding: "enter"},
 					{Name: "Select Cancel", Keybinding: "c"},
 					{Name: "Select Delete", Keybinding: "d"},
-					{Name: "Cancel", Keybinding: "esc/F2"},
+					{Name: "Close", Keybinding: "esc"},
 				}, shortcuts)
 		})
 

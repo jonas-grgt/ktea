@@ -205,7 +205,7 @@ func TestCgroupsPage(t *testing.T) {
 
 			render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
 
-			assert.Regexp(t, "┃ 🗑️  group2 will be deleted permanently\\W+Delete!\\W+Cancel.", render)
+			assert.Regexp(t, "Delete Consumer Group\\W+group2 will be deleted permanently\\W+Delete!\\W+Cancel.", render)
 		})
 
 		t.Run("esc cancels deletion", func(t *testing.T) {
@@ -213,7 +213,7 @@ func TestCgroupsPage(t *testing.T) {
 
 			render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
 
-			assert.NotRegexp(t, "┃ 🗑️  group2 will be deleted permanently\\W+Delete!\\W+Cancel.", render)
+			assert.NotRegexp(t, "group2 will be deleted permanently\\W+Delete!\\W+Cancel.", render)
 		})
 
 		t.Run("selecting cancel cancels deletion", func(t *testing.T) {
@@ -222,7 +222,7 @@ func TestCgroupsPage(t *testing.T) {
 
 			render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
 
-			assert.NotRegexp(t, "┃ 🗑️  group2 will be deleted permanently\\W+Delete!\\W+Cancel.", render)
+			assert.NotRegexp(t, "group2 will be deleted permanently\\W+Delete!\\W+Cancel.", render)
 		})
 
 		t.Run("effectively delete schema", func(t *testing.T) {

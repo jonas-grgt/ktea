@@ -9,6 +9,7 @@ import (
 	"ktea/ui"
 	"ktea/ui/components/border"
 	"ktea/ui/components/cmdbar"
+	"ktea/ui/components/confirm"
 	"ktea/ui/components/notifier"
 	"ktea/ui/components/statusbar"
 	ktable "ktea/ui/components/table"
@@ -41,7 +42,9 @@ type Model struct {
 	table                     table.Model
 	border                    *border.Model
 	shortcuts                 []statusbar.Shortcut
-	tcb                       *cmdbar.TableCmdsBar[string]
+	tcb                       *cmdbar.TableCmdsBar
+	confirm                   *confirm.Model
+	deleter                   kadmin.TopicDeleter
 	rows                      []table.Row
 	lister                    kadmin.TopicLister
 	ctx                       context.Context
@@ -83,18 +86,28 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		m.goToTop = false
 	}
 
-	return ui.JoinVertical(lipgloss.Top, cmdBarView, m.border.View(ktable.View(&m.table)))
+	content := ui.JoinVertical(lipgloss.Top, cmdBarView, m.border.View(ktable.View(&m.table)))
+	return m.confirm.View(content, ktx.WindowWidth, ktx.AvailableHeight)
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
+	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
+		return m.confirm.Update(key)
+	}
+
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
+		case "f2":
+			if !m.tcb.IsFocussed() && m.SelectedTopicName() != nil {
+				m.confirmDelete(*m.SelectedTopicName())
+				return nil
+			}
 		case "ctrl+n":
 			return m.navigator.ToCreateTopicPage()
 		case "ctrl+o":
@@ -153,8 +166,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			}
 		}
 	case spinner.TickMsg:
-		selectedTopic := m.SelectedTopicName()
-		_, c := m.tcb.Update(msg, selectedTopic)
+		_, c := m.tcb.Update(msg)
 		if c != nil {
 			cmds = append(cmds, c)
 		}
@@ -175,8 +187,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	}
 
 	var cmd tea.Cmd
-	name := m.SelectedTopicName()
-	msg, cmd = m.tcb.Update(msg, name)
+	msg, cmd = m.tcb.Update(msg)
 	m.tableFocussed = !m.tcb.IsFocussed()
 	cmds = append(cmds, cmd)
 
@@ -284,7 +295,21 @@ func (m *Model) Title() string {
 	return "Topics"
 }
 
+func (m *Model) confirmDelete(topic string) {
+	m.confirm.Open(
+		"Delete Topic",
+		topic+lipgloss.NewStyle().
+			Foreground(styles.Current.Accent).
+			Bold(true).
+			Render(" will be deleted permanently"),
+		func() tea.Msg { return m.deleter.DeleteTopic(topic) },
+	)
+}
+
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	if m.confirm.IsOpen() {
+		return m.confirm.Shortcuts()
+	}
 	if m.tcb.IsFocussed() {
 		shortCuts := m.tcb.Shortcuts()
 		if shortCuts != nil {
@@ -320,20 +345,6 @@ func New(
 	}
 
 	m.table = ktable.NewDefaultTable()
-
-	deleteMsgFn := func(topic string) string {
-		message := topic + lipgloss.NewStyle().
-			Foreground(styles.Current.Accent).
-			Bold(true).
-			Render(" will be deleted permanently")
-		return message
-	}
-
-	deleteFn := func(topic string) tea.Cmd {
-		return func() tea.Msg {
-			return ka.DeleteTopic(topic)
-		}
-	}
 
 	notifierCmdBar := cmdbar.NewNotifierCmdBar(name)
 
@@ -439,8 +450,9 @@ func New(
 	)
 	m.sortByCmdBar = sortByCmdBar
 	bar := cmdbar.NewSearchCmdBar("Search topics by name")
-	m.tcb = cmdbar.NewTableCmdsBar[string](
-		cmdbar.NewDeleteCmdBar(deleteMsgFn, deleteFn),
+	m.confirm = confirm.New()
+	m.deleter = ka
+	m.tcb = cmdbar.NewTableCmdsBar(
 		bar,
 		notifierCmdBar,
 		sortByCmdBar,

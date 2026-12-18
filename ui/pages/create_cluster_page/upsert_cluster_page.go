@@ -141,11 +141,6 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 
 	notifierView := m.notifierCmdBar.View(ktx, renderer)
 
-	deleteCmdbar := ""
-	if m.kcModel.deleteCmdbar.IsFocussed() {
-		deleteCmdbar = m.kcModel.deleteCmdbar.View(ktx, renderer)
-	}
-
 	var mainView string
 	if m.border.ActiveTab() == kcTab {
 		mainView = renderer.Render(lipgloss.
@@ -160,9 +155,10 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		PaddingBottom(ktx.AvailableHeight - 2).
 		Render(mainView))
 
-	views = append(views, deleteCmdbar, notifierView, mainView)
+	views = append(views, notifierView, mainView)
 
-	return ui.JoinVertical(lipgloss.Top, views...)
+	// the Kafka Connect tab asks to confirm deletes in a popup over the whole page
+	return m.kcModel.confirm.View(ui.JoinVertical(lipgloss.Top, views...), ktx.WindowWidth, ktx.AvailableHeight)
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
@@ -171,6 +167,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	var cmds []tea.Cmd
 
 	activeTab := m.border.ActiveTab()
+
+	if _, ok := msg.(tea.KeyPressMsg); ok && activeTab == kcTab && m.kcModel.confirm.IsOpen() {
+		return m.kcModel.Update(msg)
+	}
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:

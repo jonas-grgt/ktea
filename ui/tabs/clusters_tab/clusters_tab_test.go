@@ -358,11 +358,12 @@ func TestClustersTab(t *testing.T) {
 			render := ansi.Strip(clustersTab.View(programKtx, tests.Renderer))
 
 			// when
+			clustersTab.Update(tests.Key(tea.KeyDown))
 			clustersTab.Update(tests.Key(tea.KeyF2))
 
 			// then
 			render = ansi.Strip(clustersTab.View(programKtx, tests.Renderer))
-			assert.Contains(t, render, "🗑️  prd will be deleted permanently")
+			assert.Regexp(t, "Delete Cluster\\W+tst will be deleted permanently\\W+Delete!\\W+Cancel.", render)
 		})
 
 		t.Run("esc cancels raised delete confirmation", func(t *testing.T) {
@@ -371,16 +372,17 @@ func TestClustersTab(t *testing.T) {
 			// and table has been initialized
 			render := ansi.Strip(clustersTab.View(programKtx, tests.Renderer))
 			// and delete confirmation has been raised
+			clustersTab.Update(tests.Key(tea.KeyDown))
 			clustersTab.Update(tests.Key(tea.KeyF2))
 			render = ansi.Strip(clustersTab.View(programKtx, tests.Renderer))
-			assert.Contains(t, render, "🗑️  prd will be deleted permanently")
+			assert.Contains(t, render, "tst will be deleted permanently")
 
 			// when
 			clustersTab.Update(tests.Key(tea.KeyEsc))
 
 			// then
 			render = ansi.Strip(clustersTab.View(programKtx, tests.Renderer))
-			assert.NotContains(t, render, "🗑️  prd will be deleted permanently")
+			assert.NotContains(t, render, "tst will be deleted permanently")
 		})
 
 		t.Run("enter deletes cluster", func(t *testing.T) {
@@ -432,17 +434,17 @@ func TestClustersTab(t *testing.T) {
 			render := ansi.Strip(clustersTab.View(programKtx, tests.Renderer))
 
 			// when
-			clustersTab.Update(tests.Key(tea.KeyF2))
-			clustersTab.Update(tests.Key('d'))
-			cmds := clustersTab.Update(tests.Key(tea.KeyEnter))
+			cmds := clustersTab.Update(tests.Key(tea.KeyF2))
 			msgs := executeBatchCmd(cmds)
 			for _, msg := range msgs {
 				clustersTab.Update(msg)
 			}
 
-			// then
+			// then the error is shown instead of asking to confirm
 			render = ansi.Strip(clustersTab.View(programKtx, tests.Renderer))
 			assert.Contains(t, render, "Unable to delete: active cluster")
+			assert.NotContains(t, render, "will be deleted permanently")
+			assert.Len(t, cfg.Clusters, 3)
 		})
 	})
 
