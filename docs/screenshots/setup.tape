@@ -11,4 +11,5 @@ Set TypingSpeed 10ms
 
 Hide
 Type "$KTEA_BIN" Enter
-Wait+Screen@30s /Total Topics/
+# the title shows before the topics are loaded, wait for one of them
+Wait+Screen@30s /dev\.finance\.invoice/
