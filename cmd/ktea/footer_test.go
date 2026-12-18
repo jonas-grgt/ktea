@@ -37,3 +37,20 @@ func TestFooterStaysInWindowForTallRecords(t *testing.T) {
 	assert.LessOrEqual(t, len(lines), 40)
 	assert.Contains(t, lines[len(lines)-1], "Copy Record")
 }
+
+func TestFooterCanBeHidden(t *testing.T) {
+	view := func(hide bool) string {
+		disableNerdFonts := true
+		io := config.NewInMemoryConfigIO(&config.Config{
+			HideShortcuts: hide,
+			Clusters:      []config.Cluster{{Name: "prd", Color: "#808080", Active: true, BootstrapServers: []string{":19092"}}},
+		})
+		model := NewModel(&disableNerdFonts, kadmin.NewMockKadminInstantiator(), io)
+		model.Update(config.LoadedMsg{Config: config.New(io)})
+		model.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+		return ansi.Strip(model.View().Content)
+	}
+
+	assert.Contains(t, view(false), "Switch Tabs", "the footer is shown by default")
+	assert.NotContains(t, view(true), "Switch Tabs", "no shortcuts at the bottom")
+}

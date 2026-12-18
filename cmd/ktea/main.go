@@ -142,7 +142,7 @@ func (m *Model) render() string {
 
 	// rendered before the body, so the body gets the height left over by the footer
 	var footer string
-	if m.statusbar != nil {
+	if m.statusbar != nil && !m.ktx.Config().HideShortcuts {
 		footer = m.renderer.Render(statusbar.Footer(m.statusbar.Shortcuts(), m.ktx.WindowWidth, keymap.Hint(tab.ActionHelp)))
 	}
 

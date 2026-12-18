@@ -74,6 +74,8 @@ type Config struct {
 	Theme string `yaml:"theme,omitempty"`
 	// RecordsPreview is how the selected record is previewed next to the records, the zero value shows it on the right
 	RecordsPreview RecordsPreview `yaml:"recordsPreview,omitempty"`
+	// HideShortcuts hides the footer with the shortcuts of the page, the zero value shows it
+	HideShortcuts bool `yaml:"hideShortcuts,omitempty"`
 }
 
 // PreviewPosition is where the preview is shown relative to the records.
@@ -97,6 +99,12 @@ func (p RecordsPreview) AtBottom() bool {
 // SetRecordsPreview saves how the selected record is previewed.
 func (c *Config) SetRecordsPreview(p RecordsPreview) {
 	c.RecordsPreview = p
+	c.flush()
+}
+
+// SetHideShortcuts saves whether the footer with the shortcuts of the page is hidden.
+func (c *Config) SetHideShortcuts(hide bool) {
+	c.HideShortcuts = hide
 	c.flush()
 }
 

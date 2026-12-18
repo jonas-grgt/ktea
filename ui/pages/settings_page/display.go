@@ -22,6 +22,7 @@ type Display struct {
 const (
 	settingPreview = iota
 	settingPreviewPosition
+	settingShortcuts
 )
 
 func (m *Display) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -39,9 +40,14 @@ func (m *Display) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	})
 	m.table.SetWidth(ktx.WindowWidth - 2)
 	m.table.SetHeight(ktx.AvailableHeight - 2)
+	shortcuts := "Shown"
+	if m.ktx.Config().HideShortcuts {
+		shortcuts = "Hidden"
+	}
 	m.table.SetRows([]table.Row{
 		settingPreview:         {"Record preview", shown},
 		settingPreviewPosition: {"Record preview position", position},
+		settingShortcuts:       {"Shortcuts footer", shortcuts},
 	})
 	return renderer.Render(m.border.View(ktable.View(&m.table)))
 }
@@ -69,6 +75,9 @@ func (m *Display) change() {
 		} else {
 			preview.Position = config.PreviewBottom
 		}
+	case settingShortcuts:
+		cfg.SetHideShortcuts(!cfg.HideShortcuts)
+		return
 	}
 	cfg.SetRecordsPreview(preview)
 }

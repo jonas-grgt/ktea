@@ -129,6 +129,16 @@ recordsPreview:
     position: bottom  # right (default) or bottom
 ```
 
+### Shortcuts footer
+
+The bottom line of every page lists its shortcuts with the keys in use. When not all of them fit, it ends with
+the help key, `F1` shows all of them. The footer is shown by default and can be hidden in **Settings › Display**,
+which saves it to `config.yaml`:
+
+```yaml
+hideShortcuts: true
+```
+
 ### Themes
 
 ktea comes with several color themes, and you can write your own.
