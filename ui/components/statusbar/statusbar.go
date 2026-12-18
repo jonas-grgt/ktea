@@ -2,6 +2,7 @@ package statusbar
 
 import (
 	lg "charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"image/color"
 	"ktea/keymap"
 	"ktea/kontext"
@@ -63,13 +64,19 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		leftover--
 	}
 
+	// a key bindings file that was not applied is shown on every page, else the keys would change silently
+	var warning string
+	if keymap.FileError() != nil {
+		warning = ansi.Truncate("⚠ key-map.yaml not applied, see Settings › Key Bindings", max(leftover-2, 0), "…")
+	}
+
 	barView := lg.NewStyle().
 		MarginTop(1).
 		MarginBottom(1).
 		Render(lg.JoinHorizontal(lg.Top,
 			activeCluster,
 			indicator,
-			styles.Statusbar.Spacer.Width(leftover).Render(""),
+			styles.Statusbar.Spacer.Width(leftover).Foreground(styles.Current.Error).Render(warning),
 			renderText(endSeparator, styles.Current.Surface),
 		))
 

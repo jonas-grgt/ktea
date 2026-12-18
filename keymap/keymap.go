@@ -1,5 +1,5 @@
 // Package keymap holds the key bindings of ktea. Every binding is an action with default keys,
-// the keys can be replaced per action in keymap.yaml.
+// the keys can be replaced per action in key-map.yaml.
 package keymap
 
 import (
@@ -82,6 +82,8 @@ var (
 	mu sync.RWMutex
 	// active holds the keys in use, nil until the first use so that all actions are defined by then.
 	active map[Action][]string
+	// overrides are the applied keys that differ from the defaults, by action name.
+	overrides map[string][]string
 )
 
 func defaultKeys() map[Action][]string {
@@ -100,19 +102,25 @@ func current() map[Action][]string {
 	return active
 }
 
-// Reset restores the default keys of all actions.
+// Reset restores the default keys of all actions and forgets an error of the key bindings file.
 func Reset() {
 	mu.Lock()
-	defer mu.Unlock()
 	active = nil
+	overrides = nil
+	mu.Unlock()
+
+	fileMu.Lock()
+	fileErr = nil
+	fileMu.Unlock()
 }
 
-// Apply installs the keys from keymap.yaml. Actions that are not in overrides keep their defaults.
+// Apply installs the keys from key-map.yaml. Actions that are not in overrides keep their defaults.
 // An empty list unbinds the action. Nothing is changed when an override is invalid.
-func Apply(overrides map[string][]string) error {
+func Apply(given map[string][]string) error {
 	next := defaultKeys()
 	changed := map[Action]bool{}
-	for name, keys := range overrides {
+	kept := map[string][]string{}
+	for name, keys := range given {
 		a := Action(name)
 		if _, ok := definitions[a]; !ok {
 			return fmt.Errorf("keymap: unknown action %q", name)
@@ -129,6 +137,7 @@ func Apply(overrides map[string][]string) error {
 		// an override that repeats the defaults is not a change, so a copy of the defaults loads
 		if !slices.Equal(keys, definitions[a].defaults) {
 			changed[a] = true
+			kept[name] = append([]string{}, keys...)
 		}
 	}
 	if err := checkClashes(next, changed); err != nil {
@@ -138,7 +147,72 @@ func Apply(overrides map[string][]string) error {
 	mu.Lock()
 	defer mu.Unlock()
 	active = next
+	overrides = kept
 	return nil
+}
+
+// Overrides returns the applied keys that differ from the defaults, by action name.
+func Overrides() map[string][]string {
+	mu.RLock()
+	defer mu.RUnlock()
+	copied := make(map[string][]string, len(overrides))
+	for name, keys := range overrides {
+		copied[name] = slices.Clone(keys)
+	}
+	return copied
+}
+
+// Set replaces the keys of one action, the other actions keep theirs. The defaults of the action
+// reset it. Nothing is changed when the keys are invalid or clash with another action.
+func Set(a Action, keys []string) error {
+	next := Overrides()
+	if d, ok := definitions[a]; ok && slices.Equal(keys, d.defaults) {
+		delete(next, string(a))
+	} else {
+		next[string(a)] = slices.Clone(keys)
+	}
+	return Apply(next)
+}
+
+// Binding is an action with its scope, default keys and the keys in use.
+type Binding struct {
+	Action   Action
+	Scope    string
+	Defaults []string
+	Keys     []string
+}
+
+// Changed reports whether the keys in use differ from the defaults.
+func (b Binding) Changed() bool {
+	return !slices.Equal(b.Defaults, b.Keys)
+}
+
+// Bindings returns all actions sorted by scope and name.
+func Bindings() []Binding {
+	mu.Lock()
+	defer mu.Unlock()
+	keys := current()
+	bindings := make([]Binding, 0, len(definitions))
+	for a, d := range definitions {
+		bindings = append(bindings, Binding{
+			Action:   a,
+			Scope:    d.scope,
+			Defaults: slices.Clone(d.defaults),
+			Keys:     slices.Clone(keys[a]),
+		})
+	}
+	slices.SortFunc(bindings, func(x, y Binding) int {
+		if c := strings.Compare(x.Scope, y.Scope); c != 0 {
+			return c
+		}
+		return strings.Compare(string(x.Action), string(y.Action))
+	})
+	return bindings
+}
+
+// Display formats a single key like the hints do, e.g. "C-s", "F2" or "↑".
+func Display(k string) string {
+	return display(k)
 }
 
 // checkClashes rejects a key of an overridden action that another action it can be active with also binds.

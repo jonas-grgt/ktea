@@ -3,12 +3,16 @@ package statusbar_test
 import (
 	"github.com/charmbracelet/x/ansi"
 	"ktea/config"
+	"ktea/keymap"
 	"ktea/styles"
 	"ktea/tests"
 	"ktea/ui/components/statusbar"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type TestProvider struct {
@@ -114,4 +118,22 @@ func TestStatusbar(t *testing.T) {
 		assert.NotContains(t, render, "\uE0B0")
 		assert.NotContains(t, render, "\uE0B6")
 	})
+}
+
+func TestStatusbarWarnsAboutAKeyMapThatWasNotApplied(t *testing.T) {
+	t.Cleanup(keymap.Reset)
+	path := filepath.Join(t.TempDir(), "key-map.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("records.nope: [x]\n"), 0o600))
+	require.Error(t, keymap.LoadFile(path))
+
+	sb := statusbar.New()
+	sb.SetProvider(TestProvider{})
+	ktx := tests.NewKontext(tests.WithWindowWidth(120), tests.WithConfig(&config.Config{}))
+	render := ansi.Strip(sb.View(ktx, tests.Renderer))
+
+	assert.Contains(t, render, "key-map.yaml not applied, see Settings › Key Bindings")
+
+	keymap.Reset()
+	render = ansi.Strip(sb.View(ktx, tests.Renderer))
+	assert.NotContains(t, render, "key-map.yaml")
 }
