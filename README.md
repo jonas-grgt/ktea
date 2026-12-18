@@ -8,19 +8,7 @@ ktea is a tool designed to simplify and accelerate interactions with Kafka clust
 
 If you're a **k9s** user, you'll love **ktea**!
 
-![ktea demo](docs/screenshots/demo.gif)
-
-**List Topics**
-![topics-page.png](docs/screenshots/topics-page.png)
-
-**Browse Records with Preview**
-![records-page.png](docs/screenshots/records-page.png)
-
-**View AVRO Schema**
-![schema-page.png](docs/screenshots/schema-page.png)
-
-**View Consumer Lag**
-![consumer-lag.png](docs/screenshots/consumer-lag.png)
+![ktea demo](docs/demo/demo.gif)
 
 ## Installation
 
@@ -324,9 +312,9 @@ or `make run-debug` to also write a `debug.log`
 > Note: running the tui with dev build tag will simulate an artificial slow network by sleeping for 2 seconds when doing network IO. This way the loaders and spinners can be visually asserted.
 > 
 
-### Screenshots
+### Demo
 
-The demo and the screenshots above are generated, see [docs/screenshots](docs/screenshots/README.md).
+The demo above is generated, see [docs/demo](docs/demo/README.md).
 
 ### Run tests
 
