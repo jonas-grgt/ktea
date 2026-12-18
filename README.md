@@ -31,11 +31,40 @@ Binaries are available at the release page.
 
 ### Navigation
 
-All tables can be navigated using vi like bindings:
-- up: `j`
-- down: `k`
-- page down: `d`
-- page up: `u`
+All tables can be navigated using vi like bindings next to the arrow, page and home/end keys:
+- up: `k`
+- down: `j`
+- half page down: `d`
+- half page up: `u`
+- start / end: `g` / `G`
+
+### Key Bindings
+
+Every key can be changed in Settings › Key Bindings. The actions are grouped by the screen they apply to,
+changed ones are marked with `●` and `/` filters them. `enter` opens a popup for the selected action:
+
+- `a` records the next key you press as a new key, any key can be bound, `esc` and `enter` included
+- `x` removes the selected key, an action without keys is unbound
+- `r` restores the default keys
+- `enter` saves, `esc` cancels
+
+A key that another action of the same screen already uses is refused, the popup shows which action. Changes apply
+right away and are saved to `~/.config/ktea/key-map.yaml`, which holds only the keys that differ from the defaults.
+The keys of the Key Bindings page itself cannot be changed, so a binding can always be fixed there.
+
+The file can be edited by hand too. Run `ktea key-map` to print all actions with their default keys, and copy the
+lines you want to change:
+
+```yaml
+# key-map.yaml
+records.copy: [c, ctrl+s]
+table.page_down: [pgdown, ctrl+v]
+records.toggle_preview: []
+```
+
+A list replaces the default keys, and `[]` unbinds an action. When the file is invalid, ktea starts with the
+default keys and the status bar says so; the page shows why and does not save until the file is fixed, as saving
+would drop what is in it. Saving from the page rewrites the file, comments written by hand are not kept.
 
 ### Configuration
 
