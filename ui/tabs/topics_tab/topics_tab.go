@@ -98,6 +98,7 @@ func (m *Model) ToPublishPage(topic *kadmin.ListedTopic) tea.Cmd {
 func (m *Model) ToConsumePage(msg tabs.ConsumePageDetails) tea.Cmd {
 	var cmd tea.Cmd
 	m.active, cmd = consume_page.New(
+		m.ktx.Config(),
 		m.ka,
 		msg.ReadDetails,
 		msg.Topic,

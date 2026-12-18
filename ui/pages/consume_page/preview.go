@@ -1,6 +1,7 @@
 package consume_page
 
 import (
+	"ktea/config"
 	"ktea/kadmin"
 	"ktea/styles"
 	"ktea/ui"
@@ -14,21 +15,36 @@ import (
 )
 
 const (
-	// minWidthForPreview is the window width from which the selected record is previewed
+	// minWidthForPreview is the window width from which the selected record is previewed on the right
 	minWidthForPreview = 140
 	previewWidthRatio  = 0.4
+	// minHeightForPreview is the available height from which the selected record is previewed at the bottom
+	minHeightForPreview = 20
+	previewHeightRatio  = 0.4
 	// previewMaxLines is the number of payload lines rendered, more never fit into the preview
 	previewMaxLines = 200
 	// previewCacheSize is the number of rendered previews kept
 	previewCacheSize = 64
 )
 
-// previewWidth returns the outer width of the preview of the selected record, 0 when there is not enough space.
-func previewWidth(windowWidth int) int {
-	if windowWidth < minWidthForPreview {
-		return 0
+// previewSize returns the outer width and height of the preview of the selected record,
+// both 0 when it is hidden or there is not enough space.
+func previewSize(settings config.RecordsPreview, windowWidth, availableHeight int) (width, height int) {
+	switch {
+	case settings.Hidden:
+		return 0, 0
+	case settings.AtBottom():
+		if availableHeight < minHeightForPreview {
+			return 0, 0
+		}
+		return windowWidth, int(float64(availableHeight) * previewHeightRatio)
+	default:
+		if windowWidth < minWidthForPreview {
+			return 0, 0
+		}
+		// the height follows the table
+		return int(float64(windowWidth) * previewWidthRatio), 0
 	}
-	return int(float64(windowWidth) * previewWidthRatio)
 }
 
 // recordPreview renders the payload of the selected record. Rendering large payloads takes a while,
@@ -80,11 +96,7 @@ func newRecordPreview() *recordPreview {
 			if p.record == nil {
 				return border.Title("Preview", false)
 			}
-			title := "Preview · " + p.record.PayloadType()
-			if p.copyStatus != "" && p.copyStatusKey == keyOf(p.record) {
-				title += " · " + p.copyStatus
-			}
-			return border.Title(title, false)
+			return border.Title("Preview · "+p.record.PayloadType()+p.copyStatusOf(p.record), false)
 		}))
 	p.border.Focused = false
 	return p
@@ -154,6 +166,14 @@ func (p *recordPreview) store(key previewKey, rendered string) {
 		delete(p.cache, p.order[0])
 		p.order = p.order[1:]
 	}
+}
+
+// copyStatusOf is " · <status>" when the record was copied last, otherwise empty.
+func (p *recordPreview) copyStatusOf(record *kadmin.ConsumerRecord) string {
+	if record == nil || p.copyStatus == "" || p.copyStatusKey != keyOf(record) {
+		return ""
+	}
+	return " · " + p.copyStatus
 }
 
 // copied shows the result of copying the given record in the title.

@@ -72,6 +72,32 @@ type Config struct {
 	PlainFonts bool      `yaml:"plainFonts"`
 	// Theme is a built-in theme or the name of a file in ThemesDir() (without .yaml).
 	Theme string `yaml:"theme,omitempty"`
+	// RecordsPreview is how the selected record is previewed next to the records, the zero value shows it on the right
+	RecordsPreview RecordsPreview `yaml:"recordsPreview,omitempty"`
+}
+
+// PreviewPosition is where the preview is shown relative to the records.
+type PreviewPosition string
+
+const (
+	PreviewRight  PreviewPosition = "right"
+	PreviewBottom PreviewPosition = "bottom"
+)
+
+type RecordsPreview struct {
+	Hidden   bool            `yaml:"hidden,omitempty"`
+	Position PreviewPosition `yaml:"position,omitempty"`
+}
+
+// AtBottom reports whether the preview is shown below the records, otherwise it is on the right.
+func (p RecordsPreview) AtBottom() bool {
+	return p.Position == PreviewBottom
+}
+
+// SetRecordsPreview saves how the selected record is previewed.
+func (c *Config) SetRecordsPreview(p RecordsPreview) {
+	c.RecordsPreview = p
+	c.flush()
 }
 
 func (c *Config) HasClusters() bool {
