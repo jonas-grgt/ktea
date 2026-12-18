@@ -33,7 +33,7 @@ var (
 	detailsNextRecord   = keymap.Define("details.next_record", "details", "ctrl+n")
 	detailsPrevRecord   = keymap.Define("details.prev_record", "details", "ctrl+p")
 	detailsBack         = keymap.Define("details.back", "details", "esc")
-	detailsToggleFocus  = keymap.Define("details.toggle_focus", "details", "left", "right")
+	detailsToggleFocus  = keymap.Define("details.toggle_focus", "details", "h", "left", "right")
 	detailsToggleSchema = keymap.Define("details.toggle_schema", "details", "tab")
 )
 

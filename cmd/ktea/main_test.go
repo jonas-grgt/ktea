@@ -134,29 +134,29 @@ func TestKtea(t *testing.T) {
 
 			var expectedLayout = "" +
 				"╭────────╮╭─────────────────╮╭─────────────────╮╭──────────╮╭──────────╮                            \n" +
-				"│ Topics ││ Consumer Groups ││ Schema Registry ││ Clusters ││ Settings │                            \n" +
+				"│ Topics ││ Consumer Groups ││ Schema Registry ││ Clusters ││ Settings │  ≪ F1 » help               \n" +
 				"┘        └┴─────────────────┴┴─────────────────┴┴──────────┴┴──────────┴────────────────────────────"
 			assert.Contains(t, view, expectedLayout)
 
 			model.Update(tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModCtrl})
 
-			model.Update(tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModCtrl})
+			model.Update(tea.KeyPressMsg{Code: 'l', Mod: tea.ModCtrl})
 
 			view = ansi.Strip(model.View().Content)
 
 			expectedLayout = "" +
 				"╭────────╮╭─────────────────╮╭─────────────────╮╭──────────╮╭──────────╮                            \n" +
-				"│ Topics ││ Consumer Groups ││ Schema Registry ││ Clusters ││ Settings │                            \n" +
+				"│ Topics ││ Consumer Groups ││ Schema Registry ││ Clusters ││ Settings │  ≪ F1 » help               \n" +
 				"┴────────┴┴─────────────────┴┘                 └┴──────────┴┴──────────┴────────────────────────────\n"
 			assert.Contains(t, view, expectedLayout)
 
-			model.Update(tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModCtrl})
+			model.Update(tea.KeyPressMsg{Code: 'l', Mod: tea.ModCtrl})
 
 			view = ansi.Strip(model.View().Content)
 
 			expectedLayout = "" +
 				"╭────────╮╭─────────────────╮╭─────────────────╮╭──────────╮╭──────────╮                            \n" +
-				"│ Topics ││ Consumer Groups ││ Schema Registry ││ Clusters ││ Settings │                            \n" +
+				"│ Topics ││ Consumer Groups ││ Schema Registry ││ Clusters ││ Settings │  ≪ F1 » help               \n" +
 				"┴────────┴┴─────────────────┴┴─────────────────┴┘          └┴──────────┴────────────────────────────\n"
 			assert.Contains(t, view, expectedLayout)
 
@@ -164,13 +164,13 @@ func TestKtea(t *testing.T) {
 
 			model.Update(tea.KeyPressMsg{Code: tea.KeyLeft, Mod: tea.ModCtrl})
 
-			model.Update(tea.KeyPressMsg{Code: tea.KeyLeft, Mod: tea.ModCtrl})
+			model.Update(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl})
 
 			view = ansi.Strip(model.View().Content)
 
 			expectedLayout = "" +
 				"╭────────╮╭─────────────────╮╭─────────────────╮╭──────────╮╭──────────╮                            \n" +
-				"│ Topics ││ Consumer Groups ││ Schema Registry ││ Clusters ││ Settings │                            \n" +
+				"│ Topics ││ Consumer Groups ││ Schema Registry ││ Clusters ││ Settings │  ≪ F1 » help               \n" +
 				"┘        └┴─────────────────┴┴─────────────────┴┴──────────┴┴──────────┴────────────────────────────\n"
 
 			assert.Contains(t, view, expectedLayout)

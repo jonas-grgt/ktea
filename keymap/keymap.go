@@ -27,8 +27,8 @@ const (
 
 // Actions of the tabs, active on every page.
 var (
-	TabsPrevious = Define("tabs.previous", "global", "ctrl+left")
-	TabsNext     = Define("tabs.next", "global", "ctrl+right")
+	TabsPrevious = Define("tabs.previous", "global", "ctrl+left", "ctrl+h")
+	TabsNext     = Define("tabs.next", "global", "ctrl+right", "ctrl+l")
 )
 
 // Actions of the records list of a topic.
@@ -49,14 +49,14 @@ type definition struct {
 }
 
 var definitions = map[Action]definition{
-	TableUp:       {[]string{"up"}, "table"},
-	TableDown:     {[]string{"down"}, "table"},
-	TablePageUp:   {[]string{"pgup"}, "table"},
-	TablePageDown: {[]string{"pgdown"}, "table"},
-	TableTop:      {[]string{"home"}, "table"},
-	TableBottom:   {[]string{"end"}, "table"},
-	TableHalfUp:   {nil, "table"},
-	TableHalfDown: {nil, "table"},
+	TableUp:       {[]string{"up", "k"}, "table"},
+	TableDown:     {[]string{"down", "j"}, "table"},
+	TablePageUp:   {[]string{"b", "pgup"}, "table"},
+	TablePageDown: {[]string{"f", "pgdown", "space"}, "table"},
+	TableTop:      {[]string{"home", "g"}, "table"},
+	TableBottom:   {[]string{"end", "G"}, "table"},
+	TableHalfUp:   {[]string{"u", "ctrl+u"}, "table"},
+	TableHalfDown: {[]string{"d", "ctrl+d"}, "table"},
 }
 
 // Define registers an action with its default keys. Keys of actions in the same scope must not clash.
@@ -191,13 +191,21 @@ var displayNames = map[string]string{
 
 // Hint formats the keys of the action for the status bar and the help, e.g. "C-s", "F2" or "↑/↓".
 // It is empty when the action is unbound.
+// Keys that all hold ctrl share one prefix, e.g. "C-←/h" for ctrl+left and ctrl+h.
 func Hint(a Action) string {
 	keys := Keys(a)
+	prefix := ""
+	if len(keys) > 1 && !slices.ContainsFunc(keys, func(k string) bool { return !strings.HasPrefix(k, "ctrl+") }) {
+		prefix = "C-"
+		for i, k := range keys {
+			keys[i] = strings.TrimPrefix(k, "ctrl+")
+		}
+	}
 	shown := make([]string, 0, len(keys))
 	for _, k := range keys {
 		shown = append(shown, display(k))
 	}
-	return strings.Join(shown, "/")
+	return prefix + strings.Join(shown, "/")
 }
 
 func display(k string) string {
@@ -205,7 +213,7 @@ func display(k string) string {
 		return name
 	}
 	if rest, ok := strings.CutPrefix(k, "ctrl+"); ok {
-		return "C-" + rest
+		return "C-" + display(rest)
 	}
 	if strings.HasPrefix(k, "f") && len(k) > 1 && k[1] >= '0' && k[1] <= '9' {
 		return "F" + k[1:]

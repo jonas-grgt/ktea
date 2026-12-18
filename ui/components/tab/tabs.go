@@ -10,10 +10,8 @@ import (
 	"strings"
 )
 
-var (
-	// ActionHelp opens and closes the help. The footer shows its key when shortcuts are left out.
-	ActionHelp = keymap.Define("app.help", "global", "f1")
-)
+// ActionHelp opens and closes the help.
+var ActionHelp = keymap.Define("app.help", "global", "f1")
 
 type Label string
 
@@ -28,6 +26,13 @@ type Model struct {
 	activeTab int
 }
 
+var helpTab = Tab{Title: "≪ F1 » help", Label: "help"}
+
+// helpTitle colors the help key at render time so it follows theme and key changes.
+func helpTitle() string {
+	return lg.NewStyle().Foreground(styles.Current.Highlight).Render("≪ "+keymap.Hint(ActionHelp)+" »") + " help"
+}
+
 func (m *Model) View(ctx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	if len(m.tabs) == 0 {
 		return ""
@@ -37,6 +42,8 @@ func (m *Model) View(ctx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		var tab string
 		if i == m.activeTab {
 			tab = styles.Tab.Active.Render(t.Title)
+		} else if m.lastTab(i) {
+			tab = styles.Tab.Help.Render(helpTitle())
 		} else {
 			tab = styles.Tab.Tab.Render(t.Title)
 		}
@@ -52,6 +59,10 @@ func (m *Model) View(ctx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	return renderer.Render(s)
 }
 
+func (m *Model) lastTab(i int) bool {
+	return i == len(m.tabs)-1
+}
+
 func (m *Model) Update(msg tea.Msg) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
@@ -64,7 +75,7 @@ func (m *Model) Update(msg tea.Msg) {
 }
 
 func (m *Model) Next() {
-	if m.activeTab < m.numberOfTabs()-1 {
+	if m.activeTab < m.numberOfTabs()-2 {
 		m.activeTab++
 	}
 }
@@ -96,6 +107,6 @@ func (m *Model) ActiveTab() Tab {
 
 func New(tabs ...Tab) Model {
 	return Model{
-		tabs: tabs,
+		tabs: append(tabs, helpTab),
 	}
 }

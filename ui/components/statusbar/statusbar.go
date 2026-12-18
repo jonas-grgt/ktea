@@ -89,13 +89,13 @@ func renderText(text string, fg color.Color) string {
 		Render(text)
 }
 
-// Shortcuts returns the shortcuts of the active provider followed by the global shortcuts.
+// Shortcuts returns the global shortcuts followed by those of the active provider.
 func (m *Model) Shortcuts() []Shortcut {
-	var shortcuts []Shortcut
+	shortcuts := []Shortcut{{Name: "Switch Tabs", Keybinding: keymap.Hint(keymap.TabsPrevious) + "/" + keymap.Hint(keymap.TabsNext)}}
 	if m.provider != nil {
 		shortcuts = append(shortcuts, m.provider.Shortcuts()...)
 	}
-	return append(shortcuts, Shortcut{Name: "Switch Tabs", Keybinding: keymap.Hint(keymap.TabsPrevious) + "/" + keymap.Hint(keymap.TabsNext)})
+	return shortcuts
 }
 
 func (m *Model) Title() string {

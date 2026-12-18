@@ -42,23 +42,19 @@ func TestDefaultNavigationKeys(t *testing.T) {
 	assert.Greater(t, m.Cursor(), 1, "page down moves by a page")
 }
 
-func TestLetterKeysAreUnbound(t *testing.T) {
+func TestViLikeKeys(t *testing.T) {
 	m := newTestTable(t)
 
-	for _, text := range []string{"j", "k", "f", "b", "d", "u", "g", "G"} {
-		before := m.Cursor()
-		m = send(t, m, tea.KeyPressMsg{Code: []rune(text)[0], Text: text})
-		assert.Equal(t, before, m.Cursor(), "key %q must not move the table", text)
-	}
-}
-
-func TestCtrlHalfPageKeysAreUnbound(t *testing.T) {
-	m := newTestTable(t)
-
+	m = send(t, m, tea.KeyPressMsg{Code: 'j', Text: "j"})
+	assert.Equal(t, 1, m.Cursor(), "j moves down")
+	m = send(t, m, tea.KeyPressMsg{Code: 'k', Text: "k"})
+	assert.Equal(t, 0, m.Cursor(), "k moves up")
+	m = send(t, m, tea.KeyPressMsg{Code: 'G', Text: "G"})
+	assert.Equal(t, 29, m.Cursor(), "G goes to the end")
+	m = send(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
+	assert.Equal(t, 0, m.Cursor(), "g goes to the start")
 	m = send(t, m, tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
-	assert.Equal(t, 0, m.Cursor())
-	m = send(t, m, tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
-	assert.Equal(t, 0, m.Cursor())
+	assert.Greater(t, m.Cursor(), 0, "ctrl+d moves half a page down")
 }
 
 func TestConfiguredKeyMovesTheTable(t *testing.T) {
