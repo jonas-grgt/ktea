@@ -23,6 +23,8 @@ type Model struct {
 	table   *table.Model
 	border  *border.Model
 	cmdBar  *CmdBarModel
+	edit    *editModal
+	updater kadmin.ConfigUpdater
 	configs map[string]string
 	topic   string
 	err     error
@@ -44,26 +46,31 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	m.table.SetRows(m.rows)
 	m.table.Focus()
 
-	return ui.JoinVertical(lipgloss.Top, cmdBarView, m.border.View(ktable.View(m.table)))
+	content := ui.JoinVertical(lipgloss.Top, cmdBarView, m.border.View(ktable.View(m.table)))
+	if m.edit != nil {
+		content = ui.Overlay(content, m.edit.View(ktx.WindowWidth), ktx.WindowWidth, ktx.AvailableHeight)
+	}
+	return content
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	var cmds []tea.Cmd
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
+		// the edit modal captures all key presses while open
+		if m.edit != nil {
+			return m.edit.Update(msg, m.updater)
+		}
 		if m.cmdBar.IsLoading() {
 			return nil
 		}
-		selectedRow := m.table.SelectedRow()
-		var config SelectedTopicConfig
-		if selectedRow != nil {
-			config = SelectedTopicConfig{
-				Topic:       m.topic,
-				ConfigKey:   selectedRow[0],
-				ConfigValue: selectedRow[1],
+		if msg.String() == "e" && !m.cmdBar.IsFocused() {
+			if row := m.table.SelectedRow(); row != nil {
+				m.edit = newEditModal(m.topic, row[0], row[1])
 			}
+			return nil
 		}
-		um, c := m.cmdBar.Update(msg, config)
+		um, c := m.cmdBar.Update(msg)
 		if c != nil {
 			cmds = append(cmds, c)
 		}
@@ -74,23 +81,26 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			}
 			m.table = &t
 		}
+	case editClosedMsg:
+		m.edit = nil
+		return nil
+	case kadmin.UpdateTopicConfigErrorMsg:
+		if m.edit != nil {
+			m.edit.failed(msg.Reason)
+		}
+		return nil
+	case kadmin.TopicConfigUpdatedMsg:
+		m.edit = nil
+		_, c := m.cmdBar.Update(msg)
+		return c
 	case kadmin.TopicConfigListingStartedMsg:
-		_, cmd := m.cmdBar.Update(msg, SelectedTopicConfig{})
+		_, cmd := m.cmdBar.Update(msg)
 		return tea.Batch(cmd, msg.AwaitCompletion)
 	case kadmin.TopicConfigsListedMsg:
-		m.cmdBar.Update(msg, SelectedTopicConfig{})
+		m.cmdBar.Update(msg)
 		m.configs = msg.Configs
 	default:
-		selectedRow := m.table.SelectedRow()
-		var config SelectedTopicConfig
-		if selectedRow != nil {
-			config = SelectedTopicConfig{
-				Topic:       m.topic,
-				ConfigKey:   selectedRow[0],
-				ConfigValue: selectedRow[1],
-			}
-		}
-		_, c := m.cmdBar.Update(msg, config)
+		_, c := m.cmdBar.Update(msg)
 		return c
 	}
 
@@ -115,6 +125,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 }
 
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	if m.edit != nil {
+		return m.edit.Shortcuts()
+	}
 	return []statusbar.Shortcut{
 		{"Search", "/"},
 		{"Edit", "e"},
@@ -128,7 +141,8 @@ func (m *Model) Title() string {
 
 func New(configUpdater kadmin.ConfigUpdater, topicConfigLister kadmin.TopicConfigLister, topic string, navigator tabs.TopicsTabNavigator) (*Model, tea.Cmd) {
 	m := &Model{}
-	m.cmdBar = NewCmdBar(configUpdater, topicConfigLister, topic, navigator)
+	m.cmdBar = NewCmdBar(topicConfigLister, topic, navigator)
+	m.updater = configUpdater
 	t := table.New(
 		table.WithStyles(styles.Table.Styles),
 	)
