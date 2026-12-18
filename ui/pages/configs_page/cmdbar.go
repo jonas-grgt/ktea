@@ -5,7 +5,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
-	"fmt"
 	"ktea/kadmin"
 	"ktea/kontext"
 	"ktea/styles"
@@ -20,29 +19,20 @@ const (
 	HIDDEN           state = 0
 	SEARCHING        state = 1
 	SEARCHED         state = 2
-	EDITING          state = 3
-	UPDATING         state = 4
-	UPDATE_FAILED    state = 5
-	UPDATE_SUCCEEDED state = 6
-	LOADING          state = 7
+	UPDATE_SUCCEEDED state = 3
+	LOADING          state = 4
 )
 
+// CmdBarModel searches the configs and shows their loading and the outcome of an update.
+// Editing a config happens in the editModal.
 type CmdBarModel struct {
 	state             state
 	searchInput       *huh.Input
-	editInput         *huh.Input
 	notifier          *notifier.Model
-	configUpdater     kadmin.ConfigUpdater
 	topicConfigLister kadmin.TopicConfigLister
 	topic             string
 	updated           bool
 	navigator         tabs.TopicsTabNavigator
-}
-
-type SelectedTopicConfig struct {
-	Topic       string
-	ConfigKey   string
-	ConfigValue string
 }
 
 type HideBarMsg struct{}
@@ -52,9 +42,7 @@ func (m *CmdBarModel) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) strin
 
 	if m.state == SEARCHING || m.state == SEARCHED {
 		views = append(views, renderer.RenderWithStyle(m.searchInput.View(), styles.CmdBarWithWidth(ktx.WindowWidth-2)))
-	} else if m.state == EDITING {
-		views = append(views, renderer.RenderWithStyle(m.editInput.View(), styles.CmdBarWithWidth(ktx.WindowWidth-2)))
-	} else if m.state == UPDATING || m.state == UPDATE_FAILED || m.state == UPDATE_SUCCEEDED || m.state == LOADING {
+	} else if m.state == UPDATE_SUCCEEDED || m.state == LOADING {
 		views = append(views, renderer.RenderWithStyle(m.notifier.View(ktx, renderer), styles.CmdBarWithWidth(ktx.WindowWidth-2)))
 	}
 
@@ -62,7 +50,7 @@ func (m *CmdBarModel) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) strin
 }
 
 // Update returns the tea.Msg if it is not being handled or nil if it is
-func (m *CmdBarModel) Update(msg tea.Msg, stc SelectedTopicConfig) (tea.Msg, tea.Cmd) {
+func (m *CmdBarModel) Update(msg tea.Msg) (tea.Msg, tea.Cmd) {
 	switch msg := msg.(type) {
 	case spinner.TickMsg:
 		return nil, m.notifier.Update(msg)
@@ -81,11 +69,6 @@ func (m *CmdBarModel) Update(msg tea.Msg, stc SelectedTopicConfig) (tea.Msg, tea
 				return nil, m.navigator.ToTopicsPage(false)
 			}
 			return nil, nil
-		} else if msg.String() == "e" && isEditable(m) {
-			m.state = EDITING
-			m.editInput = newEditInput(stc.ConfigValue)
-			m.editInput.Focus()
-			return nil, nil
 		} else if msg.String() == "enter" {
 			if m.state == SEARCHING {
 				if m.GetSearchTerm() == "" {
@@ -93,30 +76,12 @@ func (m *CmdBarModel) Update(msg tea.Msg, stc SelectedTopicConfig) (tea.Msg, tea
 				} else {
 					m.state = SEARCHED
 				}
-			} else if m.state == EDITING {
-				m.state = UPDATING
-				return nil, tea.Batch(
-					m.notifier.SpinWithRocketMsg("Updating Topic Config"),
-					func() tea.Msg {
-						return m.configUpdater.UpdateConfig(kadmin.TopicConfigToUpdate{
-							Topic: stc.Topic,
-							Key:   stc.ConfigKey,
-							Value: m.editInput.GetValue().(string),
-						})
-					},
-				)
 			}
 			m.searchInput.Blur()
 		} else if m.state == SEARCHING {
 			confirm, _ := m.searchInput.Update(msg)
 			if c, ok := confirm.(*huh.Input); ok {
 				m.searchInput = c
-			}
-			return nil, nil
-		} else if m.state == EDITING {
-			confirm, _ := m.editInput.Update(msg)
-			if c, ok := confirm.(*huh.Input); ok {
-				m.editInput = c
 			}
 			return nil, nil
 		}
@@ -138,33 +103,20 @@ func (m *CmdBarModel) Update(msg tea.Msg, stc SelectedTopicConfig) (tea.Msg, tea
 			m.notifier.Idle()
 		}
 		return nil, nil
-	case kadmin.UpdateTopicConfigErrorMsg:
-		m.state = UPDATE_FAILED
-		m.notifier.ShowErrorMsg(msg.Reason, fmt.Errorf("TODO"))
-		return nil, nil
 	case kadmin.TopicConfigUpdatedMsg:
 		m.state = UPDATE_SUCCEEDED
 		m.notifier.ShowSuccessMsg("Update succeeded")
 		m.updated = true
-		return nil, func() tea.Msg { return m.topicConfigLister.ListConfigs(stc.Topic) }
+		return nil, func() tea.Msg { return m.topicConfigLister.ListConfigs(m.topic) }
 	case HideBarMsg:
 		m.state = HIDDEN
 	}
 	return msg, nil
 }
 
-func isEditable(m *CmdBarModel) bool {
-	return m.state == HIDDEN ||
-		m.state == SEARCHED ||
-		m.state == UPDATE_FAILED ||
-		m.state == UPDATE_SUCCEEDED
-}
-
+// IsFocused reports whether the bar takes the key presses.
 func (m *CmdBarModel) IsFocused() bool {
-	return !(m.state == HIDDEN ||
-		m.state == SEARCHED ||
-		m.state == UPDATE_FAILED ||
-		m.state == UPDATE_SUCCEEDED)
+	return m.state == SEARCHING || m.state == LOADING
 }
 
 func (m *CmdBarModel) GetSearchTerm() string {
@@ -172,7 +124,7 @@ func (m *CmdBarModel) GetSearchTerm() string {
 }
 
 func (m *CmdBarModel) IsLoading() bool {
-	return m.state == LOADING || m.state == UPDATING
+	return m.state == LOADING
 }
 
 func newSearchInput() *huh.Input {
@@ -183,22 +135,12 @@ func newSearchInput() *huh.Input {
 	return searchInput
 }
 
-func newEditInput(v string) *huh.Input {
-	searchInput := huh.NewInput().
-		Value(&v).
-		Placeholder("New config value")
-	searchInput.WithTheme(styles.Huh)
-	searchInput.Init()
-	return searchInput
-}
-
-func NewCmdBar(cu kadmin.ConfigUpdater, tcl kadmin.TopicConfigLister, topic string, navigator tabs.TopicsTabNavigator) *CmdBarModel {
+func NewCmdBar(tcl kadmin.TopicConfigLister, topic string, navigator tabs.TopicsTabNavigator) *CmdBarModel {
 	return &CmdBarModel{
 		topic:             topic,
 		searchInput:       newSearchInput(),
 		notifier:          notifier.New(),
 		state:             HIDDEN,
-		configUpdater:     cu,
 		topicConfigLister: tcl,
 		navigator:         navigator,
 	}
