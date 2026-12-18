@@ -26,6 +26,7 @@ import (
 	"ktea/ui/tabs/topics_tab"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -139,9 +140,24 @@ func (m *Model) render() string {
 	tabsView := m.tabs.View(m.ktx, m.renderer)
 	views = append(views, tabsView)
 
+	// rendered before the body, so the body gets the height left over by the footer
+	var footer string
+	if m.statusbar != nil {
+		footer = m.renderer.Render(statusbar.Footer(m.statusbar.Shortcuts(), m.ktx.WindowWidth, keymap.Hint(tab.ActionHelp)))
+	}
+
 	if m.tabCtrl != nil {
 		view := m.tabCtrl.View(m.ktx, m.renderer)
+		// a page taller than the space left would push the footer out of the window, so it is cut instead
+		room := m.ktx.WindowHeight - lipgloss.Height(tabsView) - lipgloss.Height(footer)
+		if footer != "" && room >= 0 && lipgloss.Height(view) > room {
+			view = strings.Join(strings.Split(view, "\n")[:room], "\n")
+		}
 		views = append(views, view)
+	}
+
+	if footer != "" {
+		views = append(views, footer)
 	}
 
 	return ui.JoinVertical(lipgloss.Top, views...)
