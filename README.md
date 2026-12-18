@@ -90,6 +90,23 @@ ktea --debug=/tmp/ktea.log   # writes /tmp/ktea.log
 
 The path must be attached with `=`; `--debug /path` is not supported.
 
+### Record preview
+
+The records page previews the payload of the selected record, on the right of the records
+(from 140 columns wide) or at the bottom (from 20 lines high).
+
+- `p` hides or shows the preview
+- `P` moves it between the right and the bottom
+- `c` copies the payload of the selected record, also while the preview is hidden
+
+The choice is saved to `config.yaml`, and can also be changed in **Settings › Display**:
+
+```yaml
+recordsPreview:
+    hidden: false     # true hides the preview
+    position: bottom  # right (default) or bottom
+```
+
 ### Themes
 
 ktea comes with several color themes, and you can write your own.
@@ -99,7 +116,7 @@ Choose one with the `theme` key in `~/.config/ktea/config.yaml`:
 theme: desert
 ```
 
-Or open the **Settings** tab, select a theme and press `enter`: it is applied right away and saved to `config.yaml`.
+Or open **Settings › Themes**, select a theme and press `enter`: it is applied right away and saved to `config.yaml`.
 Themes you add to the themes folder show up there the next time you open the tab.
 If you edit `config.yaml` by hand, restart ktea to pick up the change.
 
