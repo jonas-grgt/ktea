@@ -8,6 +8,8 @@ ktea is a tool designed to simplify and accelerate interactions with Kafka clust
 
 If you're a **k9s** user, you'll love **ktea**!
 
+![ktea demo](docs/screenshots/demo.gif)
+
 **List Topics**
 ![topics-page.png](docs/screenshots/topics-page.png)
 
@@ -341,7 +343,7 @@ or `make run-debug` to also write a `debug.log`
 
 ### Screenshots
 
-The screenshots above are generated, see [docs/screenshots](docs/screenshots/README.md).
+The demo and the screenshots above are generated, see [docs/screenshots](docs/screenshots/README.md).
 
 ### Run tests
 

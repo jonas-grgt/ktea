@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the README screenshots with VHS (https://github.com/charmbracelet/vhs).
+# Regenerates the README screenshots and demo GIF with VHS (https://github.com/charmbracelet/vhs).
 #
 # Needs the dev cluster with generated data: make up && make generate
 # Uses vhs from the PATH, or from nixpkgs when nix is available.
@@ -28,7 +28,7 @@ else
 	exit 1
 fi
 
-for tape in topics-page records-page schema-page consumer-lag; do
-	echo "Rendering $tape.png"
+for tape in topics-page records-page schema-page consumer-lag demo; do
+	echo "Rendering $tape"
 	"${vhs[@]}" "docs/screenshots/$tape.tape"
 done

@@ -54,5 +54,5 @@ run: ## Run ktea with the dev tag (simulated slow network)
 run-debug: ## Run ktea with the dev tag and --debug (writes debug.log)
 	go run -tags dev ./cmd/ktea --debug
 
-screenshots: ## Regenerate the README screenshots with VHS (needs make up && make generate)
+screenshots: ## Regenerate the README screenshots and demo GIF with VHS (needs make up && make generate)
 	./docs/screenshots/screenshots.sh
