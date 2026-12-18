@@ -5,10 +5,13 @@ import (
 	"ktea/config"
 	"ktea/kadmin"
 	"ktea/kontext"
+	"os"
+	"path/filepath"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestKtea(t *testing.T) {
@@ -17,6 +20,8 @@ func TestKtea(t *testing.T) {
 
 	t.Run("No clusters configured", func(t *testing.T) {
 		t.Run("Shows create cluster page", func(t *testing.T) {
+			// without the Confluent CLI, otherwise it asks how to add the cluster
+			t.Setenv("PATH", t.TempDir())
 			model := NewModel(&disableNerdFonts, kadmin.NewMockKadminInstantiator(), config.NewInMemoryConfigIO(&config.Config{}))
 			model.ktx = &kontext.ProgramKtx{
 				WindowWidth:     200,
@@ -33,6 +38,24 @@ func TestKtea(t *testing.T) {
 			assert.NotContains(t, view, "f1")
 			assert.NotContains(t, view, "f2")
 			assert.NotContains(t, view, "f3")
+		})
+
+		t.Run("Asks how to add the cluster with the Confluent CLI", func(t *testing.T) {
+			dir := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "confluent"), []byte("#!/bin/sh\n"), 0o755))
+			t.Setenv("PATH", dir)
+			model := NewModel(&disableNerdFonts, kadmin.NewMockKadminInstantiator(), config.NewInMemoryConfigIO(&config.Config{}))
+			model.ktx = &kontext.ProgramKtx{
+				WindowWidth:     200,
+				WindowHeight:    200,
+				AvailableHeight: 200,
+			}
+			model.Update(config.LoadedMsg{
+				Config: &config.Config{},
+			})
+			view := ansi.Strip(model.View().Content)
+
+			assert.Contains(t, view, "How do you want to add the cluster?")
 		})
 	})
 
