@@ -26,6 +26,25 @@ func TestResolveConfigDir(t *testing.T) {
 	}
 }
 
+func TestRecordsPreviewIsSaved(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	t.Run("defaults to showing it on the right", func(t *testing.T) {
+		cfg := New(NewDefaultIO())
+
+		assert.False(t, cfg.RecordsPreview.Hidden)
+		assert.False(t, cfg.RecordsPreview.AtBottom())
+	})
+
+	t.Run("is read back", func(t *testing.T) {
+		New(NewDefaultIO()).SetRecordsPreview(RecordsPreview{Hidden: true, Position: PreviewBottom})
+
+		cfg := New(NewDefaultIO())
+
+		assert.Equal(t, RecordsPreview{Hidden: true, Position: PreviewBottom}, cfg.RecordsPreview)
+	})
+}
+
 func TestConfigDirHonorsXDGConfigHome(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)

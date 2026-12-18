@@ -2,6 +2,7 @@ package consume_page
 
 import (
 	"errors"
+	"ktea/config"
 	"ktea/kadmin"
 	"ktea/serdes"
 	"ktea/tests"
@@ -22,7 +23,7 @@ import (
 func TestRecordPreview(t *testing.T) {
 	newPage := func() *Model {
 		topic := &kadmin.ListedTopic{Name: "orders", PartitionCount: 1}
-		page, _ := New(kadmin.NewMockKadmin(), kadmin.NewDefaultReadDetails(topic), topic, false, tabs.NewMockTopicsTabNavigator())
+		page, _ := New(testConfig(), kadmin.NewMockKadmin(), kadmin.NewDefaultReadDetails(topic), topic, false, tabs.NewMockTopicsTabNavigator())
 		m := page.(*Model)
 		now := time.Now()
 		m.Update(kadmin.ConsumerRecordReceived{Records: []kadmin.ConsumerRecord{
@@ -135,18 +136,99 @@ func TestRecordPreview(t *testing.T) {
 		assert.Contains(t, view(m, 160), "copy failed: no clipboard")
 	})
 
-	t.Run("c does nothing without preview", func(t *testing.T) {
+	t.Run("c copies without preview, showing the status in the records title", func(t *testing.T) {
 		m := newPage()
-		copied := false
-		m.clipWriter = &clipper.MockClipper{WriteFunc: func(string) error {
-			copied = true
+		copied := ""
+		m.clipWriter = &clipper.MockClipper{WriteFunc: func(text string) error {
+			copied = text
 			return nil
 		}}
 		view(m, 120)
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Copy Record", Keybinding: "c"})
 
 		m.Update(tests.Key('c'))
 
-		assert.False(t, copied)
-		assert.NotContains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Copy Record", Keybinding: "c"})
+		assert.JSONEq(t, `{"order":"second-order"}`, copied)
+		assert.Contains(t, view(m, 120), "copied ✓")
+	})
+
+	t.Run("p hides and shows the preview, saving it", func(t *testing.T) {
+		m := newPage()
+		view(m, 160)
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Hide Preview", Keybinding: "p"})
+
+		m.Update(tests.Key('p'))
+
+		assert.True(t, m.config.RecordsPreview.Hidden)
+		render := view(m, 160)
+		assert.NotContains(t, render, "Preview")
+		assert.NotContains(t, render, `"second-order"`)
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Show Preview", Keybinding: "p"})
+
+		m.Update(tests.Key('p'))
+
+		assert.False(t, m.config.RecordsPreview.Hidden)
+		assert.Contains(t, view(m, 160), `"second-order"`)
+	})
+
+	t.Run("P moves the preview to the bottom and back, saving it", func(t *testing.T) {
+		m := newPage()
+		view(m, 160)
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Preview at Bottom", Keybinding: "P"})
+
+		m.Update(tests.Key('P'))
+
+		assert.Equal(t, config.PreviewBottom, m.config.RecordsPreview.Position)
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Preview on Right", Keybinding: "P"})
+
+		m.Update(tests.Key('P'))
+
+		assert.Equal(t, config.PreviewRight, m.config.RecordsPreview.Position)
+	})
+
+	t.Run("P shows a hidden preview", func(t *testing.T) {
+		m := newPage()
+		view(m, 160)
+		m.Update(tests.Key('p'))
+
+		m.Update(tests.Key('P'))
+
+		assert.False(t, m.config.RecordsPreview.Hidden)
+		assert.True(t, m.config.RecordsPreview.AtBottom())
+	})
+
+	t.Run("previews at the bottom below the records, also in narrow windows", func(t *testing.T) {
+		m := newPage()
+		m.config.SetRecordsPreview(config.RecordsPreview{Position: config.PreviewBottom})
+
+		render := view(m, 120)
+
+		lines := strings.Split(render, "\n")
+		recordsLine, previewLine := -1, -1
+		for i, line := range lines {
+			if strings.Contains(line, "Records") && recordsLine < 0 {
+				recordsLine = i
+			}
+			if strings.Contains(line, "Preview · Plain Json") {
+				previewLine = i
+			}
+		}
+		assert.Greater(t, previewLine, recordsLine, "the preview is below the records")
+		assert.Contains(t, render, `"second-order"`)
+		assert.LessOrEqual(t, len(lines), 100, "fits the window height")
+		for _, line := range lines {
+			assert.LessOrEqual(t, lipgloss.Width(line), 120, line)
+		}
+	})
+
+	t.Run("hides the preview at the bottom in low windows", func(t *testing.T) {
+		m := newPage()
+		m.config.SetRecordsPreview(config.RecordsPreview{Position: config.PreviewBottom})
+		ktx := tests.NewKontext(tests.WithWindowWidth(160))
+		ktx.AvailableHeight = 15
+
+		render := ansi.Strip(m.View(ktx, tests.Renderer))
+
+		assert.NotContains(t, render, "Preview")
 	})
 }

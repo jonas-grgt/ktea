@@ -3,6 +3,7 @@ package consume_page
 import (
 	"context"
 	"fmt"
+	"ktea/config"
 	"ktea/kadmin"
 	"ktea/kontext"
 	"ktea/styles"
@@ -23,8 +24,10 @@ import (
 )
 
 type Model struct {
-	table              *table.Model
-	preview            *recordPreview
+	table   *table.Model
+	preview *recordPreview
+	// config holds how the preview is shown, p and P change it
+	config             *config.Config
 	clipWriter         clipper.Writer
 	previewVisible     bool // whether the last render showed the preview
 	border             *border.Model
@@ -75,9 +78,12 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		views = append(views, styles.CenterText(ktx.WindowWidth, ktx.AvailableHeight).
 			Render("👀 No records found for the given criteria"))
 	} else {
-		// preview the selected record next to the table when the window is wide enough
-		previewW := previewWidth(ktx.WindowWidth)
-		tableW := ktx.WindowWidth - previewW
+		// preview the selected record on the right or at the bottom when there is enough space
+		previewW, previewH := previewSize(m.config.RecordsPreview, ktx.WindowWidth, ktx.AvailableHeight)
+		tableW := ktx.WindowWidth
+		if previewH == 0 {
+			tableW -= previewW
+		}
 
 		keyCol := int(float64(tableW) * 0.4)
 		// fits "2006-01-02 15:04:05"
@@ -106,11 +112,18 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 			}
 		}
 		m.table.SetWidth(tableW - 2)
-		m.table.SetHeight(ktx.AvailableTableHeight())
+		m.table.SetHeight(ktx.AvailableTableHeight() - previewH)
 
-		tableView := m.border.View(ktable.View(m.table))
+		// before the border is rendered, its title shows the copy status without preview
 		m.previewVisible = previewW > 0
-		if m.previewVisible {
+		tableView := m.border.View(ktable.View(m.table))
+		switch {
+		case !m.previewVisible:
+		case previewH > 0:
+			tableView = lipgloss.JoinVertical(lipgloss.Left,
+				tableView,
+				m.preview.View(m.selectedRecord(), previewW, previewH))
+		default:
 			tableView = lipgloss.JoinHorizontal(lipgloss.Top,
 				tableView,
 				m.preview.View(m.selectedRecord(), previewW, lipgloss.Height(tableView)))
@@ -165,6 +178,21 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			return m.navigator.ToTopicsPage(false)
 		} else if (msg.String() == "/" || msg.String() == "ctrl+f") && !m.cmdBar.IsFocussed() {
 			m.search = newSearchModal(m.topic, m.readDetails, msg.String() == "ctrl+f")
+			return nil
+		} else if (msg.String() == "p" || msg.String() == "P") && m.canChangePreview() {
+			settings := m.config.RecordsPreview
+			if msg.String() == "p" {
+				settings.Hidden = !settings.Hidden
+			} else if settings.AtBottom() {
+				settings.Position = config.PreviewRight
+			} else {
+				settings.Position = config.PreviewBottom
+			}
+			// a hidden preview is shown again when its position changes
+			if msg.String() == "P" {
+				settings.Hidden = false
+			}
+			m.config.SetRecordsPreview(settings)
 			return nil
 		} else if msg.String() == "c" && m.canCopy() {
 			record := m.selectedRecord()
@@ -251,13 +279,22 @@ type rowKey struct {
 	partition, offset string
 }
 
-// canCopy reports whether the payload of the selected record is shown in the preview, so it can be copied.
+// canCopy reports whether the payload of the selected record can be copied.
 func (m *Model) canCopy() bool {
-	if !m.previewVisible || m.cmdBar.IsFocussed() || m.cmdBar.IsSorting() {
+	if !m.hasRecords() || m.cmdBar.IsFocussed() || m.cmdBar.IsSorting() {
 		return false
 	}
 	record := m.selectedRecord()
 	return record != nil && record.Err == nil
+}
+
+// canChangePreview reports whether p and P change the preview, it is not shown without records.
+func (m *Model) canChangePreview() bool {
+	return m.hasRecords() && !m.cmdBar.IsFocussed() && !m.cmdBar.IsSorting()
+}
+
+func (m *Model) hasRecords() bool {
+	return !m.noRecordsAvailable && !m.noRecordsFound && len(m.rows) > 0
 }
 
 // selectedRecord returns the record of the table row under the cursor, nil if there is none.
@@ -374,12 +411,28 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 	})
 }
 
-// withCopyShortcut adds the copy shortcut while the preview shows a payload.
+// withCopyShortcut adds the copy and preview shortcuts after the first one when they apply.
 func (m *Model) withCopyShortcut(shortcuts []statusbar.Shortcut) []statusbar.Shortcut {
-	if !m.canCopy() {
+	var extra []statusbar.Shortcut
+	if m.canCopy() {
+		extra = append(extra, statusbar.Shortcut{Name: "Copy Record", Keybinding: "c"})
+	}
+	if m.canChangePreview() {
+		toggle, position := "Hide Preview", "Preview at Bottom"
+		if m.config.RecordsPreview.Hidden {
+			toggle = "Show Preview"
+		}
+		if m.config.RecordsPreview.AtBottom() {
+			position = "Preview on Right"
+		}
+		extra = append(extra,
+			statusbar.Shortcut{Name: toggle, Keybinding: "p"},
+			statusbar.Shortcut{Name: position, Keybinding: "P"})
+	}
+	if len(extra) == 0 {
 		return shortcuts
 	}
-	return append(shortcuts[:1:1], append([]statusbar.Shortcut{{Name: "Copy Record", Keybinding: "c"}}, shortcuts[1:]...)...)
+	return append(shortcuts[:1:1], append(extra, shortcuts[1:]...)...)
 }
 
 func (m *Model) Title() string {
@@ -389,6 +442,7 @@ func (m *Model) Title() string {
 // New creates the records page. With openSearch it opens the expanded search
 // modal and waits for it to be submitted instead of reading right away.
 func New(
+	cfg *config.Config,
 	reader kadmin.RecordReader,
 	readDetails kadmin.ReadDetails,
 	topic *kadmin.ListedTopic,
@@ -403,6 +457,7 @@ func New(
 	)
 	m.table = &t
 	m.preview = newRecordPreview()
+	m.config = cfg
 	m.clipWriter = clipper.New()
 	m.reader = reader
 	m.cmdBar = NewConsumptionCmdbar()
@@ -414,7 +469,12 @@ func New(
 	m.border = border.New(
 		border.WithInnerPaddingTop(),
 		border.WithTitleFn(func() string {
-			return border.KeyValueTitle("Records", fmt.Sprintf(" %d", len(m.rows)), true)
+			title := border.KeyValueTitle("Records", fmt.Sprintf(" %d", len(m.rows)), true)
+			// without the preview the copy status is shown here
+			if !m.previewVisible {
+				title += m.preview.copyStatusOf(m.selectedRecord())
+			}
+			return title
 		}))
 
 	if openSearch {
