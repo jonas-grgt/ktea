@@ -49,7 +49,10 @@ func (m *CmdBarModel) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) strin
 	var views []string
 
 	if m.state == SEARCHING || m.state == SEARCHED {
-		views = append(views, renderer.RenderWithStyle(m.searchInput.View(), styles.CmdBarWithWidth(ktx.WindowWidth-2)))
+		style := styles.CmdBarWithWidth(ktx.WindowWidth - 2)
+		// textinput renders only the first rune of the placeholder when it has no width
+		m.searchInput.WithWidth(ktx.WindowWidth - 2 - style.GetHorizontalFrameSize())
+		views = append(views, renderer.RenderWithStyle(m.searchInput.View(), style))
 	} else if m.state == UPDATE_SUCCEEDED || m.state == LOADING {
 		views = append(views, renderer.RenderWithStyle(m.notifier.View(ktx, renderer), styles.CmdBarWithWidth(ktx.WindowWidth-2)))
 	}
