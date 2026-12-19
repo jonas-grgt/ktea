@@ -667,7 +667,7 @@ func (m *Model) createCForm() *huh.Form {
 	form := huh.NewForm(
 		huh.NewGroup(clusterFields...).
 			Title("Cluster").
-			WithWidth(max(0, m.ktx.WindowWidth-3)),
+			WithWidth(max(20, m.ktx.WindowWidth-3)), // huh panics on placeholders when the input width goes negative
 	).WithTheme(styles.Huh)
 	form.Init()
 	return form
@@ -735,7 +735,7 @@ func (m *Model) createSrForm() *huh.Form {
 	form := huh.NewForm(
 		huh.NewGroup(fields...).
 			Title("Schema Registry").
-			WithWidth(max(0, m.ktx.WindowWidth-3)),
+			WithWidth(max(20, m.ktx.WindowWidth-3)), // huh panics on placeholders when the input width goes negative
 	).WithTheme(styles.Huh)
 	form.Init()
 

@@ -1585,3 +1585,25 @@ func TestClusterFormStaysVisibleWhileSubmitting(t *testing.T) {
 		assert.NotContains(t, render, "unknown-host:9092x")
 	})
 }
+
+func TestCreateClusterPageBeforeWindowIsSized(t *testing.T) {
+	t.Run("Does not panic rendering placeholders when the window has no width yet", func(t *testing.T) {
+		ktx := tests.NewKontext(
+			tests.WithConfig(&config.Config{Clusters: []config.Cluster{}}),
+			tests.WithWindowWidth(0),
+		)
+
+		assert.NotPanics(t, func() {
+			page := NewCreateClusterPage(
+				tabs.NewMockClustersTabNavigator(),
+				kadmin.MockConnChecker,
+				sradmin.MockConnChecker,
+				config.MockClusterRegisterer{},
+				ktx,
+				shortcuts,
+				func(certFile string) error { return nil },
+			)
+			page.View(ktx, tests.Renderer)
+		})
+	})
+}
