@@ -18,6 +18,7 @@ import (
 	"ktea/ui/tabs"
 	"sort"
 	"strconv"
+	"time"
 
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
@@ -77,7 +78,7 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	} else if m.noRecordsFound {
 		m.previewVisible = false
 		views = append(views, styles.CenterText(ktx.WindowWidth, ktx.AvailableHeight).
-			Render("👀 No records found for the given criteria"))
+			Render("👀 No records found for the given criteria\n\n"+searchedRange(m.readDetails)))
 	} else {
 		// preview the selected record on the right or at the bottom when there is enough space
 		previewW, previewH := previewSize(m.config.RecordsPreview, ktx.WindowWidth, ktx.AvailableHeight)
@@ -244,6 +245,8 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		cmds = append(cmds, msg.AwaitRecord)
 	case kadmin.ConsumptionEndedMsg:
 		m.consuming = false
+		// the filter matched none of the records read
+		m.noRecordsFound = len(m.records) == 0
 	case kadmin.ConsumerRecordReceived:
 		m.records = append(m.records, msg.Records...)
 		cmds = append(cmds, msg.AwaitNextRecord)
@@ -447,6 +450,27 @@ func (m *Model) withCopyShortcut(shortcuts []statusbar.Shortcut) []statusbar.Sho
 		return shortcuts
 	}
 	return append(shortcuts[:1:1], append(extra, shortcuts[1:]...)...)
+}
+
+// searchedRange describes which records a search read, so it is clear where it started.
+func searchedRange(details kadmin.ReadDetails) string {
+	switch details.StartPoint {
+	case kadmin.Beginning:
+		return fmt.Sprintf("Searched the first %d records, starting from the oldest offset", details.Limit)
+	case kadmin.MostRecent:
+		return fmt.Sprintf("Searched the %d most recent records", details.Limit)
+	case kadmin.Live:
+		return "Searched the records published while consuming live"
+	case kadmin.Today:
+		return fmt.Sprintf("Searched the %d most recent records since today", details.Limit)
+	case kadmin.Yesterday:
+		return fmt.Sprintf("Searched the %d most recent records since yesterday", details.Limit)
+	case kadmin.Last7Days:
+		return fmt.Sprintf("Searched the %d most recent records since a week ago", details.Limit)
+	}
+	// any other start point is a timestamp in milliseconds
+	return fmt.Sprintf("Searched the %d most recent records since %s",
+		details.Limit, time.UnixMilli(int64(details.StartPoint)).Format("2006-01-02 15:04:05"))
 }
 
 func (m *Model) Title() string {
