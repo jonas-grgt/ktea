@@ -148,6 +148,7 @@ func (m *searchModal) buildForm() {
 				huh.NewInput().
 					Value(&v.absoluteStartPoint).
 					Title("Absolutely start from").
+					Placeholder("2024-01-16T23:20:50Z").
 					Description("format(RFC3339): 1986-01-16T23:20:50.52Z").
 					Validate(validateAbsoluteDate),
 			}},

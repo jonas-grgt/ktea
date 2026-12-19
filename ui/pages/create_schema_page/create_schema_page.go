@@ -129,6 +129,7 @@ func newForm(model *Model) *huh.Form {
 	schemaInput := huh.NewText().
 		Value(&model.values.schema).
 		Title("Schema").
+		Placeholder(`{"type": "record", "name": "Order", "fields": [{"name": "id", "type": "string"}]}`).
 		Validate(func(v string) error {
 			if v == "" {
 				return fmt.Errorf("schema cannot be empty")
@@ -141,6 +142,7 @@ func newForm(model *Model) *huh.Form {
 		huh.NewInput().
 			Value(&model.values.subject).
 			Title("Subject").
+			Placeholder("orders-value").
 			Validate(func(v string) error {
 				if v == "" {
 					return fmt.Errorf("subject cannot be empty")
