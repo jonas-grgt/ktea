@@ -155,6 +155,15 @@ which saves it to `config.yaml`:
 disableMouse: true
 ```
 
+### Logo
+
+The ASCII logo at the top of the screen is shown by default. Pass `--logoless` to hide it for a single run,
+or hide it persistently in **Settings › Display**, which saves it to `config.yaml`:
+
+```yaml
+hideLogo: true
+```
+
 ### Themes
 
 ktea comes with several color themes, and you can write your own.
