@@ -286,7 +286,8 @@ func (m *UpsertKcModel) createKcForm() *huh.Form {
 		Title("Kafka Connect Name")
 	url := huh.NewInput().
 		Value(&m.formValues.url).
-		Title("Kafka Connect URL")
+		Title("Kafka Connect URL").
+		Placeholder("http://localhost:8083")
 	username := huh.NewInput().
 		Value(&m.formValues.username).
 		Title("Kafka Connect Username")

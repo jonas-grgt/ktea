@@ -175,6 +175,7 @@ func (m *Model) Title() string {
 func (m *Model) initForm(fs formState) {
 	topicNameInput := huh.NewInput().
 		Title("Topic name").
+		Placeholder("orders").
 		Value(&m.formValues.name).
 		Validate(func(str string) error {
 			if str == "" {
@@ -224,6 +225,7 @@ func (m *Model) initForm(fs formState) {
 	configInput := huh.NewInput().
 		Description("Enter custom topic configurations in the format config=value. Leave blank to create the topic.").
 		Title("Config").
+		Placeholder("retention.ms=604800000").
 		Key("configKey").
 		Suggestions([]string{
 			"cleanup.policy",

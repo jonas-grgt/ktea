@@ -552,6 +552,7 @@ func (m *Model) createCForm() *huh.Form {
 	name := huh.NewInput().
 		Value(&m.cFormValues.name).
 		Title("Name").
+		Placeholder("local").
 		Validate(func(v string) error {
 			if v == "" {
 				return errors.New("name cannot be empty")
@@ -583,6 +584,7 @@ func (m *Model) createCForm() *huh.Form {
 	host := huh.NewInput().
 		Value(&m.cFormValues.host).
 		Title("Host").
+		Placeholder("broker:9092").
 		Validate(func(v string) error {
 			if v == "" {
 				return errors.New("host cannot be empty")
@@ -616,6 +618,7 @@ func (m *Model) createCForm() *huh.Form {
 		caCert := huh.NewInput().
 			Value(&m.cFormValues.brokerCACertPath).
 			Title("Path to Broker CA Certificate").
+			Placeholder("/path/to/ca.pem").
 			Validate(func(certFile string) error {
 				if certFile == "" {
 					return errors.New("broker CA Certificate Path cannot be empty")
@@ -629,10 +632,12 @@ func (m *Model) createCForm() *huh.Form {
 	if m.cFormValues.selectedTLSTransportOption() {
 		clientCert := huh.NewInput().
 			Value(&m.cFormValues.clientCertPath).
-			Title("Path to Client Certificate (optional)")
+			Title("Path to Client Certificate (optional)").
+			Placeholder("/path/to/client.pem")
 		clientKey := huh.NewInput().
 			Value(&m.cFormValues.clientKeyPath).
-			Title("Path to Client Key (optional)")
+			Title("Path to Client Key (optional)").
+			Placeholder("/path/to/client.key")
 		clusterFields = append(clusterFields, clientCert, clientKey)
 	}
 
@@ -672,7 +677,8 @@ func (m *Model) createSrForm() *huh.Form {
 	var fields []huh.Field
 	srUrl := huh.NewInput().
 		Value(&m.cFormValues.srURL).
-		Title("Schema Registry URL")
+		Title("Schema Registry URL").
+		Placeholder("http://localhost:8081")
 	srUsername := huh.NewInput().
 		Value(&m.cFormValues.srUsername).
 		Title("Schema Registry Username")
@@ -705,6 +711,7 @@ func (m *Model) createSrForm() *huh.Form {
 			caCert := huh.NewInput().
 				Value(&m.cFormValues.srCACertPath).
 				Title("Path to CA Certificate").
+				Placeholder("/path/to/ca.pem").
 				Validate(func(certFile string) error {
 					if certFile == "" {
 						return errors.New("CA Certificate Path cannot be empty")
@@ -716,10 +723,12 @@ func (m *Model) createSrForm() *huh.Form {
 
 		clientCert := huh.NewInput().
 			Value(&m.cFormValues.srClientCertPath).
-			Title("Path to Client Certificate (optional)")
+			Title("Path to Client Certificate (optional)").
+			Placeholder("/path/to/client.pem")
 		clientKey := huh.NewInput().
 			Value(&m.cFormValues.srClientKeyPath).
-			Title("Path to Client Key (optional)")
+			Title("Path to Client Key (optional)").
+			Placeholder("/path/to/client.key")
 		fields = append(fields, clientCert, clientKey)
 	}
 
