@@ -81,6 +81,23 @@ func TestDisableMouseIsSaved(t *testing.T) {
 	})
 }
 
+func TestHideLogoIsSaved(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	t.Run("defaults to showing the logo", func(t *testing.T) {
+		assert.False(t, New(NewDefaultIO()).HideLogo)
+	})
+
+	t.Run("is read back", func(t *testing.T) {
+		New(NewDefaultIO()).SetHideLogo(true)
+
+		assert.True(t, New(NewDefaultIO()).HideLogo)
+		content, err := os.ReadFile(configPath())
+		require.NoError(t, err)
+		assert.Contains(t, string(content), "hideLogo: true")
+	})
+}
+
 func TestConfigDirHonorsXDGConfigHome(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)

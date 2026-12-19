@@ -78,6 +78,8 @@ type Config struct {
 	HideShortcuts bool `yaml:"hideShortcuts,omitempty"`
 	// DisableMouse leaves the mouse to the terminal, e.g. to select text, the zero value lets ktea use the mouse
 	DisableMouse bool `yaml:"disableMouse,omitempty"`
+	// HideLogo hides the ASCII logo at the top of the screen, the zero value shows it
+	HideLogo bool `yaml:"hideLogo,omitempty"`
 }
 
 // PreviewPosition is where the preview is shown relative to the records.
@@ -113,6 +115,12 @@ func (c *Config) SetHideShortcuts(hide bool) {
 // SetDisableMouse saves whether the mouse is left to the terminal.
 func (c *Config) SetDisableMouse(disable bool) {
 	c.DisableMouse = disable
+	c.flush()
+}
+
+// SetHideLogo saves whether the ASCII logo at the top of the screen is hidden.
+func (c *Config) SetHideLogo(hide bool) {
+	c.HideLogo = hide
 	c.flush()
 }
 
