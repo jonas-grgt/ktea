@@ -94,10 +94,10 @@ func toSearchValues(topic *kadmin.ListedTopic, details kadmin.ReadDetails) searc
 	}
 	if f := details.Filter; f != nil {
 		v.term = f.Term
-		if f.KeyFilter == kadmin.ContainsFilterType || f.KeyFilter == kadmin.StartsWithFilterType {
+		if isFormFilterType(f.KeyFilter) {
 			v.keyFilter, v.keyTerm = f.KeyFilter, f.KeySearchTerm
 		}
-		if f.ValueFilter == kadmin.ContainsFilterType || f.ValueFilter == kadmin.StartsWithFilterType {
+		if isFormFilterType(f.ValueFilter) {
 			v.valueFilter, v.valueTerm = f.ValueFilter, f.ValueSearchTerm
 		}
 	}
@@ -195,7 +195,17 @@ func filterTypeField(value *kadmin.FilterType, title string) *huh.Select[kadmin.
 		Title(title).
 		Options(
 			huh.NewOption("Contains", kadmin.ContainsFilterType),
-			huh.NewOption("Starts With", kadmin.StartsWithFilterType))
+			huh.NewOption("Starts With", kadmin.StartsWithFilterType),
+			huh.NewOption("Glob (* and ?, ignoring case)", kadmin.GlobFilterType))
+}
+
+// isFormFilterType reports whether the filter type is one the form offers.
+func isFormFilterType(t kadmin.FilterType) bool {
+	switch t {
+	case kadmin.ContainsFilterType, kadmin.StartsWithFilterType, kadmin.GlobFilterType:
+		return true
+	}
+	return false
 }
 
 func validateAbsoluteDate(v string) error {
