@@ -205,3 +205,28 @@ func TestInvalidKeyMapStartsWithTheDefaults(t *testing.T) {
 	assert.False(t, model.quitting)
 	assert.ErrorContains(t, keymap.FileError(), `unknown action "records.nope"`)
 }
+
+func TestLogolessFlag(t *testing.T) {
+	disableNerdFonts := true
+	newTestModel := func(logoless bool) *Model {
+		t.Setenv("PATH", t.TempDir())
+		model := NewModel(&disableNerdFonts, kadmin.NewMockKadminInstantiator(), config.NewInMemoryConfigIO(&config.Config{}))
+		model.logoless = logoless
+		model.ktx = &kontext.ProgramKtx{
+			WindowWidth:     200,
+			WindowHeight:    50,
+			AvailableHeight: 50,
+		}
+		model.Update(config.LoadedMsg{Config: &config.Config{}})
+		return model
+	}
+
+	withLogo := newTestModel(false)
+	withLogoView := ansi.Strip(withLogo.View().Content)
+	assert.Contains(t, withLogoView, "|/ |  _   _.")
+
+	withoutLogo := newTestModel(true)
+	withoutLogoView := ansi.Strip(withoutLogo.View().Content)
+	assert.NotContains(t, withoutLogoView, "|/ |  _   _.")
+	assert.Equal(t, withLogo.ktx.AvailableHeight+3, withoutLogo.ktx.AvailableHeight)
+}
