@@ -15,6 +15,7 @@ import (
 	"ktea/ui/components/help"
 	"ktea/ui/components/statusbar"
 	"ktea/ui/components/tab"
+	"ktea/ui/mouse"
 	"ktea/ui/pages/clusters_page"
 	"ktea/ui/tabs"
 	"ktea/ui/tabs/cgroups_tab"
@@ -123,8 +124,11 @@ func (m *Model) View() tea.View {
 	if m.showHelp && m.statusbar != nil {
 		content = m.withHelpModal(content)
 	}
-	v := tea.NewView(content)
+	v := tea.NewView(mouse.Scan(content))
 	v.AltScreen = true
+	if cfg := m.ktx.Config(); cfg == nil || !cfg.DisableMouse {
+		v.MouseMode = tea.MouseModeCellMotion
+	}
 	v.BackgroundColor, v.ForegroundColor = m.terminalColors()
 	return v
 }
@@ -207,6 +211,22 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if keymap.Matches(msg, help.ActionClose) {
 				m.showHelp = false
 			}
+			return m, nil
+		}
+
+	case tea.MouseClickMsg:
+		// a click closes the help modal, wherever it lands
+		if m.showHelp {
+			m.showHelp = false
+			return m, nil
+		}
+		if m.tabs.HelpClicked(msg) {
+			m.showHelp = m.statusbar != nil
+			return m, nil
+		}
+	case tea.MouseMsg:
+		// the help modal is drawn over the page
+		if m.showHelp {
 			return m, nil
 		}
 

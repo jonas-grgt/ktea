@@ -51,12 +51,15 @@ func (m *Menu) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 }
 
 func (m *Menu) Update(msg tea.Msg) tea.Cmd {
-	if msg, ok := msg.(tea.KeyPressMsg); ok && msg.Code == tea.KeyEnter {
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
+		if msg.Code == tea.KeyEnter {
+			return menuItems[m.table.Cursor()].open(m.navigator)
+		}
+	case ktable.RowActivatedMsg:
 		return menuItems[m.table.Cursor()].open(m.navigator)
 	}
-	var cmd tea.Cmd
-	m.table, cmd = m.table.Update(msg)
-	return cmd
+	return ktable.Update(&m.table, msg)
 }
 
 func (m *Menu) Shortcuts() []statusbar.Shortcut {

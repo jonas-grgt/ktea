@@ -197,10 +197,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	// make sure table navigation is off when the cmdbar is focussed
 	if !m.cmdBar.IsFocussed() {
 		if m.tableFocus == topicFocus {
-			m.topicsTable, cmd = m.topicsTable.Update(msg)
+			cmd = ktable.Update(&m.topicsTable, msg)
 			m.offsetsTable.GotoTop()
 		} else {
-			m.offsetsTable, cmd = m.offsetsTable.Update(msg)
+			cmd = ktable.Update(&m.offsetsTable, msg)
 			m.totalTable.Update(msg)
 		}
 		if cmd != nil {

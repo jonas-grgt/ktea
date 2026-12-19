@@ -380,9 +380,7 @@ func (m *Model) updatedFocussedArea(msg tea.Msg, cmds []tea.Cmd) []tea.Cmd {
 			m.schemaVp = &vp
 		}
 	} else {
-		t, cmd := m.headerKeyTable.Update(msg)
-		cmds = append(cmds, cmd)
-		m.headerKeyTable = &t
+		cmds = append(cmds, ktable.Update(m.headerKeyTable, msg))
 	}
 	return cmds
 }

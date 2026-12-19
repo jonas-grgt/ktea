@@ -73,10 +73,11 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.apply()
 			return nil
 		}
+	case ktable.RowActivatedMsg:
+		m.apply()
+		return nil
 	}
-	var cmd tea.Cmd
-	m.table, cmd = m.table.Update(msg)
-	return cmd
+	return ktable.Update(&m.table, msg)
 }
 
 func (m *Model) apply() {

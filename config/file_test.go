@@ -64,6 +64,23 @@ func TestHideShortcutsIsSaved(t *testing.T) {
 	})
 }
 
+func TestDisableMouseIsSaved(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	t.Run("defaults to using the mouse", func(t *testing.T) {
+		assert.False(t, New(NewDefaultIO()).DisableMouse)
+	})
+
+	t.Run("is read back", func(t *testing.T) {
+		New(NewDefaultIO()).SetDisableMouse(true)
+
+		assert.True(t, New(NewDefaultIO()).DisableMouse)
+		content, err := os.ReadFile(configPath())
+		require.NoError(t, err)
+		assert.Contains(t, string(content), "disableMouse: true")
+	})
+}
+
 func TestConfigDirHonorsXDGConfigHome(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)

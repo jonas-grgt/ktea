@@ -44,6 +44,17 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	return renderer.Render(b.View(ktable.View(&m.table)))
 }
 
+// openSelected shows the connectors of the selected Kafka Connect cluster.
+func (m *Model) openSelected() tea.Cmd {
+	var name = m.table.SelectedRow()[0]
+	for _, cluster := range m.cluster.KafkaConnectClusters {
+		if cluster.Name == name {
+			return m.loadKConPage(cluster)
+		}
+	}
+	panic("Kafka Connect cluster " + name + " not found in active Kafka Cluster config.")
+}
+
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
@@ -52,18 +63,13 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	case tea.KeyPressMsg:
 		switch msg.Code {
 		case tea.KeyEnter:
-			var name = m.table.SelectedRow()[0]
-			for _, cluster := range m.cluster.KafkaConnectClusters {
-				if cluster.Name == name {
-					return m.loadKConPage(cluster)
-				}
-			}
-			panic("Kafka Connect cluster " + name + " not found in active Kafka Cluster config.")
+			return m.openSelected()
 		}
+	case ktable.RowActivatedMsg:
+		return m.openSelected()
 	}
 
-	t, c := m.table.Update(msg)
-	m.table = t
+	c := ktable.Update(&m.table, msg)
 
 	return c
 }

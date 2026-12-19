@@ -23,6 +23,7 @@ const (
 	settingPreview = iota
 	settingPreviewPosition
 	settingShortcuts
+	settingMouse
 )
 
 func (m *Display) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -44,22 +45,31 @@ func (m *Display) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	if m.ktx.Config().HideShortcuts {
 		shortcuts = "Hidden"
 	}
+	mouse := "Enabled"
+	if m.ktx.Config().DisableMouse {
+		mouse = "Disabled"
+	}
 	m.table.SetRows([]table.Row{
 		settingPreview:         {"Record preview", shown},
 		settingPreviewPosition: {"Record preview position", position},
 		settingShortcuts:       {"Shortcuts footer", shortcuts},
+		settingMouse:           {"Mouse", mouse},
 	})
 	return renderer.Render(m.border.View(ktable.View(&m.table)))
 }
 
 func (m *Display) Update(msg tea.Msg) tea.Cmd {
-	if msg, ok := msg.(tea.KeyPressMsg); ok && msg.Code == tea.KeyEnter {
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
+		if msg.Code == tea.KeyEnter {
+			m.change()
+			return nil
+		}
+	case ktable.RowActivatedMsg:
 		m.change()
 		return nil
 	}
-	var cmd tea.Cmd
-	m.table, cmd = m.table.Update(msg)
-	return cmd
+	return ktable.Update(&m.table, msg)
 }
 
 // change switches the selected setting to its other value.
@@ -77,6 +87,9 @@ func (m *Display) change() {
 		}
 	case settingShortcuts:
 		cfg.SetHideShortcuts(!cfg.HideShortcuts)
+		return
+	case settingMouse:
+		cfg.SetDisableMouse(!cfg.DisableMouse)
 		return
 	}
 	cfg.SetRecordsPreview(preview)

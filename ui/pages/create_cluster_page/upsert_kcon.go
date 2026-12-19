@@ -96,8 +96,8 @@ func (m *UpsertKcModel) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
-	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
-		return m.confirm.Update(key)
+	if cmd, ok := m.confirm.Intercept(msg); ok {
+		return cmd
 	}
 
 	switch msg := msg.(type) {
@@ -184,9 +184,7 @@ func (m *UpsertKcModel) Update(msg tea.Msg) tea.Cmd {
 		return cmd
 	}
 
-	t, c := m.table.Update(msg)
-	m.table = t
-	return c
+	return ktable.Update(&m.table, msg)
 }
 
 func (m *UpsertKcModel) processFormSubmission() tea.Cmd {

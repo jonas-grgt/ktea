@@ -139,6 +139,23 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	return content
 }
 
+// openSelected shows the details of the selected record, when the table is focussed.
+func (m *Model) openSelected() tea.Cmd {
+	if m.cmdBar.IsFocussed() || len(m.records) == 0 {
+		return nil
+	}
+	selectedRow := m.rows[m.table.Cursor()]
+	selectedRecord := m.recordForRow(selectedRow)
+	recordIndex := m.recordIndexForRow(selectedRow)
+	return m.navigator.ToRecordDetailsPage(
+		tabs.RecordDetailsPageDetails{
+			Record:    &selectedRecord,
+			TopicName: m.readDetails.TopicName,
+			Records:   m.records,
+			Index:     recordIndex,
+		})
+}
+
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	var cmds []tea.Cmd
 
@@ -166,8 +183,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	// the search modal captures all key presses while open, other messages
 	// still reach the page so a running consumption keeps going
 	if m.search != nil {
-		if _, ok := msg.(tea.KeyPressMsg); ok {
+		switch msg.(type) {
+		case tea.KeyPressMsg:
 			return m.search.Update(msg)
+		case tea.MouseMsg:
+			// the modal is drawn over the records
+			return nil
 		}
 		cmds = append(cmds, m.search.Update(msg))
 	}
@@ -205,21 +226,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.consuming = false
 			cmds = append(cmds, ui.PublishMsg(kadmin.ConsumptionEndedMsg{}))
 		} else if keymap.Matches(msg, keymap.RecordsOpen) {
-			if !m.cmdBar.IsFocussed() {
-				if len(m.records) > 0 {
-					selectedRow := m.rows[m.table.Cursor()]
-					selectedRecord := m.recordForRow(selectedRow)
-					recordIndex := m.recordIndexForRow(selectedRow)
-					return m.navigator.ToRecordDetailsPage(
-						tabs.RecordDetailsPageDetails{
-							Record:    &selectedRecord,
-							TopicName: m.readDetails.TopicName,
-							Records:   m.records,
-							Index:     recordIndex,
-						})
-				}
+			if cmd := m.openSelected(); cmd != nil {
+				return cmd
 			}
 		}
+	case ktable.RowActivatedMsg:
+		return m.openSelected()
 	case kadmin.EmptyTopicMsg:
 		m.noRecordsAvailable = true
 		m.consuming = false
@@ -244,12 +256,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	// make sure table navigation is off when the cmdbar is focussed
 	if !m.cmdBar.IsFocussed() {
-		t, cmd := m.table.Update(msg)
-		m.table = &t
+		cmd := ktable.Update(m.table, msg)
 		cmds = append(cmds, cmd)
 
 		// the user moved the cursor, keep that record selected while records arrive
-		if _, ok := msg.(tea.KeyPressMsg); ok {
+		switch msg.(type) {
+		case tea.KeyPressMsg, tea.MouseMsg:
 			if row := m.table.SelectedRow(); row != nil {
 				m.selected = &rowKey{partition: row[2], offset: row[3]}
 			}

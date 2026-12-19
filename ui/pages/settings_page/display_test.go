@@ -5,6 +5,7 @@ import (
 
 	"ktea/config"
 	"ktea/tests"
+	ktable "ktea/ui/components/table"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -79,6 +80,35 @@ func TestDisplay(t *testing.T) {
 		page.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 		assert.False(t, cfg.HideShortcuts)
+	})
+
+	t.Run("enables the mouse by default", func(t *testing.T) {
+		page, _ := newPage()
+
+		assert.Regexp(t, `Mouse\s+Enabled`, render(page))
+	})
+
+	t.Run("enter disables and enables the mouse, saving it", func(t *testing.T) {
+		page, cfg := newPage()
+		page.Update(tea.KeyPressMsg{Code: tea.KeyEnd})
+
+		page.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+		assert.True(t, cfg.DisableMouse)
+		assert.Regexp(t, `Mouse\s+Disabled`, render(page))
+		assert.False(t, cfg.HideShortcuts, "the shortcuts footer is not changed")
+
+		page.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+		assert.False(t, cfg.DisableMouse)
+	})
+
+	t.Run("double click changes the selected setting", func(t *testing.T) {
+		page, cfg := newPage()
+
+		page.Update(ktable.RowActivatedMsg{})
+
+		assert.True(t, cfg.RecordsPreview.Hidden)
 	})
 }
 

@@ -76,6 +76,8 @@ type Config struct {
 	RecordsPreview RecordsPreview `yaml:"recordsPreview,omitempty"`
 	// HideShortcuts hides the footer with the shortcuts of the page, the zero value shows it
 	HideShortcuts bool `yaml:"hideShortcuts,omitempty"`
+	// DisableMouse leaves the mouse to the terminal, e.g. to select text, the zero value lets ktea use the mouse
+	DisableMouse bool `yaml:"disableMouse,omitempty"`
 }
 
 // PreviewPosition is where the preview is shown relative to the records.
@@ -105,6 +107,12 @@ func (c *Config) SetRecordsPreview(p RecordsPreview) {
 // SetHideShortcuts saves whether the footer with the shortcuts of the page is hidden.
 func (c *Config) SetHideShortcuts(hide bool) {
 	c.HideShortcuts = hide
+	c.flush()
+}
+
+// SetDisableMouse saves whether the mouse is left to the terminal.
+func (c *Config) SetDisableMouse(disable bool) {
+	c.DisableMouse = disable
 	c.flush()
 }
 
