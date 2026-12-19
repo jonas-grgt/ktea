@@ -206,27 +206,32 @@ func TestInvalidKeyMapStartsWithTheDefaults(t *testing.T) {
 	assert.ErrorContains(t, keymap.FileError(), `unknown action "records.nope"`)
 }
 
-func TestLogolessFlag(t *testing.T) {
+func TestLogoless(t *testing.T) {
 	disableNerdFonts := true
-	newTestModel := func(logoless bool) *Model {
+	newTestModel := func(logoless bool, cfg *config.Config) *Model {
 		t.Setenv("PATH", t.TempDir())
-		model := NewModel(&disableNerdFonts, kadmin.NewMockKadminInstantiator(), config.NewInMemoryConfigIO(&config.Config{}))
+		model := NewModel(&disableNerdFonts, kadmin.NewMockKadminInstantiator(), config.NewInMemoryConfigIO(cfg))
 		model.logoless = logoless
 		model.ktx = &kontext.ProgramKtx{
 			WindowWidth:     200,
 			WindowHeight:    50,
 			AvailableHeight: 50,
 		}
-		model.Update(config.LoadedMsg{Config: &config.Config{}})
+		model.Update(config.LoadedMsg{Config: cfg})
 		return model
 	}
 
-	withLogo := newTestModel(false)
+	withLogo := newTestModel(false, &config.Config{})
 	withLogoView := ansi.Strip(withLogo.View().Content)
 	assert.Contains(t, withLogoView, "|/ |  _   _.")
 
-	withoutLogo := newTestModel(true)
-	withoutLogoView := ansi.Strip(withoutLogo.View().Content)
-	assert.NotContains(t, withoutLogoView, "|/ |  _   _.")
-	assert.Equal(t, withLogo.ktx.AvailableHeight+3, withoutLogo.ktx.AvailableHeight)
+	withFlag := newTestModel(true, &config.Config{})
+	withFlagView := ansi.Strip(withFlag.View().Content)
+	assert.NotContains(t, withFlagView, "|/ |  _   _.")
+	assert.Equal(t, withLogo.ktx.AvailableHeight+3, withFlag.ktx.AvailableHeight)
+
+	withConfig := newTestModel(false, &config.Config{HideLogo: true})
+	withConfigView := ansi.Strip(withConfig.View().Content)
+	assert.NotContains(t, withConfigView, "|/ |  _   _.")
+	assert.Equal(t, withLogo.ktx.AvailableHeight+3, withConfig.ktx.AvailableHeight)
 }
