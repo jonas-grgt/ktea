@@ -1,6 +1,8 @@
 package cgroups_page
 
 import (
+	"errors"
+
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
@@ -324,4 +326,13 @@ func TestCgroupsPage(t *testing.T) {
 		page.View(tests.NewKontext(), tests.Renderer)
 		assert.Equal(t, "group1", page.table.SelectedRow()[0])
 	})
+}
+
+func TestCgroupsPageShowsListingError(t *testing.T) {
+	page, _ := New(&MockCGroupLister{}, &MockCGroupDeleter{}, tabs.NewMockCGroupsTabNavigator())
+
+	_ = page.Update(kadmin.ConsumerGroupListingErrorMsg{Err: errors.New("failed to list groups boom")})
+
+	render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
+	assert.Contains(t, render, "failed to list groups boom")
 }
