@@ -90,7 +90,9 @@ func TestDisplay(t *testing.T) {
 
 	t.Run("enter disables and enables the mouse, saving it", func(t *testing.T) {
 		page, cfg := newPage()
-		page.Update(tea.KeyPressMsg{Code: tea.KeyEnd})
+		page.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+		page.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+		page.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 
 		page.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 
@@ -101,6 +103,27 @@ func TestDisplay(t *testing.T) {
 		page.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 		assert.False(t, cfg.DisableMouse)
+	})
+
+	t.Run("shows the logo by default", func(t *testing.T) {
+		page, _ := newPage()
+
+		assert.Regexp(t, `Logo\s+Shown`, render(page))
+	})
+
+	t.Run("enter hides and shows the logo, saving it", func(t *testing.T) {
+		page, cfg := newPage()
+		page.Update(tea.KeyPressMsg{Code: tea.KeyEnd})
+
+		page.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+		assert.True(t, cfg.HideLogo)
+		assert.Regexp(t, `Logo\s+Hidden`, render(page))
+		assert.False(t, cfg.DisableMouse, "the mouse setting is not changed")
+
+		page.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+		assert.False(t, cfg.HideLogo)
 	})
 
 	t.Run("double click changes the selected setting", func(t *testing.T) {
