@@ -24,6 +24,16 @@ func TestSearchCmdBar(t *testing.T) {
 		})
 	})
 
+	t.Run("Shows placeholder when search is empty", func(t *testing.T) {
+		model := NewSearchCmdBar("Search topics by name")
+
+		model.Update(tests.Key('/'))
+
+		render := ansi.Strip(model.View(tests.NewKontext(), tests.Renderer))
+
+		assert.Contains(t, render, "Search topics by name")
+	})
+
 	t.Run("Resets search value upon toggle", func(t *testing.T) {
 		model := NewSearchCmdBar(">")
 

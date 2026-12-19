@@ -46,6 +46,8 @@ func (s *SearchCmdBar) Shortcuts() []statusbar.Shortcut {
 func (s *SearchCmdBar) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	if s.state != hidden {
 		style := styles.CmdBarWithWidth(ktx.WindowWidth - BorderedPadding)
+		// textinput renders only the first rune of the placeholder when it has no width
+		s.searchInput.WithWidth(ktx.WindowWidth - BorderedPadding - style.GetHorizontalFrameSize())
 		if s.state == searching {
 			style = style.BorderForeground(styles.Current.BorderFocus)
 		} else {
@@ -155,7 +157,7 @@ func (s *SearchCmdBar) Hide() {
 }
 
 func newSearchInput(placeholder string) *huh.Input {
-	searchInput := huh.NewInput()
+	searchInput := huh.NewInput().Placeholder(placeholder)
 	searchInput.WithTheme(styles.Huh)
 	searchInput.Init()
 	return searchInput
