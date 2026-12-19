@@ -72,6 +72,22 @@ func TestSearchModalReadDetails(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, kadmin.Live, got.StartPoint)
 	})
+
+	t.Run("glob filters are kept while live consuming", func(t *testing.T) {
+		details := kadmin.NewDefaultReadDetails(topic)
+		details.StartPoint = kadmin.Live
+		details.Filter = &kadmin.Filter{
+			KeyFilter:       kadmin.GlobFilterType,
+			KeySearchTerm:   "*my-key-1*",
+			ValueFilter:     kadmin.GlobFilterType,
+			ValueSearchTerm: "order-?",
+		}
+
+		got, err := newSearchModal(topic, details, false).readDetails()
+
+		assert.NoError(t, err)
+		assert.Equal(t, details, got)
+	})
 }
 
 func TestSearchModalTabs(t *testing.T) {

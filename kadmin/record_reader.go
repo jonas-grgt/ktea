@@ -44,15 +44,47 @@ func (t FilterType) matches(value, term string) bool {
 		return strings.Contains(value, term)
 	case StartsWithFilterType:
 		return strings.HasPrefix(value, term)
+	case GlobFilterType:
+		return globMatch([]rune(strings.ToLower(value)), []rune(strings.ToLower(term)))
 	default:
 		return true
 	}
 }
 
+// globMatch reports whether value matches the whole pattern, where * matches any
+// run of characters and ? matches a single one. Unlike path.Match, * also matches /.
+func globMatch(value, pattern []rune) bool {
+	v, p := 0, 0
+	// position of the last * in the pattern and the value position it was tried at
+	star, retry := -1, 0
+	for v < len(value) {
+		switch {
+		case p < len(pattern) && (pattern[p] == '?' || pattern[p] == value[v]):
+			v++
+			p++
+		case p < len(pattern) && pattern[p] == '*':
+			star, retry = p, v
+			p++
+		case star >= 0:
+			// let the last * swallow one more character
+			retry++
+			v, p = retry, star+1
+		default:
+			return false
+		}
+	}
+	for p < len(pattern) && pattern[p] == '*' {
+		p++
+	}
+	return p == len(pattern)
+}
+
 const (
 	ContainsFilterType   FilterType = "contains"
 	StartsWithFilterType FilterType = "starts with"
-	NoFilterType         FilterType = "none"
+	// GlobFilterType matches the whole value against a pattern with * and ?, ignoring case.
+	GlobFilterType FilterType = "matches"
+	NoFilterType   FilterType = "none"
 )
 
 type StartPoint int64
