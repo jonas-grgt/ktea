@@ -144,6 +144,58 @@ func TestConsumptionPage(t *testing.T) {
 		}, m.Shortcuts())
 	})
 
+	t.Run("Display msg when the filter matches none of the records read", func(t *testing.T) {
+		m, _ := New(testConfig(),
+			kadmin.NewMockKadmin(),
+			kadmin.ReadDetails{StartPoint: kadmin.MostRecent, Limit: 500},
+			&kadmin.ListedTopic{},
+			false,
+			tabs.NewMockTopicsTabNavigator(),
+		)
+
+		m.Update(&kadmin.ReadingStartedMsg{})
+		m.Update(kadmin.ConsumptionEndedMsg{})
+
+		render := ansi.Strip(m.View(tests.NewKontext(), tests.Renderer))
+
+		assert.Contains(t, render, "No records found for the given criteria")
+		assert.Contains(t, render, "Searched the 500 most recent records")
+	})
+
+	t.Run("Describe where the search started", func(t *testing.T) {
+		since := time.Date(2026, 12, 1, 8, 30, 0, 0, time.Local)
+		for sp, expected := range map[kadmin.StartPoint]string{
+			kadmin.Beginning:                    "Searched the first 100 records, starting from the oldest offset",
+			kadmin.MostRecent:                   "Searched the 100 most recent records",
+			kadmin.Today:                        "Searched the 100 most recent records since today",
+			kadmin.Yesterday:                    "Searched the 100 most recent records since yesterday",
+			kadmin.Last7Days:                    "Searched the 100 most recent records since a week ago",
+			kadmin.Live:                         "Searched the records published while consuming live",
+			kadmin.StartPoint(since.UnixMilli()): "Searched the 100 most recent records since 2026-12-01 08:30:00",
+		} {
+			assert.Equal(t, expected, searchedRange(kadmin.ReadDetails{StartPoint: sp, Limit: 100}))
+		}
+	})
+
+	t.Run("Keep the records when the consumption ends", func(t *testing.T) {
+		m, _ := New(testConfig(),
+			kadmin.NewMockKadmin(),
+			kadmin.ReadDetails{},
+			&kadmin.ListedTopic{},
+			false,
+			tabs.NewMockTopicsTabNavigator(),
+		)
+
+		m.Update(&kadmin.ReadingStartedMsg{})
+		m.Update(kadmin.ConsumerRecordReceived{Records: []kadmin.ConsumerRecord{{Key: "key-1", Timestamp: time.Now()}}})
+		m.Update(kadmin.ConsumptionEndedMsg{})
+
+		render := ansi.Strip(m.View(tests.NewKontext(), tests.Renderer))
+
+		assert.NotContains(t, render, "No records found")
+		assert.Contains(t, render, "key-1")
+	})
+
 	t.Run("null keys are rendered as <null>", func(t *testing.T) {
 		m, _ := New(testConfig(),
 			kadmin.NewMockKadmin(),
