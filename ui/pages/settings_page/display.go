@@ -24,6 +24,7 @@ const (
 	settingPreviewPosition
 	settingShortcuts
 	settingMouse
+	settingLogo
 )
 
 func (m *Display) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -49,11 +50,16 @@ func (m *Display) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	if m.ktx.Config().DisableMouse {
 		mouse = "Disabled"
 	}
+	logo := "Shown"
+	if m.ktx.Config().HideLogo {
+		logo = "Hidden"
+	}
 	m.table.SetRows([]table.Row{
 		settingPreview:         {"Record preview", shown},
 		settingPreviewPosition: {"Record preview position", position},
 		settingShortcuts:       {"Shortcuts footer", shortcuts},
 		settingMouse:           {"Mouse", mouse},
+		settingLogo:            {"Logo", logo},
 	})
 	return renderer.Render(m.border.View(ktable.View(&m.table)))
 }
@@ -90,6 +96,9 @@ func (m *Display) change() {
 		return
 	case settingMouse:
 		cfg.SetDisableMouse(!cfg.DisableMouse)
+		return
+	case settingLogo:
+		cfg.SetHideLogo(!cfg.HideLogo)
 		return
 	}
 	cfg.SetRecordsPreview(preview)
