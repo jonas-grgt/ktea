@@ -61,8 +61,9 @@ func (m *Model) switchToSelected() tea.Cmd {
 	if m.cmdBar.IsFocussed() || m.SelectedCluster() == nil {
 		return nil
 	}
+	// read the selection here, a Cmd runs on its own goroutine
+	cluster := m.ktx.Config().FindClusterByName(*m.SelectedCluster())
 	return func() tea.Msg {
-		cluster := m.ktx.Config().FindClusterByName(*m.SelectedCluster())
 		return m.connChecker(cluster)
 	}
 }
@@ -83,10 +84,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	case kadmin.ConnCheckStartedMsg:
 		cmds = append(cmds, msg.AwaitCompletion)
 	case kadmin.ConnCheckSucceededMsg:
+		// switch on the event loop, a Cmd runs on its own goroutine
+		activeCluster := m.ktx.Config().SwitchCluster(*m.SelectedCluster())
 		cmds = append(cmds, func() tea.Msg {
 			kadmin.MaybeIntroduceLatency()
-			activeCluster := m.ktx.Config().SwitchCluster(*m.SelectedCluster())
-			m.rows = m.createRows()
 			return ClusterSwitchedMsg{activeCluster}
 		})
 	case tea.KeyPressMsg:
