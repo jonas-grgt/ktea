@@ -334,6 +334,17 @@ func New(
 		},
 	)
 
+	cmdbar.BindNotificationHandler(
+		notifierCmdBar,
+		func(
+			msg kadmin.ConsumerGroupListingErrorMsg,
+			m *notifier.Model,
+		) (bool, tea.Cmd) {
+			cmd := m.ShowErrorMsg("Failed to load consumer groups", msg.Err)
+			return true, cmd
+		},
+	)
+
 	sortByBar := cmdbar.NewSortByCmdBar(
 		[]cmdbar.SortLabel{
 			{
