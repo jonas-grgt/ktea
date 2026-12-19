@@ -47,7 +47,7 @@ func (s *SearchCmdBar) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) stri
 	if s.state != hidden {
 		style := styles.CmdBarWithWidth(ktx.WindowWidth - BorderedPadding)
 		// textinput renders only the first rune of the placeholder when it has no width
-		s.searchInput.WithWidth(ktx.WindowWidth - BorderedPadding - style.GetHorizontalFrameSize())
+		s.searchInput.WithWidth(max(0, ktx.WindowWidth-BorderedPadding-style.GetHorizontalFrameSize()))
 		if s.state == searching {
 			style = style.BorderForeground(styles.Current.BorderFocus)
 		} else {
