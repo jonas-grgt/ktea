@@ -102,12 +102,23 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	return m.confirm.View(content, ktx.WindowWidth, ktx.AvailableHeight)
 }
 
+// consumeSelected reads the selected topic, when the table is focussed.
+func (m *Model) consumeSelected() tea.Cmd {
+	if m.tcb.IsFocussed() || m.SelectedTopic() == nil {
+		return nil
+	}
+	return m.navigator.ToConsumePage(tabs.ConsumePageDetails{
+		Topic:       m.SelectedTopic(),
+		ReadDetails: kadmin.NewDefaultReadDetails(m.SelectedTopic()),
+	})
+}
+
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
-	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
-		return m.confirm.Update(key)
+	if cmd, ok := m.confirm.Intercept(msg); ok {
+		return cmd
 	}
 
 	var cmds []tea.Cmd
@@ -167,16 +178,13 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				}
 			}
 		case keymap.Matches(msg, actionConsumeQuick):
-			// only accept enter when the table is focussed
-			if !m.tcb.IsFocussed() {
-				if m.SelectedTopic() != nil {
-					return m.navigator.ToConsumePage(tabs.ConsumePageDetails{
-						Topic:       m.SelectedTopic(),
-						ReadDetails: kadmin.NewDefaultReadDetails(m.SelectedTopic()),
-					})
-				}
+			// enter also confirms the cmdbar when it is focussed
+			if cmd := m.consumeSelected(); cmd != nil {
+				return cmd
 			}
 		}
+	case ktable.RowActivatedMsg:
+		return m.consumeSelected()
 	case spinner.TickMsg:
 		_, c := m.tcb.Update(msg)
 		if c != nil {
@@ -207,8 +215,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	// make sure table navigation is off when the cmdbar is focussed
 	if !m.tcb.IsFocussed() {
-		t, cmd := m.table.Update(msg)
-		m.table = t
+		cmd := ktable.Update(&m.table, msg)
 		cmds = append(cmds, cmd)
 	}
 

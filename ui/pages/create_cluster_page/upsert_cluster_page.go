@@ -178,8 +178,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	activeTab := m.border.ActiveTab()
 
-	if _, ok := msg.(tea.KeyPressMsg); ok && activeTab == kcTab && m.kcModel.confirm.IsOpen() {
-		return m.kcModel.Update(msg)
+	if activeTab == kcTab {
+		if cmd, ok := m.kcModel.confirm.Intercept(msg); ok {
+			return cmd
+		}
 	}
 
 	switch msg := msg.(type) {

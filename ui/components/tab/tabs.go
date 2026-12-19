@@ -1,13 +1,16 @@
 package tab
 
 import (
+	"strconv"
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
 	lg "charm.land/lipgloss/v2"
 	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/styles"
 	"ktea/ui"
-	"strings"
+	"ktea/ui/mouse"
 )
 
 // ActionHelp opens and closes the help.
@@ -47,7 +50,7 @@ func (m *Model) View(ctx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		} else {
 			tab = styles.Tab.Tab.Render(t.Title)
 		}
-		tabsToRender = append(tabsToRender, tab)
+		tabsToRender = append(tabsToRender, mouse.Mark(zoneID(i), tab))
 	}
 	renderedTabs := lg.JoinHorizontal(lg.Top, tabsToRender...)
 	tabLine := strings.Builder{}
@@ -63,6 +66,11 @@ func (m *Model) lastTab(i int) bool {
 	return i == len(m.tabs)-1
 }
 
+// zoneID identifies the mark of the i-th tab, there is one tab bar.
+func zoneID(i int) string {
+	return "tab-" + strconv.Itoa(i)
+}
+
 func (m *Model) Update(msg tea.Msg) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
@@ -71,7 +79,22 @@ func (m *Model) Update(msg tea.Msg) {
 		} else if keymap.Matches(msg, keymap.TabsNext) {
 			m.Next()
 		}
+	case tea.MouseClickMsg:
+		if msg.Button != tea.MouseLeft {
+			return
+		}
+		// the last tab is the help, it is opened by the root
+		for i := range len(m.tabs) - 1 {
+			if mouse.In(zoneID(i), msg) {
+				m.activeTab = i
+			}
+		}
 	}
+}
+
+// HelpClicked reports whether msg is a click on the help tab.
+func (m *Model) HelpClicked(msg tea.MouseClickMsg) bool {
+	return len(m.tabs) > 0 && msg.Button == tea.MouseLeft && mouse.In(zoneID(len(m.tabs)-1), msg)
 }
 
 func (m *Model) Next() {

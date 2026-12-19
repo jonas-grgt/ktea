@@ -81,12 +81,18 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	return m.confirm.View(content, ktx.WindowWidth, ktx.AvailableHeight)
 }
 
+// viewSelected shows the offsets of the selected group.
+func (m *Model) viewSelected() tea.Cmd {
+	// TODO ignore enter when there are no groups loaded
+	return m.navigator.ToCGroupTopicsPage(*m.SelectedCGroup())
+}
+
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
-	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
-		return m.confirm.Update(key)
+	if cmd, ok := m.confirm.Intercept(msg); ok {
+		return cmd
 	}
 
 	var cmds []tea.Cmd
@@ -102,14 +108,15 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		case keymap.Matches(msg, actionView):
 			// only accept enter when the table is focussed
 			if !m.tcb.IsFocussed() {
-				// TODO ignore enter when there are no groups loaded
-				return m.navigator.ToCGroupTopicsPage(*m.SelectedCGroup())
+				return m.viewSelected()
 			}
 		case keymap.Matches(msg, actionRefresh):
 			m.groups = nil
 			m.state = stateRefreshing
 			return m.lister.ListCGroups
 		}
+	case ktable.RowActivatedMsg:
+		return m.viewSelected()
 	case kadmin.CGroupDeletionStartedMsg:
 		cmds = append(cmds, msg.AwaitCompletion)
 	case kadmin.ConsumerGroupsListedMsg:
@@ -135,8 +142,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	// make sure table navigation is off when the cmdbar is focussed
 	if !m.tcb.IsFocussed() {
-		t, cmd := m.table.Update(msg)
-		m.table = t
+		cmd := ktable.Update(&m.table, msg)
 		cmds = append(cmds, cmd)
 	}
 

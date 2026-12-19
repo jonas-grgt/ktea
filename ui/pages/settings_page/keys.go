@@ -197,17 +197,30 @@ func (m *Keys) Update(msg tea.Msg) tea.Cmd {
 			m.filtering = true
 			return m.filter.Focus()
 		case "enter", "e":
-			if b := m.selected(); b != nil {
-				m.edit = newKeyEdit(*b, m.path)
-			}
+			m.editSelected()
 			return nil
 		}
 	}
+	switch msg.(type) {
+	case tea.MouseMsg:
+		// the popup is drawn over the table
+		if m.edit != nil {
+			return nil
+		}
+	case ktable.RowActivatedMsg:
+		m.editSelected()
+		return nil
+	}
 	// the default keys of the table, as changed table keys could make this page impossible to navigate
 	m.table.KeyMap = table.DefaultKeyMap()
-	var cmd tea.Cmd
-	m.table, cmd = m.table.Update(msg)
-	return cmd
+	return ktable.Update(&m.table, msg)
+}
+
+// editSelected opens the popup to change the keys of the selected binding.
+func (m *Keys) editSelected() {
+	if b := m.selected(); b != nil {
+		m.edit = newKeyEdit(*b, m.path)
+	}
 }
 
 // updateFilter edits the filter: enter keeps it, esc clears it.

@@ -56,11 +56,22 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	return m.confirm.View(content, ktx.WindowWidth, ktx.AvailableHeight)
 }
 
+// switchToSelected checks the connection to the selected cluster, when the table is focussed.
+func (m *Model) switchToSelected() tea.Cmd {
+	if m.cmdBar.IsFocussed() || m.SelectedCluster() == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		cluster := m.ktx.Config().FindClusterByName(*m.SelectedCluster())
+		return m.connChecker(cluster)
+	}
+}
+
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	log.Debug(reflect.TypeOf(msg))
 
-	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
-		return m.confirm.Update(key)
+	if cmd, ok := m.confirm.Intercept(msg); ok {
+		return cmd
 	}
 
 	var cmds []tea.Cmd
@@ -85,13 +96,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				return m.confirmDelete(*m.SelectedCluster())
 			}
 		case keymap.Matches(msg, actionSwitch):
-			if !m.cmdBar.IsFocussed() {
-				cmds = append(cmds, func() tea.Msg {
-					cluster := m.ktx.Config().FindClusterByName(*m.SelectedCluster())
-					return m.connChecker(cluster)
-				})
-			}
+			cmds = append(cmds, m.switchToSelected())
 		}
+	case ktable.RowActivatedMsg:
+		cmds = append(cmds, m.switchToSelected())
 	}
 
 	msg, cmd := m.cmdBar.Update(msg)
@@ -100,8 +108,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	// make sure table navigation is off when the cmdbar is focussed
 	if !m.cmdBar.IsFocussed() {
-		t, cmd := m.table.Update(msg)
-		m.table = &t
+		cmd := ktable.Update(m.table, msg)
 		cmds = append(cmds, cmd)
 	}
 

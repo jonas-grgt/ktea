@@ -15,7 +15,7 @@ import (
 const maxWidth = 72
 
 // Model is a confirmation popup. It is closed until Open is called; while open
-// it takes all key presses, so the page routes them to Update.
+// it takes all key presses and mouse events, so the page routes them through Intercept.
 type Model struct {
 	title     string
 	message   string
@@ -43,6 +43,21 @@ func (m *Model) IsOpen() bool {
 func (m *Model) close() {
 	m.choice = nil
 	m.onConfirm = nil
+}
+
+// Intercept takes msg while the popup is open: a key press goes to Update, a mouse event is dropped so it
+// does not reach the page below. It reports whether msg was taken.
+func (m *Model) Intercept(msg tea.Msg) (tea.Cmd, bool) {
+	if !m.IsOpen() {
+		return nil, false
+	}
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
+		return m.Update(msg), true
+	case tea.MouseMsg:
+		return nil, true
+	}
+	return nil, false
 }
 
 // Update handles a key press while the popup is open and returns the action

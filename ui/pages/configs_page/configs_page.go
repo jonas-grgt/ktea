@@ -54,6 +54,13 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	return content
 }
 
+// openEdit opens the edit modal of the selected config.
+func (m *Model) openEdit() {
+	if row := m.table.SelectedRow(); row != nil {
+		m.edit = newEditModal(m.topic, row[0], row[1])
+	}
+}
+
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	var cmds []tea.Cmd
 	switch msg := msg.(type) {
@@ -66,9 +73,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		if keymap.Matches(msg, actionEdit) && !m.cmdBar.IsFocused() {
-			if row := m.table.SelectedRow(); row != nil {
-				m.edit = newEditModal(m.topic, row[0], row[1])
-			}
+			m.openEdit()
 			return nil
 		}
 		um, c := m.cmdBar.Update(msg)
@@ -76,12 +81,18 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			cmds = append(cmds, c)
 		}
 		if um != nil {
-			t, c := m.table.Update(um)
-			if c != nil {
+			if c := ktable.Update(m.table, um); c != nil {
 				cmds = append(cmds, c)
 			}
-			m.table = &t
 		}
+	case tea.MouseMsg:
+		if m.edit != nil || m.cmdBar.IsLoading() || m.cmdBar.IsFocused() {
+			return nil
+		}
+		return ktable.Update(m.table, msg)
+	case ktable.RowActivatedMsg:
+		m.openEdit()
+		return nil
 	case editClosedMsg:
 		m.edit = nil
 		return nil

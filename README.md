@@ -139,6 +139,22 @@ which saves it to `config.yaml`:
 hideShortcuts: true
 ```
 
+### Mouse
+
+ktea can be used with the mouse:
+
+- click a tab to switch to it, click `help` to show all keys
+- click a row to select it, double click it to open it as `enter` does
+- scroll a table or a record with the mouse wheel
+
+While ktea uses the mouse, the terminal does not select text on a drag. Most terminals still select text
+while `shift` is held (`option` in iTerm2). The mouse can be left to the terminal in **Settings › Display**,
+which saves it to `config.yaml`:
+
+```yaml
+disableMouse: true
+```
+
 ### Themes
 
 ktea comes with several color themes, and you can write your own.

@@ -95,8 +95,8 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
-	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
-		return m.confirm.Update(key)
+	if cmd, ok := m.confirm.Intercept(msg); ok {
+		return cmd
 	}
 
 	var cmds []tea.Cmd
@@ -202,8 +202,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	// make sure table navigation is off when the cmdbar is focussed
 	if !m.cmdBar.IsFocussed() {
-		t, cmd := m.table.Update(msg)
-		m.table = &t
+		cmd := ktable.Update(m.table, msg)
 		cmds = append(cmds, cmd)
 	}
 

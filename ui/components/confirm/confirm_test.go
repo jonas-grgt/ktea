@@ -78,3 +78,36 @@ func TestConfirm(t *testing.T) {
 		}
 	})
 }
+
+func TestIntercept(t *testing.T) {
+	t.Run("closed popup takes nothing", func(t *testing.T) {
+		_, ok := New().Intercept(press(tea.KeyEnter))
+
+		assert.False(t, ok)
+	})
+
+	t.Run("open popup takes key presses", func(t *testing.T) {
+		m := open()
+
+		_, ok := m.Intercept(press(tea.KeyEscape))
+
+		assert.True(t, ok)
+		assert.False(t, m.IsOpen(), "the key reached the popup")
+	})
+
+	t.Run("open popup drops mouse events", func(t *testing.T) {
+		m := open()
+
+		cmd, ok := m.Intercept(tea.MouseClickMsg{Button: tea.MouseLeft})
+
+		assert.True(t, ok)
+		assert.Nil(t, cmd)
+		assert.True(t, m.IsOpen())
+	})
+
+	t.Run("open popup lets other messages through", func(t *testing.T) {
+		_, ok := open().Intercept(deletedMsg{})
+
+		assert.False(t, ok)
+	})
+}

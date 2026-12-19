@@ -117,12 +117,20 @@ func (m *Model) columnTitle(title string) string {
 	return title
 }
 
+// viewSelected shows the schemas of the selected subject, when the table is focussed and subjects are loaded.
+func (m *Model) viewSelected() tea.Cmd {
+	if m.tcb.IsFocussed() || m.state != subjectsLoaded || len(m.subjects) == 0 {
+		return nil
+	}
+	return m.navigator.ToSchemaDetailsPage(*m.SelectedSubject())
+}
+
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
-	if key, ok := msg.(tea.KeyPressMsg); ok && m.confirm.IsOpen() {
-		return m.confirm.Update(key)
+	if cmd, ok := m.confirm.Intercept(msg); ok {
+		return cmd
 	}
 
 	var cmds []tea.Cmd
@@ -149,14 +157,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				return m.navigator.ToCreateSubjectPage()
 			}
 		case keymap.Matches(msg, actionView):
-			// only accept enter when the table is focussed
-			if !m.tcb.IsFocussed() {
-				// ignore enter when there are no schemas loaded
-				if m.state == subjectsLoaded && len(m.subjects) > 0 {
-					return m.navigator.ToSchemaDetailsPage(*m.SelectedSubject())
-				}
+			if cmd := m.viewSelected(); cmd != nil {
+				return cmd
 			}
 		}
+	case ktable.RowActivatedMsg:
+		return m.viewSelected()
 	case sradmin.SubjectListingStartedMsg:
 		m.state = loading
 		cmds = append(cmds, msg.AwaitCompletion)
@@ -203,8 +209,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	// make sure table navigation is off when the cmdbar is focussed
 	if !m.tcb.IsFocussed() {
-		t, cmd := m.table.Update(msg)
-		m.table = t
+		cmd := ktable.Update(&m.table, msg)
 		cmds = append(cmds, cmd)
 	}
 
