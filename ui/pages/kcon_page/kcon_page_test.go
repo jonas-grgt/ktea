@@ -371,7 +371,7 @@ func TestKconsPage(t *testing.T) {
 			assert.Contains(t, render, "RESUMING")
 
 			page.Update(ConnectorStateChanged{
-				&kcadmin.Connectors{
+				Connectors: &kcadmin.Connectors{
 					"z-my-connector": {
 						Status: kcadmin.ConnectorStatus{
 							Name: "z-my-connector",
