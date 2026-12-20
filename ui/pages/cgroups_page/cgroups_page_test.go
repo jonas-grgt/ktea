@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"ktea/kadmin"
 	"ktea/tests"
+	"ktea/ui"
 	"ktea/ui/tabs"
 	"strings"
 	"testing"
@@ -344,4 +345,16 @@ func TestCgroupsPageListingErrorStopsLoading(t *testing.T) {
 	_ = page.Update(kadmin.ConsumerGroupListingErrorMsg{Err: errors.New("failed to list groups boom")})
 
 	assert.Equal(t, stateLoaded, page.state)
+}
+
+func TestCgroupsPageKeepsListingErrorAfterRegainingFocus(t *testing.T) {
+	page, _ := New(&MockCGroupLister{}, &MockCGroupDeleter{}, tabs.NewMockCGroupsTabNavigator())
+
+	_ = page.Update(kadmin.ConsumerGroupListingStartedMsg{})
+	_ = page.Update(kadmin.ConsumerGroupListingErrorMsg{Err: errors.New("failed to list groups boom")})
+	_ = page.Update(ui.RegainedFocusMsg{})
+
+	render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
+	assert.Contains(t, render, "failed to list groups boom")
+	assert.NotContains(t, render, "Loading Consumer Groups")
 }

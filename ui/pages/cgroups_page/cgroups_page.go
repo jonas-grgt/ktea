@@ -290,6 +290,9 @@ func New(
 				cmd := model.SpinWithLoadingMsg("Loading Consumer Groups")
 				return true, cmd
 			}
+			if model.State == notifier.Err {
+				return true, nil
+			}
 			return false, nil
 		},
 	)
