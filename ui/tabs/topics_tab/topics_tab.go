@@ -48,10 +48,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
-	if msg, ok := msg.(kadmin.TopicsListedMsg); ok {
-		// Make sure TopicsListedMsg is explicitly captured and
-		// properly propagated in the case when the topics page
-		// isn't focused anymore.
+	// Make sure the topic listing is explicitly captured and
+	// properly propagated in the case when the topics page
+	// isn't focused anymore.
+	switch msg.(type) {
+	case kadmin.TopicListingStartedMsg, kadmin.TopicsListedMsg, kadmin.TopicListedErrorMsg:
+		m.statusbar.SetProvider(m.active)
 		return m.topicsPage.Update(msg)
 	}
 

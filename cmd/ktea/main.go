@@ -235,7 +235,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// are explicitly captured and properly propagated
 		// in the case when the tabCtrl hence the page isn't focussed anymore
 	case kadmin.TopicsListedMsg,
-		kadmin.TopicListingStartedMsg:
+		kadmin.TopicListingStartedMsg,
+		kadmin.TopicListedErrorMsg:
 		if m.topicsTabCtrl != nil {
 			return m, m.topicsTabCtrl.Update(msg)
 		}
@@ -244,6 +245,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		kadmin.ConsumerGroupListingErrorMsg:
 		return m, m.cgroupsTabCtrl.Update(msg)
 	case sradmin.SubjectsListedMsg,
+		sradmin.SubjectListingErrorMsg,
 		sradmin.GlobalCompatibilityListingStartedMsg,
 		sradmin.GlobalCompatibilityListedMsg,
 		sradmin.SubjectDeletedMsg:

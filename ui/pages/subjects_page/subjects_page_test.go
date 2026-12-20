@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"ktea/sradmin"
 	"ktea/tests"
+	"ktea/ui"
 	"ktea/ui/components/statusbar"
 	"ktea/ui/tabs"
 	"math/rand"
@@ -700,4 +701,29 @@ func shuffle[T any](slice []T) {
 		randIndex := r.Intn(n)
 		slice[n-1], slice[randIndex] = slice[randIndex], slice[n-1]
 	}
+}
+
+func TestSubjectsPageKeepsListingErrorAfterRegainingFocus(t *testing.T) {
+	page, _ := New(sradmin.NewMock(), tabs.NewMockSrTabNavigator())
+
+	_ = page.Update(sradmin.SubjectListingStartedMsg{})
+	_ = page.Update(sradmin.SubjectListingErrorMsg{Err: fmt.Errorf("registry unreachable")})
+	_ = page.Update(ui.RegainedFocusMsg{})
+
+	render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
+	assert.Contains(t, render, "registry unreachable")
+	assert.NotContains(t, render, "Loading subjects")
+}
+
+func TestSubjectsPageDoesNotShowDeletingAfterDeletionErrorAndRegainingFocus(t *testing.T) {
+	page, _ := New(sradmin.NewMock(), tabs.NewMockSrTabNavigator())
+	_ = page.Update(sradmin.SubjectsListedMsg{Subjects: []sradmin.Subject{{Name: "orders-value", Versions: []int{1}}}})
+
+	_ = page.Update(sradmin.SubjectDeletionStartedMsg{Subject: "orders-value"})
+	_ = page.Update(sradmin.SubjectDeletionErrorMsg{Err: fmt.Errorf("not allowed")})
+	_ = page.Update(ui.RegainedFocusMsg{})
+
+	render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
+	assert.NotContains(t, render, "Deleting Subject")
+	assert.Contains(t, render, "orders-value")
 }
