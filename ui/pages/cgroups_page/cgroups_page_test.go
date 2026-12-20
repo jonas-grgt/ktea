@@ -358,3 +358,11 @@ func TestCgroupsPageKeepsListingErrorAfterRegainingFocus(t *testing.T) {
 	assert.Contains(t, render, "failed to list groups boom")
 	assert.NotContains(t, render, "Loading Consumer Groups")
 }
+
+func TestCgroupsPageIgnoresEnterWithoutGroups(t *testing.T) {
+	page, _ := New(&MockCGroupLister{}, &MockCGroupDeleter{}, tabs.NewMockCGroupsTabNavigator())
+	page.Update(kadmin.ConsumerGroupsListedMsg{})
+	page.View(tests.NewKontext(), tests.Renderer)
+
+	assert.Nil(t, page.Update(tests.Key(tea.KeyEnter)))
+}

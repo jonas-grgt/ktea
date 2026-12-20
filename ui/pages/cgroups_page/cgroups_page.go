@@ -81,9 +81,11 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	return m.confirm.View(content, ktx.WindowWidth, ktx.AvailableHeight)
 }
 
-// viewSelected shows the offsets of the selected group.
+// viewSelected shows the offsets of the selected group, when there is one.
 func (m *Model) viewSelected() tea.Cmd {
-	// TODO ignore enter when there are no groups loaded
+	if m.table.SelectedRow() == nil {
+		return nil
+	}
 	return m.navigator.ToCGroupTopicsPage(*m.SelectedCGroup())
 }
 
