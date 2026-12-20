@@ -2,6 +2,7 @@ package cgroups_topics_page
 
 import (
 	"fmt"
+	"ktea/async"
 	"ktea/kadmin"
 	"ktea/keymap"
 	"ktea/kontext"
@@ -49,7 +50,10 @@ const (
 )
 
 type Model struct {
-	lister            kadmin.OffsetLister
+	lister kadmin.OffsetLister
+	// req is the listing the page waits for. The results of older listings,
+	// also those of the page of another group, are dropped.
+	req               async.Tracker
 	tableFocus        tableFocus
 	topicsTable       table.Model
 	offsetsTable      table.Model
@@ -153,6 +157,23 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
+	// drop the messages of a listing this page no longer waits for
+	switch msg := msg.(type) {
+	case kadmin.OffsetListingStartedMsg:
+		if m.req.Stale(msg.ReqID) {
+			// still awaited, so the listing completes, its result is dropped below
+			return msg.AwaitCompletion
+		}
+	case kadmin.OffsetListedMsg:
+		if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	case kadmin.OffsetListingErrorMsg:
+		if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	}
+
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
@@ -165,9 +186,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			}
 		case keymap.Matches(msg, actionRefresh):
 			m.state = stateOffsetsLoading
-			return func() tea.Msg {
-				return m.lister.ListOffsets(m.groupName)
-			}
+			return m.listOffsets()
 		case keymap.Matches(msg, actionSwitchTable):
 			// only accept when the table is focussed
 			if !m.cmdBar.IsFocussed() {
@@ -217,6 +236,22 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	m.recreateOffsetRows()
 
 	return tea.Batch(cmds...)
+}
+
+// listOffsets starts a new listing, replacing the one the page waits for.
+// The listing is tagged here, a Cmd runs on its own goroutine.
+func (m *Model) listOffsets() tea.Cmd {
+	id := m.req.Start()
+	lister := m.lister
+	group := m.groupName
+	return func() tea.Msg {
+		msg := lister.ListOffsets(group)
+		if started, ok := msg.(kadmin.OffsetListingStartedMsg); ok {
+			started.ReqID = id
+			return started
+		}
+		return msg
+	}
 }
 
 func (m *Model) recreateOffsetRows() {
@@ -367,7 +402,5 @@ func New(lister kadmin.OffsetLister, group string, navigator tabs.CGroupsTabNavi
 		border.WithTitleFn(func() string {
 			return border.KeyValueTitle("Total Lag", fmt.Sprintf(" %d", model.totalLag), false)
 		}))
-	return &model, func() tea.Msg {
-		return lister.ListOffsets(group)
-	}
+	return &model, model.listOffsets()
 }
