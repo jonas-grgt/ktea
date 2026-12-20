@@ -1,6 +1,11 @@
 package kadmin
 
 import (
+	"errors"
+	"io"
+	"net"
+	"syscall"
+
 	tea "charm.land/bubbletea/v2"
 	"charm.land/log/v2"
 	"github.com/IBM/sarama"
@@ -77,12 +82,30 @@ func (ka *SaramaKafkaAdmin) doListTopics(
 ) {
 	MaybeIntroduceLatency()
 	topics, err := ka.fetchTopics()
+	if isConnErr(err) {
+		// The controller connection broke, e.g. because the broker restarted.
+		// Sarama closed it, and Controller() reopens it, so retry once.
+		topics, err = ka.fetchTopics()
+	}
 	if err != nil {
 		errChan <- err
 		return
 	}
 	topicsChan <- topics
 	close(topicsChan)
+}
+
+// isConnErr reports whether err means the connection to a broker broke.
+func isConnErr(err error) bool {
+	return errors.Is(err, io.EOF) ||
+		errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, io.ErrClosedPipe) ||
+		errors.Is(err, net.ErrClosed) ||
+		errors.Is(err, syscall.EPIPE) ||
+		errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, syscall.ECONNABORTED) ||
+		errors.Is(err, syscall.ENOTCONN) ||
+		errors.Is(err, sarama.ErrNotConnected)
 }
 
 func (ka *SaramaKafkaAdmin) fetchTopics() ([]ListedTopic, error) {
