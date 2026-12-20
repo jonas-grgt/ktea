@@ -35,6 +35,8 @@ var (
 	detailsBack         = keymap.Define("details.back", "details", "esc")
 	detailsToggleFocus  = keymap.Define("details.toggle_focus", "details", "h", "left", "right")
 	detailsToggleSchema = keymap.Define("details.toggle_schema", "details", "tab")
+	detailsNextMatch    = keymap.Define("details.next_match", "details", "n")
+	detailsPrevMatch    = keymap.Define("details.prev_match", "details", "N")
 )
 
 type focus bool
@@ -69,6 +71,9 @@ type Model struct {
 	navigator      tabs.TopicsTabNavigator
 	// filter is the search the records were found with, see MarkMatches
 	filter *kadmin.Filter
+	// matchLines are the lines of the payload with a match, matchIdx the one last jumped to, -1 for none
+	matchLines []int
+	matchIdx   int
 }
 
 type PayloadCopiedMsg struct {
@@ -133,6 +138,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.focus = !m.focus
 				m.border.Focused = m.focus == mainViewFocus
 			}
+		case keymap.Matches(msg, detailsNextMatch):
+			m.jumpToMatch(1)
+		case keymap.Matches(msg, detailsPrevMatch):
+			m.jumpToMatch(-1)
 		case keymap.Matches(msg, detailsCopy):
 			cmds = m.handleCopy(cmds)
 		case keymap.Matches(msg, detailsToggleSchema):
@@ -366,7 +375,44 @@ func (m *Model) updateMetaInfo() {
 	} else {
 		m.err = nil
 		m.payload = ui.HighlightValue(ui.PrettyPrintJson(m.record.Payload.Value), m.filter)
+		m.matchLines, m.matchIdx = matchLines(m.payload, m.filter), -1
 	}
+}
+
+// matchLines returns the lines of the rendered payload that have a match.
+func matchLines(rendered string, filter *kadmin.Filter) []int {
+	plain := ansi.Strip(rendered)
+	var lines []int
+	for _, sp := range filter.ValueSpansIn(plain) {
+		line := strings.Count(plain[:sp.Start], "\n")
+		if len(lines) == 0 || lines[len(lines)-1] != line {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+// canJumpToMatch reports whether n and N have a match to scroll to.
+func (m *Model) canJumpToMatch() bool {
+	return len(m.matchLines) > 0 && m.focus == mainViewFocus && m.state == recordView && m.recordVp != nil
+}
+
+// jumpToMatch scrolls to the next (1) or previous (-1) match, wrapping around.
+func (m *Model) jumpToMatch(step int) {
+	if !m.canJumpToMatch() {
+		return
+	}
+	n := len(m.matchLines)
+	switch {
+	case m.matchIdx < 0 && step < 0:
+		m.matchIdx = n - 1
+	case m.matchIdx < 0:
+		m.matchIdx = 0
+	default:
+		m.matchIdx = (m.matchIdx + step + n) % n
+	}
+	// leaves some context above the match
+	m.recordVp.SetYOffset(max(0, m.matchLines[m.matchIdx]-m.recordVp.Height()/3))
 }
 
 // MarkMatches marks what the search the records were found with matched, in the
@@ -421,6 +467,17 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 				{"Next Record", keymap.Hint(detailsNextRecord)},
 				{"Prev Record", keymap.Hint(detailsPrevRecord)},
 			}...)
+		}
+
+		if m.canJumpToMatch() {
+			name := "Next/Prev Match"
+			if m.matchIdx >= 0 {
+				name += fmt.Sprintf(" (%d/%d)", m.matchIdx+1, len(m.matchLines))
+			}
+			shortcuts = append(shortcuts, statusbar.Shortcut{
+				Name:       name,
+				Keybinding: keymap.Hint(detailsNextMatch) + "/" + keymap.Hint(detailsPrevMatch),
+			})
 		}
 
 		if m.config.ActiveCluster().HasSchemaRegistry() && m.focus == mainViewFocus {
@@ -513,6 +570,7 @@ func New(
 		border.WithTitle("[ "+borderTitle+" ]"))
 
 	return &Model{
+		matchIdx:       -1,
 		record:         record,
 		records:        records,
 		recordIndex:    recordIndex,
