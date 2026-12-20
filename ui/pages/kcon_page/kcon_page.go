@@ -6,7 +6,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"charm.land/log/v2"
+	"context"
 	"fmt"
+	"ktea/async"
 	"ktea/config"
 	"ktea/kcadmin"
 	"ktea/keymap"
@@ -52,6 +54,15 @@ type Model struct {
 	state
 	stateChangingConnectorName string
 	connectorChangeState       string
+
+	// req is the connector listing the page waits for, the results of older
+	// listings, also those of the page of another Connect cluster, are dropped
+	req async.Tracker
+	// stateReq is the wait for a paused or resumed connector the page waits for
+	stateReq async.Tracker
+	// ctx ends the wait for a connector state when the page is left
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 type state int
@@ -98,6 +109,31 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		return cmd
 	}
 
+	// drop the messages of a listing or wait this page does not wait for
+	switch msg := msg.(type) {
+	case kcadmin.ConnectorListingStartedMsg:
+		if m.req.Stale(msg.ReqID) {
+			// still awaited, so the listing completes, its result is dropped below
+			return msg.AwaitCompletion
+		}
+	case kcadmin.ConnectorsListedMsg:
+		if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	case kcadmin.ConnectorListingErrMsg:
+		if msg.ReqID != 0 && msg.ReqID == m.stateReq.Current() {
+			// the wait for the connector state timed out
+			m.stsSpinner = nil
+			m.stateChangingConnectorName = ""
+		} else if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	case ConnectorStateChanged:
+		if m.stateReq.Stale(msg.ReqID) {
+			return nil
+		}
+	}
+
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
@@ -110,6 +146,8 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			}
 		case keymap.Matches(msg, actionBack):
 			if !m.cmdBar.IsFocussed() {
+				// stop waiting for a connector state, the page is not shown anymore
+				m.cancel()
 				return m.navigator.ToKConsPage()
 			}
 		case msg.String() == "P":
@@ -147,7 +185,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.rows = m.createRows()
 			m.state = loading
 			log.Debug("Refreshing connectors")
-			return m.kca.ListActiveConnectors
+			return m.listConnectors()
 		}
 
 	case spinner.TickMsg:
@@ -216,6 +254,26 @@ func (m *Model) newSpinner(name string) tea.Cmd {
 
 type ConnectorStateChanged struct {
 	Connectors *kcadmin.Connectors
+	ReqID      async.ReqID
+}
+
+// listConnectors starts a new listing, replacing the one the page waits for.
+// The listing is tagged here, a Cmd runs on its own goroutine.
+func (m *Model) listConnectors() tea.Cmd {
+	id := m.req.Start()
+	lister := m.kca
+	return func() tea.Msg {
+		switch msg := lister.ListActiveConnectors().(type) {
+		case kcadmin.ConnectorListingStartedMsg:
+			msg.ReqID = id
+			return msg
+		case kcadmin.ConnectorListingErrMsg:
+			msg.ReqID = id
+			return msg
+		default:
+			return msg
+		}
+	}
 }
 
 // connectorStateTimeout is how long to wait for a paused or resumed connector to reach its state.
@@ -227,24 +285,42 @@ var connectorStatePollInterval = 500 * time.Millisecond
 // awaitConnectorState returns a command waiting for the connector being changed to reach state.
 // Everything the command needs is read here, a Cmd runs on its own goroutine.
 func (m *Model) awaitConnectorState(state string) tea.Cmd {
+	ctx := m.ctx
+	id := m.stateReq.Start()
 	lister := m.kca
 	name := m.stateChangingConnectorName
 	deadline := time.Now().Add(connectorStateTimeout)
 	return func() tea.Msg {
-		return waitForConnectorState(lister, name, state, deadline)
+		return waitForConnectorState(ctx, lister, name, state, deadline, id)
 	}
 }
 
 // waitForConnectorState lists the connectors until connector name is in state, or until the deadline.
-func waitForConnectorState(lister kcadmin.ConnectorLister, name string, state string, deadline time.Time) tea.Msg {
+// It stops without a result when ctx is done. Its result is tagged with id.
+func waitForConnectorState(
+	ctx context.Context,
+	lister kcadmin.ConnectorLister,
+	name string,
+	state string,
+	deadline time.Time,
+	id async.ReqID,
+) tea.Msg {
 	for first := true; ; first = false {
 		if !first {
-			time.Sleep(connectorStatePollInterval)
+			select {
+			case <-ctx.Done():
+			case <-time.After(connectorStatePollInterval):
+			}
+		}
+		if ctx.Err() != nil {
+			log.Debug("Stopped waiting for connector state", "connector", name, "state", state)
+			return nil
 		}
 		if time.Now().After(deadline) {
 			log.Warn("Timeout waiting for connector state", "connector", name, "state", state)
 			return kcadmin.ConnectorListingErrMsg{
-				Err: fmt.Errorf("timeout waiting for connector %s to become %s", name, state),
+				Err:   fmt.Errorf("timeout waiting for connector %s to become %s", name, state),
+				ReqID: id,
 			}
 		}
 
@@ -265,6 +341,7 @@ func waitForConnectorState(lister kcadmin.ConnectorLister, name string, state st
 		if listedMsg.Connectors[name].Status.Connector.State == state {
 			return ConnectorStateChanged{
 				Connectors: &listedMsg.Connectors,
+				ReqID:      id,
 			}
 		}
 	}
@@ -354,6 +431,7 @@ func New(
 	connectorName string,
 ) (*Model, tea.Cmd) {
 	m := Model{}
+	m.ctx, m.cancel = context.WithCancel(context.Background())
 	m.connectorName = connectorName
 	m.navigator = navigator
 	m.kca = kca
@@ -503,5 +581,5 @@ func New(
 
 	m.sort = sortByCmdBar.SortedBy()
 
-	return &m, kca.ListActiveConnectors
+	return &m, m.listConnectors()
 }
