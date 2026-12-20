@@ -60,6 +60,9 @@ type recordPreview struct {
 	rendering *previewKey
 	spinner   spinner.Model
 
+	// filter is the search of the records, what it matched in the payload is marked
+	filter *kadmin.Filter
+
 	// copyStatus is shown in the title after copying the record until another record is selected
 	copyStatus    string
 	copyStatusKey previewKey
@@ -221,7 +224,7 @@ func (p *recordPreview) View(record *kadmin.ConsumerRecord, width, height int) s
 func (p *recordPreview) payload(record *kadmin.ConsumerRecord) string {
 	key := keyOf(record)
 	if rendered, ok := p.cache[key]; ok {
-		return rendered
+		return ui.HighlightValue(rendered, p.filter)
 	}
 	if p.rendering != nil {
 		return p.spinner.View() + lipgloss.NewStyle().Foreground(styles.Current.TextMuted).Render(" Rendering …")
@@ -230,7 +233,7 @@ func (p *recordPreview) payload(record *kadmin.ConsumerRecord) string {
 	// visible lines is fast enough to be done right away
 	rendered := renderPreview(record.Payload.Value)
 	p.store(key, rendered)
-	return rendered
+	return ui.HighlightValue(rendered, p.filter)
 }
 
 // copyablePayload is the payload as copied to the clipboard, the same as in the record details page.

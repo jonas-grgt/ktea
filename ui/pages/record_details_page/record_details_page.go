@@ -67,6 +67,8 @@ type Model struct {
 	schemaVp       *viewport.Model
 	border         *border.Model
 	navigator      tabs.TopicsTabNavigator
+	// filter is the search the records were found with, see MarkMatches
+	filter *kadmin.Filter
 }
 
 type PayloadCopiedMsg struct {
@@ -354,13 +356,25 @@ func (m *Model) updateMetaInfo() {
 	if key == "" {
 		key = "<null>"
 	}
+	if m.record.Key != "" {
+		key = ui.HighlightSpans(key, m.filter.KeySpans(key), false)
+	}
 	m.metaInfo = fmt.Sprintf("key: %s\ntimestamp: %s", key, m.record.Timestamp.Format(time.UnixDate))
 	if m.record.Err != nil {
 		m.err = m.record.Err
 		m.notifierCmdbar.Notifier.ShowError(m.record.Err)
 	} else {
 		m.err = nil
-		m.payload = ui.PrettyPrintJson(m.record.Payload.Value)
+		m.payload = ui.HighlightValue(ui.PrettyPrintJson(m.record.Payload.Value), m.filter)
+	}
+}
+
+// MarkMatches marks what the search the records were found with matched, in the
+// key and payload of the shown record and the ones navigated to.
+func (m *Model) MarkMatches(filter *kadmin.Filter) {
+	m.filter = filter
+	if m.record.Err == nil {
+		m.updateMetaInfo()
 	}
 }
 

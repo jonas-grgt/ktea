@@ -14,6 +14,9 @@ var Tab TabStyle
 var Statusbar StatusBarStyle
 var Help HelpStyle
 var Table TableStyle
+
+// Match styles the part of a record that matched a search.
+var Match lipgloss.Style
 var CmdBar lipgloss.Style
 var Form = lipgloss.NewStyle().
 	PaddingLeft(1).
@@ -178,6 +181,8 @@ func init() {
 // Call it before building UI components; styles already rendered keep their colors.
 func Apply(s Scheme) {
 	Current = s
+	matchBg, matchFg := s.MatchColors()
+	Match = lipgloss.NewStyle().Foreground(matchFg).Background(matchBg).Bold(true)
 	huhStyles = huhTheme(s)
 
 	{

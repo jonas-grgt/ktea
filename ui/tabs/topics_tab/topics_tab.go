@@ -116,7 +116,9 @@ func (m *Model) ToCachedConsumptionPage() tea.Cmd {
 }
 
 func (m *Model) ToRecordDetailsPage(d tabs.RecordDetailsPageDetails) tea.Cmd {
-	m.active = record_details_page.New(d.Record, d.TopicName, d.Records, d.Index, clipper.New(), m.ktx, m)
+	page := record_details_page.New(d.Record, d.TopicName, d.Records, d.Index, clipper.New(), m.ktx, m)
+	page.MarkMatches(d.Filter)
+	m.active = page
 	m.recordDetailsPage = m.active
 	return nil
 }
