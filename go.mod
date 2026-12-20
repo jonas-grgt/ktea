@@ -2,8 +2,6 @@ module ktea
 
 go 1.26.7
 
-replace github.com/riferrei/srclient v0.7.1 => github.com/jonas-grgt/srclient v0.0.0-20250817105441-619805bcbd5b
-
 require (
 	github.com/IBM/sarama v1.62.0
 	github.com/alecthomas/chroma/v2 v2.27.0
@@ -17,7 +15,7 @@ require (
 	github.com/moby/moby/api v1.56.1
 	github.com/muesli/reflow v0.3.0
 	github.com/pkg/errors v0.9.1
-	github.com/riferrei/srclient v0.7.1
+	github.com/riferrei/srclient v0.7.4
 	github.com/segmentio/kafka-go v0.4.51
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
