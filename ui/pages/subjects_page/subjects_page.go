@@ -3,6 +3,7 @@ package subjects_page
 import (
 	"charm.land/log/v2"
 	"fmt"
+	"ktea/async"
 	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/sradmin"
@@ -55,8 +56,10 @@ type Model struct {
 	visibleSubjects []sradmin.Subject
 	tableFocussed   bool
 	lister          sradmin.SubjectLister
-	gCompLister     sradmin.GlobalCompatibilityLister
-	state           state
+	// req is the listing the page waits for, the results of older listings are dropped
+	req         async.Tracker
+	gCompLister sradmin.GlobalCompatibilityLister
+	state       state
 	// when last subject in table is deleted no subject is focussed anymore
 	deletedLast     bool
 	sort            cmdbar.SortLabel
@@ -129,6 +132,23 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
+	// drop the messages of a listing that has been replaced by a newer one
+	switch msg := msg.(type) {
+	case sradmin.SubjectListingStartedMsg:
+		if m.req.Stale(msg.ReqID) {
+			// still awaited, so the listing completes, its result is dropped below
+			return msg.AwaitCompletion
+		}
+	case sradmin.SubjectsListedMsg:
+		if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	case sradmin.SubjectListingErrorMsg:
+		if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	}
+
 	if cmd, ok := m.confirm.Intercept(msg); ok {
 		return cmd
 	}
@@ -151,7 +171,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		case keymap.Matches(msg, actionRefresh):
 			m.state = loading
 			m.subjects = nil
-			return m.lister.ListSubjects
+			return m.listSubjects()
 		case keymap.Matches(msg, actionCreate):
 			if m.state != loading && m.state != deleting {
 				return m.navigator.ToCreateSubjectPage()
@@ -225,6 +245,21 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	}
 
 	return tea.Batch(cmds...)
+}
+
+// listSubjects starts a new listing, replacing the one the page waits for.
+// The listing is tagged here, a Cmd runs on its own goroutine.
+func (m *Model) listSubjects() tea.Cmd {
+	id := m.req.Start()
+	lister := m.lister
+	return func() tea.Msg {
+		msg := lister.ListSubjects()
+		if started, ok := msg.(sradmin.SubjectListingStartedMsg); ok {
+			started.ReqID = id
+			return started
+		}
+		return msg
+	}
 }
 
 func (m *Model) removeDeletedSubjectFromModel(subjectName string) {
@@ -497,7 +532,7 @@ func New(srClient sradmin.Client, navigator tabs.SrTabNavigator) (*Model, tea.Cm
 		sortByBar,
 	)
 	return &model, tea.Batch(
-		srClient.ListSubjects,
+		model.listSubjects(),
 		srClient.ListGlobalCompatibility,
 	)
 }
