@@ -29,24 +29,18 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	// the listing belongs to the groups page, also when another page is active
-	switch msg := msg.(type) {
-	case kadmin.ConsumerGroupListingStartedMsg:
-		m.statusbar.SetProvider(m.active)
-		return tea.Batch(msg.AwaitCompletion, m.cgroupsPage.Update(msg))
-	case kadmin.ConsumerGroupsListedMsg, kadmin.ConsumerGroupListingErrorMsg:
+	switch msg.(type) {
+	case kadmin.ConsumerGroupListingStartedMsg, kadmin.ConsumerGroupsListedMsg, kadmin.ConsumerGroupListingErrorMsg:
 		m.statusbar.SetProvider(m.active)
 		return m.cgroupsPage.Update(msg)
 	}
-
-	var cmds []tea.Cmd
 
 	cmd := m.active.Update(msg)
 
 	// in case the active page might have changed, update the statusbar provider
 	m.statusbar.SetProvider(m.active)
 
-	cmds = append(cmds, cmd)
-	return tea.Batch(cmds...)
+	return cmd
 }
 
 func (m *Model) ToCGroupsPage() tea.Cmd {
