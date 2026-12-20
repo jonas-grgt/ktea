@@ -43,13 +43,14 @@ func (c *ConsumptionCmdBar) Update(msg tea.Msg) tea.Cmd {
 	case tea.KeyPressMsg:
 		switch {
 		case keymap.Matches(msg, recordsSort):
-			active, _, cmd := c.sortByCBar.Update(msg)
-			if !active {
+			// toggled here, the sort bar itself only knows the key of cmdbar.sort
+			c.sortByCBar.Active = !c.sortByCBar.Active
+			if !c.sortByCBar.Active {
 				c.active = nil
 			} else {
 				c.active = c.sortByCBar
 			}
-			return cmd
+			return nil
 		default:
 			if c.active != nil {
 				active, _, cmd := c.active.Update(msg)
