@@ -5,6 +5,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"fmt"
+	"ktea/async"
 	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/sradmin"
@@ -29,14 +30,17 @@ var (
 )
 
 type Model struct {
-	cmdbar                  *CmdBar
-	confirm                 *confirm.Model
-	schemaDeleter           sradmin.SchemaDeleter
-	schemas                 []sradmin.Schema
-	vp                      *viewport.Model
-	subject                 sradmin.Subject
-	versionChips            *chips.Model
-	schemaLister            sradmin.VersionLister
+	cmdbar        *CmdBar
+	confirm       *confirm.Model
+	schemaDeleter sradmin.SchemaDeleter
+	schemas       []sradmin.Schema
+	vp            *viewport.Model
+	subject       sradmin.Subject
+	versionChips  *chips.Model
+	schemaLister  sradmin.VersionLister
+	// req is the listing the page waits for. The results of older listings,
+	// also those of the page of another subject, are dropped.
+	req                     async.Tracker
 	activeSchema            *sradmin.Schema
 	atLeastOneSchemaDeleted bool
 	updatedSchemas          []sradmin.Schema
@@ -105,6 +109,19 @@ func (m *Model) createVersionChipsView() {
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
+	// drop the messages of a listing this page does not wait for
+	switch msg := msg.(type) {
+	case sradmin.SchemaListingStarted:
+		if m.req.Stale(msg.ReqID) {
+			// still awaited, so the listing completes, its result is dropped below
+			return msg.AwaitCompletion
+		}
+	case sradmin.SchemasListed:
+		if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	}
+
 	if cmd, ok := m.confirm.Intercept(msg); ok {
 		return cmd
 	}
@@ -290,7 +307,21 @@ func New(
 	model.confirm = confirm.New()
 	model.schemaDeleter = schemaDeleter
 
-	return model, func() tea.Msg {
-		return schemaLister.ListVersions(subject.Name, subject.Versions)
+	return model, model.listVersions()
+}
+
+// listVersions starts a new listing of the subject's schemas, replacing the one the page waits for.
+// The listing is tagged here, a Cmd runs on its own goroutine.
+func (m *Model) listVersions() tea.Cmd {
+	id := m.req.Start()
+	lister := m.schemaLister
+	subject := m.subject
+	return func() tea.Msg {
+		msg := lister.ListVersions(subject.Name, subject.Versions)
+		if started, ok := msg.(sradmin.SchemaListingStarted); ok {
+			started.ReqID = id
+			return started
+		}
+		return msg
 	}
 }
