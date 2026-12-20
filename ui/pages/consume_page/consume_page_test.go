@@ -691,7 +691,7 @@ func TestConsumptionPage(t *testing.T) {
 			kadmin.ReadDetails{
 				TopicName: "topic1",
 			},
-			&kadmin.ListedTopic{},
+			&kadmin.ListedTopic{Name: "topic1"},
 			false,
 			tabs.NewMockTopicsTabNavigator(),
 		)
@@ -722,7 +722,7 @@ func TestConsumptionPage(t *testing.T) {
 		assert.IsType(t, tabs.ToRecordDetailsPageCalledMsg{}, msgs[0])
 		msg := msgs[0].(tabs.ToRecordDetailsPageCalledMsg).Details
 		assert.Equal(t, "key-9", msg.Record.Key)
-		assert.Equal(t, "topic1", msg.TopicName)
+		assert.Equal(t, "topic1", msg.Topic.Name)
 		assert.Len(t, msg.Records, 10)
 		assert.Equal(t, 9, msg.Index)
 
@@ -739,7 +739,7 @@ func TestConsumptionPage(t *testing.T) {
 		assert.IsType(t, tabs.ToRecordDetailsPageCalledMsg{}, msgs[0])
 		msg = msgs[0].(tabs.ToRecordDetailsPageCalledMsg).Details
 		assert.Equal(t, "key-9", msg.Record.Key)
-		assert.Equal(t, "topic1", msg.TopicName)
+		assert.Equal(t, "topic1", msg.Topic.Name)
 		assert.Len(t, msg.Records, 10)
 		assert.Equal(t, 9, msg.Index)
 	})

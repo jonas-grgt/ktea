@@ -174,11 +174,11 @@ func (m *Model) openSelected() tea.Cmd {
 	recordIndex := m.recordIndexForRow(selectedRow)
 	return m.navigator.ToRecordDetailsPage(
 		tabs.RecordDetailsPageDetails{
-			Record:    &selectedRecord,
-			TopicName: m.readDetails.TopicName,
-			Records:   m.records,
-			Index:     recordIndex,
-			Filter:    m.readDetails.Filter,
+			Record:  &selectedRecord,
+			Topic:   m.topic,
+			Records: m.records,
+			Index:   recordIndex,
+			Filter:  m.readDetails.Filter,
 		})
 }
 

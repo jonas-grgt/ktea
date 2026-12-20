@@ -30,7 +30,7 @@ func TestRecordsKeepArrivingWhileARecordIsViewed(t *testing.T) {
 	m.View(ktx, tests.Renderer)
 
 	record := kadmin.ConsumerRecord{Key: "first", Offset: 1, Timestamp: now}
-	m.ToRecordDetailsPage(tabs.RecordDetailsPageDetails{Record: &record, TopicName: "orders"})
+	m.ToRecordDetailsPage(tabs.RecordDetailsPageDetails{Record: &record, Topic: topic})
 	m.Update(kadmin.ConsumerRecordReceived{Records: []kadmin.ConsumerRecord{
 		{Key: "second", Offset: 2, Timestamp: now.Add(time.Second), Payload: serdes.DesData{Value: "{}"}},
 	}})
@@ -102,7 +102,7 @@ func TestBackFromPublishPage(t *testing.T) {
 	t.Run("to the record details", func(t *testing.T) {
 		m, _ := consuming()
 		record := kadmin.ConsumerRecord{Key: "first", Offset: 1, Timestamp: time.Now()}
-		m.ToRecordDetailsPage(tabs.RecordDetailsPageDetails{Record: &record, TopicName: "orders"})
+		m.ToRecordDetailsPage(tabs.RecordDetailsPageDetails{Record: &record, Topic: topic})
 		details := m.active
 		m.ToPublishPage(topic)
 
