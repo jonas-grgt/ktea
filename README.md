@@ -26,6 +26,7 @@ If you're a **k9s** user, you'll love **ktea**!
   - [Connecting to clusters](#connecting-to-clusters)
   - [Navigation and key bindings](#navigation-and-key-bindings)
   - [Record preview](#record-preview)
+  - [Producing records](#producing-records)
   - [Display settings](#display-settings)
   - [Themes](#themes)
   - [Debug logging](#debug-logging)
@@ -253,6 +254,11 @@ recordsPreview:
     hidden: false     # true hides the preview
     position: bottom  # right (default) or bottom
 ```
+
+### Producing records
+
+`C-p` opens the form to produce a record to a topic, on the topics page and on the records page of a topic.
+`esc` goes back to the page it was opened from; records keep being read in the meantime.
 
 ### Display settings
 

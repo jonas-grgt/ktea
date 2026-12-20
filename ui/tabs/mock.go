@@ -27,6 +27,9 @@ type ToPublishPageCalledMsg struct {
 	Topic *kadmin.ListedTopic
 }
 
+type BackFromPublishPageCalledMsg struct {
+}
+
 type ToConsumePageCalledMsg struct {
 	Details ConsumePageDetails
 }
@@ -59,6 +62,12 @@ func (m *MockTopicsTabNavigator) ToTopicConfigPage(topic string) tea.Cmd {
 func (m *MockTopicsTabNavigator) ToPublishPage(topic *kadmin.ListedTopic) tea.Cmd {
 	return func() tea.Msg {
 		return ToPublishPageCalledMsg{Topic: topic}
+	}
+}
+
+func (m *MockTopicsTabNavigator) BackFromPublishPage() tea.Cmd {
+	return func() tea.Msg {
+		return BackFromPublishPageCalledMsg{}
 	}
 }
 

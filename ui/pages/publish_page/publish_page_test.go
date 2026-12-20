@@ -53,7 +53,7 @@ func TestParseHeaders(t *testing.T) {
 }
 
 func TestPublish(t *testing.T) {
-	t.Run("esc goes back to topic list page", func(t *testing.T) {
+	t.Run("esc goes back to the page it was opened from", func(t *testing.T) {
 		m := New(&MockPublisher{}, &kadmin.ListedTopic{
 			Name:           "topic1",
 			PartitionCount: 1,
@@ -62,8 +62,7 @@ func TestPublish(t *testing.T) {
 
 		cmd := m.Update(tests.Key(tea.KeyEsc))
 
-		assert.Equal(t, tabs.ToTopicsPageCalledMsg{Refresh: false}, cmd())
-
+		assert.Equal(t, tabs.BackFromPublishPageCalledMsg{}, cmd())
 	})
 
 	t.Run("esc does not go back when publishing", func(t *testing.T) {

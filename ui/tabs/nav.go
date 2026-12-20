@@ -16,6 +16,9 @@ type TopicsTabNavigator interface {
 
 	ToPublishPage(topic *kadmin.ListedTopic) tea.Cmd
 
+	// BackFromPublishPage returns to the page the publish page was opened from.
+	BackFromPublishPage() tea.Cmd
+
 	ToConsumePage(ConsumePageDetails) tea.Cmd
 
 	// ToCachedConsumptionPage returns to the last opened consume page without re-reading.

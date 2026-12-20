@@ -101,7 +101,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			if m.state == publishing {
 				return nil
 			}
-			return m.navigator.ToTopicsPage(false)
+			return m.navigator.BackFromPublishPage()
 		case keymap.Matches(msg, actionReset):
 			m.resetForm()
 		}
