@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 
@@ -36,4 +38,31 @@ func TestSubjectListingReachesSubjectsPageWhileAnotherPageIsActive(t *testing.T)
 		m.ToSubjectsPage(false)
 		assert.Contains(t, ansi.Strip(m.View(ktx, tests.Renderer)), "orders-value")
 	})
+}
+
+type schemaListingSrClient struct {
+	*sradmin.MockSrAdmin
+}
+
+func (schemaListingSrClient) ListVersions(subject string, _ []int) tea.Msg {
+	return sradmin.NewSchemaListingStarted(sradmin.Schema{Id: "1", Value: `{"subject":"` + subject + `"}`, Version: 1})
+}
+
+// Open subject A, go back while its schemas load and open subject B: A's schemas must not show under B.
+func TestSchemasOfAnotherSubjectAreIgnored(t *testing.T) {
+	ktx := tests.NewKontext()
+	m, _ := New(schemaListingSrClient{sradmin.NewMock()}, ktx, statusbar.New())
+
+	startedA := m.ToSchemaDetailsPage(sradmin.Subject{Name: "subject-a", Versions: []int{1}})().(sradmin.SchemaListingStarted)
+	m.ToSubjectsPage(false)
+	startedB := m.ToSchemaDetailsPage(sradmin.Subject{Name: "subject-b", Versions: []int{1}})().(sradmin.SchemaListingStarted)
+	m.Update(startedB)
+
+	m.Update(startedA.AwaitCompletion())
+
+	render := ansi.Strip(m.View(ktx, tests.Renderer))
+	assert.NotContains(t, render, "subject-a")
+
+	m.Update(startedB.AwaitCompletion())
+	assert.Contains(t, ansi.Strip(m.View(ktx, tests.Renderer)), "subject-b")
 }
