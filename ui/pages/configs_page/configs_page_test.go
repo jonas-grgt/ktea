@@ -1,6 +1,8 @@
 package configs_page
 
 import (
+	"fmt"
+
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
@@ -315,4 +317,16 @@ func newSectionWithUpdater(update func(kadmin.TopicConfigToUpdate) tea.Msg) *Mod
 		},
 	})
 	return section
+}
+
+func TestConfigsPageShowsListingError(t *testing.T) {
+	page, _ := New(&MockKAdmin{}, &MockKAdmin{}, "topic1", tabs.NewMockTopicsTabNavigator())
+	page.Update(kadmin.TopicConfigListingStartedMsg{})
+
+	page.Update(kadmin.TopicConfigListingErrorMsg{Err: fmt.Errorf("topic authorization failed")})
+
+	render := ansi.Strip(page.View(&kontext.ProgramKtx{WindowWidth: 100, WindowHeight: 100}, tests.Renderer))
+	assert.Contains(t, render, "topic authorization failed")
+	assert.NotContains(t, render, "Loading topic1 Topic Configs")
+	assert.False(t, page.cmdBar.IsLoading(), "keys are ignored while loading")
 }

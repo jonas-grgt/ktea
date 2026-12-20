@@ -45,6 +45,7 @@ const (
 	stateNoOffsets      state = 0
 	stateOffsetsLoading state = 1
 	stateOffsetsLoaded  state = 2
+	stateOffsetsFailed  state = 3
 )
 
 type Model struct {
@@ -186,6 +187,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.state = stateOffsetsLoaded
 			m.offsets = msg.Offsets
 		}
+	case kadmin.OffsetListingErrorMsg:
+		// the error is shown by the notifier
+		m.state = stateOffsetsFailed
 	}
 
 	var cmd tea.Cmd
@@ -327,6 +331,17 @@ func New(lister kadmin.OffsetLister, group string, navigator tabs.CGroupsTabNavi
 		) (bool, tea.Cmd) {
 			m.Idle()
 			return false, m.AutoHideCmd("cgroup")
+		},
+	)
+
+	cmdbar.BindNotificationHandler(
+		notifierCmdBar,
+		func(
+			msg kadmin.OffsetListingErrorMsg,
+			m *notifier.Model,
+		) (bool, tea.Cmd) {
+			m.ShowErrorMsg("Error listing offsets", msg.Err)
+			return true, nil
 		},
 	)
 

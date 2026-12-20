@@ -29,6 +29,7 @@ const (
 	SEARCHED         state = 2
 	UPDATE_SUCCEEDED state = 3
 	LOADING          state = 4
+	LISTING_FAILED   state = 5
 )
 
 // CmdBarModel searches the configs and shows their loading and the outcome of an update.
@@ -54,7 +55,7 @@ func (m *CmdBarModel) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) strin
 		// and panics when the width goes negative
 		m.searchInput.WithWidth(max(20, ktx.WindowWidth-2-style.GetHorizontalFrameSize()))
 		views = append(views, renderer.RenderWithStyle(m.searchInput.View(), style))
-	} else if m.state == UPDATE_SUCCEEDED || m.state == LOADING {
+	} else if m.state == UPDATE_SUCCEEDED || m.state == LOADING || m.state == LISTING_FAILED {
 		views = append(views, renderer.RenderWithStyle(m.notifier.View(ktx, renderer), styles.CmdBarWithWidth(ktx.WindowWidth-2)))
 	}
 
@@ -114,6 +115,11 @@ func (m *CmdBarModel) Update(msg tea.Msg) (tea.Msg, tea.Cmd) {
 			m.state = HIDDEN
 			m.notifier.Idle()
 		}
+		return nil, nil
+	case kadmin.TopicConfigListingErrorMsg:
+		m.updated = false
+		m.state = LISTING_FAILED
+		m.notifier.ShowErrorMsg("Error listing configs", msg.Err)
 		return nil, nil
 	case kadmin.TopicConfigUpdatedMsg:
 		m.state = UPDATE_SUCCEEDED
