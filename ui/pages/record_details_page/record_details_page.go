@@ -209,7 +209,7 @@ func (m *Model) sidebarView(ktx *kontext.ProgramKtx, payloadWidth int, height in
 		})
 		m.headerKeyTable.SetHeight(headerValueTableHeight)
 		m.headerKeyTable.SetWidth(ktable.RowWidth(m.headerKeyTable.Columns()))
-		m.headerKeyTable.SetRows(m.headerRows)
+		m.headerKeyTable.SetRows(m.markedHeaderRows())
 
 		headerValueLine := strings.Builder{}
 		for i := 0; i < sideBarWidth; i++ {
@@ -217,6 +217,10 @@ func (m *Model) sidebarView(ktx *kontext.ProgramKtx, payloadWidth int, height in
 		}
 
 		headerValue := m.selectedHeaderValue()
+		if h := m.selectedHeader(); h != nil {
+			_, valueSpans := m.filter.HeaderSpans(*h)
+			headerValue = ui.HighlightSpans(headerValue, valueSpans, false)
+		}
 		// wrap long values, breaking words longer than the sidebar like ids or tokens
 		m.headerValueVp.SetContent("Header Value\n" + headerValueLine.String() + "\n" + ansi.Wrap(headerValue, max(sideBarWidth, 1), ""))
 
@@ -227,6 +231,26 @@ func (m *Model) sidebarView(ktx *kontext.ProgramKtx, payloadWidth int, height in
 		)
 	}
 	return headerSideBar
+}
+
+// markedHeaderRows are the header rows with what matched the search marked,
+// underlined in the selected row.
+func (m *Model) markedHeaderRows() []table.Row {
+	rows := make([]table.Row, len(m.headerRows))
+	for i, row := range m.headerRows {
+		keySpans, _ := m.filter.HeaderSpans(m.record.Headers[i])
+		rows[i] = table.Row{ui.HighlightSpans(row[0], keySpans, i == m.headerKeyTable.Cursor())}
+	}
+	return rows
+}
+
+// selectedHeader is the header selected in the headers table, nil without headers.
+func (m *Model) selectedHeader() *kadmin.Header {
+	cursor := m.headerKeyTable.Cursor()
+	if cursor < 0 || cursor >= len(m.record.Headers) {
+		return nil
+	}
+	return &m.record.Headers[cursor]
 }
 
 func (m *Model) selectedHeaderValue() string {

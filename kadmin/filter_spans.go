@@ -184,3 +184,11 @@ func mergeSpans(spans []Span) []Span {
 	}
 	return merged
 }
+
+// HeaderSpans returns the parts of the key and the value of a header the filter matched.
+func (f *Filter) HeaderSpans(h Header) (key, value []Span) {
+	if f == nil {
+		return nil, nil
+	}
+	return f.HeaderFilter.spans(h.Key, f.HeaderSearchTerm), f.HeaderFilter.spans(h.Value.String(), f.HeaderSearchTerm)
+}

@@ -175,3 +175,21 @@ func TestSearchModalChangedTabs(t *testing.T) {
 		assert.Contains(t, render, "ctrl+f more options (2 set)")
 	})
 }
+
+func TestSearchModalHeaderFilter(t *testing.T) {
+	topic := &kadmin.ListedTopic{Name: "orders", PartitionCount: 1}
+	details := kadmin.NewDefaultReadDetails(topic)
+	details.Filter = &kadmin.Filter{HeaderFilter: kadmin.GlobFilterType, HeaderSearchTerm: "trace-*"}
+
+	m := newSearchModal(topic, details, true)
+
+	assert.Contains(t, ansi.Strip(m.View(100)), "Header ●")
+	got, err := m.readDetails()
+	assert.NoError(t, err)
+	assert.Equal(t, kadmin.GlobFilterType, got.Filter.HeaderFilter)
+	assert.Equal(t, "trace-*", got.Filter.HeaderSearchTerm)
+
+	m.values.headerTerm = ""
+	got, _ = m.readDetails()
+	assert.Empty(t, got.Filter.HeaderSearchTerm, "an empty term is no criterion")
+}

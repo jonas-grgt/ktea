@@ -41,15 +41,15 @@ func TestGlobFilter(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &Filter{KeyFilter: GlobFilterType, KeySearchTerm: tt.pattern}
 
-			assert.Equal(t, tt.want, f.Matches(tt.value, ""))
+			assert.Equal(t, tt.want, f.Matches(tt.value, "", nil))
 		})
 	}
 
 	t.Run("filters values", func(t *testing.T) {
 		f := &Filter{ValueFilter: GlobFilterType, ValueSearchTerm: `*"status":"paid"*`}
 
-		assert.True(t, f.Matches("k", `{"id":1,"status":"paid"}`))
-		assert.False(t, f.Matches("k", `{"id":1,"status":"open"}`))
+		assert.True(t, f.Matches("k", `{"id":1,"status":"paid"}`, nil))
+		assert.False(t, f.Matches("k", `{"id":1,"status":"open"}`, nil))
 	})
 }
 
@@ -108,4 +108,16 @@ func TestValueSpansIn(t *testing.T) {
 		got = append(got, text[sp.Start:sp.End])
 	}
 	assert.Equal(t, []string{"order-X1", "FAIL"}, got, "the value need not match as a whole")
+}
+
+func TestHeaderSpans(t *testing.T) {
+	f := &Filter{HeaderFilter: ContainsFilterType, HeaderSearchTerm: "id"}
+
+	key, value := f.HeaderSpans(Header{Key: "trace-id", Value: NewHeaderValue("id=42, other id")})
+
+	assert.Equal(t, []Span{{6, 8}}, key)
+	assert.Equal(t, []Span{{0, 2}, {13, 15}}, value)
+	key, value = (*Filter)(nil).HeaderSpans(Header{Key: "a"})
+	assert.Empty(t, key)
+	assert.Empty(t, value)
 }

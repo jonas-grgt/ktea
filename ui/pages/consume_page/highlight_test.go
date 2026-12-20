@@ -3,6 +3,7 @@ package consume_page
 import (
 	"ktea/kadmin"
 	"ktea/serdes"
+	"ktea/styles"
 	"ktea/tests"
 	"ktea/ui/tabs"
 	"strings"
@@ -71,4 +72,34 @@ func TestValueSnippet(t *testing.T) {
 	assert.True(t, strings.HasPrefix(snippet, "…") && strings.HasSuffix(snippet, "…"))
 	assert.NotContains(t, snippet, "\n")
 	assert.Empty(t, valueSnippet("nothing", filter, 40, false))
+}
+
+func TestHeaderSnippet(t *testing.T) {
+	filter := &kadmin.Filter{HeaderFilter: kadmin.ContainsFilterType, HeaderSearchTerm: "trace"}
+	headers := []kadmin.Header{
+		{Key: "other", Value: kadmin.NewHeaderValue("x")},
+		{Key: "trace-id", Value: kadmin.NewHeaderValue("abc-trace\n1")},
+	}
+
+	snippet := headerSnippet(headers, filter, 60, false)
+	markOn, _, _ := strings.Cut(styles.Match.Render("x"), "x")
+
+	assert.Equal(t, "trace-id: abc-trace 1", ansi.Strip(snippet))
+	assert.Equal(t, 2, strings.Count(snippet, markOn), "the key and the value")
+	assert.Equal(t, "trace-id: abc-t…", ansi.Strip(headerSnippet(headers, filter, 15, false)))
+	assert.Empty(t, headerSnippet(headers[:1], filter, 60, false))
+}
+
+func TestHeaderMatchShownInMatchColumn(t *testing.T) {
+	record := kadmin.ConsumerRecord{
+		Key: "k", Offset: 1, Timestamp: time.Now(),
+		Payload: serdes.DesData{Value: "{}"},
+		Headers: []kadmin.Header{{Key: "trace-id", Value: kadmin.NewHeaderValue("abc")}},
+	}
+	m := pageWithRecords(t, &kadmin.Filter{HeaderFilter: kadmin.ContainsFilterType, HeaderSearchTerm: "trace"}, record)
+
+	view := ansi.Strip(m.View(tests.NewKontext(), tests.Renderer))
+
+	assert.Contains(t, view, "Match")
+	assert.Contains(t, view, "trace-id: abc")
 }
