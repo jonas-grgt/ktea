@@ -255,6 +255,8 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			if cmd := m.openSelected(); cmd != nil {
 				return cmd
 			}
+		} else if keymap.Matches(msg, keymap.RecordsProduce) && m.canProduce() {
+			return m.navigator.ToPublishPage(m.topic)
 		}
 	case ktable.RowActivatedMsg:
 		return m.openSelected()
@@ -331,6 +333,11 @@ func (m *Model) canCopy() bool {
 	}
 	record := m.selectedRecord()
 	return record != nil && record.Err == nil
+}
+
+// canProduce reports whether a record can be produced to the topic, not while the sort bar takes the keys.
+func (m *Model) canProduce() bool {
+	return m.topic != nil && !m.cmdBar.IsFocussed() && !m.cmdBar.IsSorting()
 }
 
 // canChangePreview reports whether p and P change the preview, it is not shown without records.
@@ -431,12 +438,14 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 			{"View Record", keymap.Hint(keymap.RecordsOpen)},
 			{"Stop consuming", keymap.Hint(keymap.RecordsEndConsume)},
 			{"New Search", keymap.Hint(keymap.RecordsSearch)},
+			{"Produce", keymap.Hint(keymap.RecordsProduce)},
 			{"Go Back", keymap.Hint(keymap.RecordsBack)},
 		})
 	} else if m.noRecordsAvailable || m.noRecordsFound {
 		return []statusbar.Shortcut{
 			{"Search", keymap.Hint(keymap.RecordsSearch)},
 			{"Advanced Search", keymap.Hint(keymap.RecordsSearchExtended)},
+			{"Produce", keymap.Hint(keymap.RecordsProduce)},
 			{"Go Back", keymap.Hint(keymap.RecordsBack)},
 		}
 	} else if m.cmdBar.IsSorting() {
@@ -452,6 +461,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{"Search", keymap.Hint(keymap.RecordsSearch)},
 		{"Advanced Search", keymap.Hint(keymap.RecordsSearchExtended)},
 		{"Sort", keymap.Hint(recordsSort)},
+		{"Produce", keymap.Hint(keymap.RecordsProduce)},
 		{"Go Back", keymap.Hint(keymap.RecordsBack)},
 	})
 }

@@ -41,6 +41,7 @@ var (
 	RecordsEndConsume     = Define("records.end_consumption", "records", "f2")
 	RecordsOpen           = Define("records.open", "records", "enter")
 	RecordsBack           = Define("records.back", "records", "esc")
+	RecordsProduce        = Define("records.produce", "records", "ctrl+p")
 )
 
 // definition is an action with its default keys and the scope in which its keys must not clash.

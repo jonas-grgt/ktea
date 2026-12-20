@@ -38,6 +38,7 @@ func TestConsumptionPage(t *testing.T) {
 		assert.Equal(t, []statusbar.Shortcut{
 			{"Search", "/"},
 			{"Advanced Search", "C-f"},
+			{"Produce", "C-p"},
 			{"Go Back", "esc"},
 		}, m.Shortcuts())
 	})
@@ -57,6 +58,7 @@ func TestConsumptionPage(t *testing.T) {
 			{"View Record", "enter"},
 			{"Stop consuming", "F2"},
 			{"New Search", "/"},
+			{"Produce", "C-p"},
 			{"Go Back", "esc"},
 		}, m.Shortcuts())
 	})
@@ -140,6 +142,7 @@ func TestConsumptionPage(t *testing.T) {
 		assert.Equal(t, []statusbar.Shortcut{
 			{"Search", "/"},
 			{"Advanced Search", "C-f"},
+			{"Produce", "C-p"},
 			{"Go Back", "esc"},
 		}, m.Shortcuts())
 	})
@@ -669,6 +672,7 @@ func TestConsumptionPage(t *testing.T) {
 			{"Search", "/"},
 			{"Advanced Search", "C-f"},
 			{"Sort", "F3"},
+			{"Produce", "C-p"},
 			{"Go Back", "esc"},
 		}, m.Shortcuts())
 

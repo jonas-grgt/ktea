@@ -42,6 +42,7 @@ func TestShortcutsFollowTheKeyBindings(t *testing.T) {
 			{"View Record", "o"},
 			{"Stop consuming", "F9"},
 			{"New Search", "s"},
+			{"Produce", "C-p"},
 			{"Go Back", "esc"},
 		}, m.Shortcuts())
 	})
@@ -53,6 +54,7 @@ func TestShortcutsFollowTheKeyBindings(t *testing.T) {
 		assert.Equal(t, []statusbar.Shortcut{
 			{"Search", "s"},
 			{"Advanced Search", "C-s"},
+			{"Produce", "C-p"},
 			{"Go Back", "esc"},
 		}, m.Shortcuts())
 	})

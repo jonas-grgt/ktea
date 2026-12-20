@@ -30,7 +30,9 @@ type Model struct {
 	ktx               *kontext.ProgramKtx
 	consumptionPage   pages.Page
 	recordDetailsPage pages.Page
-	ctx               context.Context
+	// publishOrigin is the page the publish page was opened from
+	publishOrigin pages.Page
+	ctx           context.Context
 }
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -91,8 +93,23 @@ func (m *Model) ToTopicConfigPage(topic string) tea.Cmd {
 }
 
 func (m *Model) ToPublishPage(topic *kadmin.ListedTopic) tea.Cmd {
+	m.publishOrigin = m.active
 	m.active = publish_page.New(m.ka, topic, m)
 	return nil
+}
+
+func (m *Model) BackFromPublishPage() tea.Cmd {
+	origin := m.publishOrigin
+	m.publishOrigin = nil
+	switch {
+	case origin == nil:
+	case origin == m.consumptionPage:
+		return m.ToCachedConsumptionPage()
+	case origin == m.recordDetailsPage:
+		m.active = m.recordDetailsPage
+		return nil
+	}
+	return m.ToTopicsPage(false)
 }
 
 func (m *Model) ToConsumePage(msg tabs.ConsumePageDetails) tea.Cmd {
