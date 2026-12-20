@@ -2,6 +2,7 @@ package sradmin
 
 import (
 	"fmt"
+	"ktea/async"
 	"slices"
 	"sync"
 
@@ -11,15 +12,30 @@ import (
 
 type SubjectsListedMsg struct {
 	Subjects []Subject
+	ReqID    async.ReqID
 }
 
 type SubjectListingErrorMsg struct {
-	Err error
+	Err   error
+	ReqID async.ReqID
 }
 
 type SubjectListingStartedMsg struct {
 	subjects chan []Subject
 	err      chan error
+	// ReqID is set by the page that requested the listing, and copied into its result.
+	ReqID async.ReqID
+}
+
+// NewSubjectListingStartedMsg returns a listing that completes with subjects, or with err when not nil.
+func NewSubjectListingStartedMsg(subjects []Subject, err error) SubjectListingStartedMsg {
+	msg := SubjectListingStartedMsg{subjects: make(chan []Subject, 1), err: make(chan error, 1)}
+	if err != nil {
+		msg.err <- err
+	} else {
+		msg.subjects <- subjects
+	}
+	return msg
 }
 
 // AwaitCompletion return
@@ -28,20 +44,21 @@ type SubjectListingStartedMsg struct {
 func (msg *SubjectListingStartedMsg) AwaitCompletion() tea.Msg {
 	select {
 	case subjects := <-msg.subjects:
-		return SubjectsListedMsg{subjects}
+		return SubjectsListedMsg{Subjects: subjects, ReqID: msg.ReqID}
 	case err := <-msg.err:
 		log.Error("Failed to fetch subjects", "err", err)
-		return SubjectListingErrorMsg{err}
+		return SubjectListingErrorMsg{Err: err, ReqID: msg.ReqID}
 	}
 }
 
 func (s *DefaultSrClient) ListSubjects() tea.Msg {
-	subjectsChan := make(chan []Subject)
-	errChan := make(chan error)
+	// buffered, the listing must not block when its result is never awaited
+	subjectsChan := make(chan []Subject, 1)
+	errChan := make(chan error, 1)
 
 	go s.doListSubject(subjectsChan, errChan)
 
-	return SubjectListingStartedMsg{subjectsChan, errChan}
+	return SubjectListingStartedMsg{subjects: subjectsChan, err: errChan}
 }
 
 type Subject struct {

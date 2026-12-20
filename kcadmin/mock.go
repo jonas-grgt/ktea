@@ -26,7 +26,7 @@ type MockConnectorListingStartedMsg struct {
 }
 
 func (c *MockConnectorListingStartedMsg) AwaitCompletion() tea.Msg {
-	return ConnectorsListedMsg{c.Connectors}
+	return ConnectorsListedMsg{Connectors: c.Connectors}
 }
 
 func (m *MockKcAdmin) ListActiveConnectors() tea.Msg {
