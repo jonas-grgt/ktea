@@ -27,6 +27,7 @@ If you're a **k9s** user, you'll love **ktea**!
   - [Navigation and key bindings](#navigation-and-key-bindings)
   - [Record preview](#record-preview)
   - [Producing records](#producing-records)
+  - [Record details](#record-details)
   - [Display settings](#display-settings)
   - [Themes](#themes)
   - [Debug logging](#debug-logging)
@@ -222,6 +223,11 @@ A list replaces the default keys, and `[]` unbinds an action. When the file is i
 default keys and the status bar says so; the page shows why and does not save until the file is fixed, as saving
 would drop what is in it. Saving from the page rewrites the file, comments written by hand are not kept.
 
+> [!NOTE]
+> The next and previous record on the record details moved from `C-n` / `C-p` to `n` / `p`, `C-p` now produces a
+> record. If your key-map.yaml contains `details.prev_record: [ctrl+p]`, for example because it was copied from
+> `ktea key-map`, remove that line: otherwise ktea reports a clash and starts with the default keys.
+
 #### Mouse
 
 ktea can be used with the mouse:
@@ -257,8 +263,13 @@ recordsPreview:
 
 ### Producing records
 
-`C-p` opens the form to produce a record to a topic, on the topics page and on the records page of a topic.
-`esc` goes back to the page it was opened from; records keep being read in the meantime.
+`C-p` opens the form to produce a record to a topic, on the topics page, on the records page of a topic and on
+the details of a record. `esc` goes back to the page it was opened from; records keep being read in the meantime.
+
+### Record details
+
+`enter` opens the details of the selected record. `n` and `p` show the next and the previous record, `C-p`
+produces a record to its topic and `esc` goes back to the records.
 
 ### Display settings
 

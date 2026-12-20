@@ -30,13 +30,14 @@ import (
 // Actions of the record view.
 var (
 	detailsCopy         = keymap.Define("details.copy", "details", "c")
-	detailsNextRecord   = keymap.Define("details.next_record", "details", "ctrl+n")
-	detailsPrevRecord   = keymap.Define("details.prev_record", "details", "ctrl+p")
+	detailsNextRecord   = keymap.Define("details.next_record", "details", "n")
+	detailsPrevRecord   = keymap.Define("details.prev_record", "details", "p")
+	detailsProduce      = keymap.Define("details.produce", "details", "ctrl+p")
 	detailsBack         = keymap.Define("details.back", "details", "esc")
 	detailsToggleFocus  = keymap.Define("details.toggle_focus", "details", "h", "left", "right")
 	detailsToggleSchema = keymap.Define("details.toggle_schema", "details", "tab")
-	detailsNextMatch    = keymap.Define("details.next_match", "details", "n")
-	detailsPrevMatch    = keymap.Define("details.prev_match", "details", "N")
+	detailsNextMatch    = keymap.Define("details.next_match", "details", "m")
+	detailsPrevMatch    = keymap.Define("details.prev_match", "details", "M")
 )
 
 type focus bool
@@ -56,7 +57,8 @@ type Model struct {
 	recordIndex    int
 	recordVp       *viewport.Model
 	headerValueVp  *viewport.Model
-	topicName      string
+	// topic is the topic of the records, nil when it is not known: then no record can be produced
+	topic          *kadmin.ListedTopic
 	headerKeyTable *table.Model
 	headerRows     []table.Row
 	focus          focus
@@ -133,6 +135,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			cmds = m.handleNavigateToNext(cmds)
 		case keymap.Matches(msg, detailsPrevRecord):
 			cmds = m.handleNavigateToPrev(cmds)
+		case keymap.Matches(msg, detailsProduce):
+			if m.topic != nil {
+				return m.navigator.ToPublishPage(m.topic)
+			}
 		case keymap.Matches(msg, detailsToggleFocus):
 			if len(m.record.Headers) >= 1 {
 				m.focus = !m.focus
@@ -416,7 +422,7 @@ func matchLines(rendered string, filter *kadmin.Filter) []int {
 	return lines
 }
 
-// canJumpToMatch reports whether n and N have a match to scroll to.
+// canJumpToMatch reports whether m and M have a match to scroll to.
 func (m *Model) canJumpToMatch() bool {
 	return len(m.matchLines) > 0 && m.focus == mainViewFocus && m.state == recordView
 }
@@ -472,6 +478,10 @@ func (m *Model) updatedFocussedArea(msg tea.Msg, cmds []tea.Cmd) []tea.Cmd {
 }
 
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	if m.err != nil {
+		return append([]statusbar.Shortcut{{"Go Back", keymap.Hint(detailsBack)}}, m.recordShortcuts()...)
+	}
+
 	whatToCopy := "Header Value"
 	if m.focus == mainViewFocus {
 		if m.state == schemaView {
@@ -480,54 +490,63 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 			whatToCopy = "Record"
 		}
 	}
-	if m.err == nil {
-		shortcuts := []statusbar.Shortcut{
-			{"Toggle Headers/Content", keymap.Hint(detailsToggleFocus)},
-			{"Go Back", keymap.Hint(detailsBack)},
-			{"Copy " + whatToCopy, keymap.Hint(detailsCopy)},
-		}
-
-		if m.canJumpToMatch() {
-			name := "Next/Prev Match"
-			if m.matchIdx >= 0 {
-				name += fmt.Sprintf(" (%d/%d)", m.matchIdx+1, len(m.matchLines))
-			}
-			shortcuts = append(shortcuts, statusbar.Shortcut{
-				Name:       name,
-				Keybinding: keymap.Hint(detailsNextMatch) + "/" + keymap.Hint(detailsPrevMatch),
-			})
-		}
-
-		if len(m.records) > 1 {
-			shortcuts = append(shortcuts, []statusbar.Shortcut{
-				{"Next Record", keymap.Hint(detailsNextRecord)},
-				{"Prev Record", keymap.Hint(detailsPrevRecord)},
-			}...)
-		}
-
-		if m.config.ActiveCluster().HasSchemaRegistry() && m.focus == mainViewFocus {
-			shortcuts = append(shortcuts, statusbar.Shortcut{
-				Name:       "Toggle Record/Schema",
-				Keybinding: keymap.Hint(detailsToggleSchema),
-			})
-		}
-
-		return shortcuts
-	}
-
-	return []statusbar.Shortcut{
+	shortcuts := []statusbar.Shortcut{
+		{"Toggle Headers/Content", keymap.Hint(detailsToggleFocus)},
 		{"Go Back", keymap.Hint(detailsBack)},
+		{"Copy " + whatToCopy, keymap.Hint(detailsCopy)},
 	}
+	// before the record navigation, the footer drops the last shortcuts when it is too narrow
+	if m.canJumpToMatch() {
+		name := "Next/Prev Match"
+		if m.matchIdx >= 0 {
+			name += fmt.Sprintf(" (%d/%d)", m.matchIdx+1, len(m.matchLines))
+		}
+		shortcuts = append(shortcuts, statusbar.Shortcut{
+			Name:       name,
+			Keybinding: keymap.Hint(detailsNextMatch) + "/" + keymap.Hint(detailsPrevMatch),
+		})
+	}
+	shortcuts = append(shortcuts, m.recordShortcuts()...)
+
+	if m.config.ActiveCluster().HasSchemaRegistry() && m.focus == mainViewFocus {
+		shortcuts = append(shortcuts, statusbar.Shortcut{
+			Name:       "Toggle Record/Schema",
+			Keybinding: keymap.Hint(detailsToggleSchema),
+		})
+	}
+
+	return shortcuts
+}
+
+// recordShortcuts are the shortcuts that also work when the record could not be read.
+func (m *Model) recordShortcuts() []statusbar.Shortcut {
+	var shortcuts []statusbar.Shortcut
+	if len(m.records) > 1 {
+		shortcuts = append(shortcuts,
+			statusbar.Shortcut{Name: "Next Record", Keybinding: keymap.Hint(detailsNextRecord)},
+			statusbar.Shortcut{Name: "Prev Record", Keybinding: keymap.Hint(detailsPrevRecord)})
+	}
+	if m.topic != nil {
+		shortcuts = append(shortcuts, statusbar.Shortcut{Name: "Produce", Keybinding: keymap.Hint(detailsProduce)})
+	}
+	return shortcuts
 }
 
 func (m *Model) Title() string {
-	return "Topics / " + m.topicName + " / Partition / " + strconv.FormatInt(m.record.Partition, 10) +
+	return "Topics / " + m.topicTitle() + " / Partition / " + strconv.FormatInt(m.record.Partition, 10) +
 		" / Offset / " + strconv.FormatInt(m.record.Offset, 10)
+}
+
+func (m *Model) topicTitle() string {
+	if m.topic == nil {
+		return ""
+	}
+	return m.topic.Name
 }
 
 func New(
 	record *kadmin.ConsumerRecord,
-	topicName string,
+	topic *kadmin.ListedTopic,
 	records []kadmin.ConsumerRecord,
 	recordIndex int,
 	clipWriter clipper.Writer,
@@ -599,7 +618,7 @@ func New(
 		record:         record,
 		records:        records,
 		recordIndex:    recordIndex,
-		topicName:      topicName,
+		topic:          topic,
 		headerKeyTable: &headersTable,
 		focus:          mainViewFocus,
 		headerRows:     headerRows,

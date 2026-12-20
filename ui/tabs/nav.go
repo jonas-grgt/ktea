@@ -35,10 +35,11 @@ type ConsumePageDetails struct {
 }
 
 type RecordDetailsPageDetails struct {
-	Record    *kadmin.ConsumerRecord
-	TopicName string
-	Records   []kadmin.ConsumerRecord
-	Index     int
+	Record *kadmin.ConsumerRecord
+	// Topic is the topic of the records, a record can be produced to it from the details
+	Topic   *kadmin.ListedTopic
+	Records []kadmin.ConsumerRecord
+	Index   int
 	// Filter is the search the records were found with, what it matched is marked.
 	Filter *kadmin.Filter
 }

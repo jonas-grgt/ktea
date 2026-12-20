@@ -4,6 +4,7 @@ import (
 	"ktea/config"
 	"ktea/kadmin"
 	"ktea/keymap"
+	"ktea/kontext"
 	"ktea/serdes"
 	"ktea/tests"
 	"ktea/ui/clipper"
@@ -15,12 +16,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// newKeysPage opens the details of a record on a cluster without schema registry.
-func newKeysPage(record *kadmin.ConsumerRecord, records []kadmin.ConsumerRecord) *Model {
-	ktx := tests.NewKontext(tests.WithConfig(&config.Config{
+func keysKontext() *kontext.ProgramKtx {
+	return tests.NewKontext(tests.WithConfig(&config.Config{
 		Clusters: []config.Cluster{{Name: "prd", Active: true}},
 	}))
-	m := New(record, "topic", records, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
+}
+
+// newKeysPage opens the details of a record on a cluster without schema registry.
+func newKeysPage(record *kadmin.ConsumerRecord, records []kadmin.ConsumerRecord) *Model {
+	ktx := keysKontext()
+	m := New(record, &kadmin.ListedTopic{Name: "topic"}, records, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
 	m.View(ktx, tests.Renderer)
 	return m
 }

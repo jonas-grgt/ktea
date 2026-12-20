@@ -29,7 +29,7 @@ func TestFooterStaysInWindowForTallRecords(t *testing.T) {
 	}
 	value := "{" + strings.Repeat(`"field":"value",`, 60) + `"x":1}`
 	rec := kadmin.ConsumerRecord{Headers: headers, Payload: serdes.DesData{Value: value}}
-	model.topicsTabCtrl.ToRecordDetailsPage(tabs.RecordDetailsPageDetails{Record: &rec, TopicName: "orders", Records: []kadmin.ConsumerRecord{rec}, Index: 0})
+	model.topicsTabCtrl.ToRecordDetailsPage(tabs.RecordDetailsPageDetails{Record: &rec, Topic: &kadmin.ListedTopic{Name: "orders"}, Records: []kadmin.ConsumerRecord{rec}, Index: 0})
 	model.tabCtrl = model.topicsTabCtrl
 	model.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 

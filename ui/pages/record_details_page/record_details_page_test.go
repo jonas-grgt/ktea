@@ -35,7 +35,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			return nil
 		}}
 		ktx := tests.NewKontext(tests.WithWindowWidth(120))
-		m := New(record, "", []kadmin.ConsumerRecord{*record}, 0, clip, ktx, tabs.NewMockTopicsTabNavigator())
+		m := New(record, nil, []kadmin.ConsumerRecord{*record}, 0, clip, ktx, tabs.NewMockTopicsTabNavigator())
 		m.View(ktx, tests.Renderer)
 
 		m.Update(tests.Key('h'))
@@ -56,7 +56,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			},
 		}
 		ktx := tests.NewKontext(tests.WithWindowWidth(120))
-		m := New(record, "", []kadmin.ConsumerRecord{*record}, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
+		m := New(record, nil, []kadmin.ConsumerRecord{*record}, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
 
 		render := ansi.Strip(m.View(ktx, tests.Renderer))
 
@@ -80,7 +80,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			},
 		}
 		m := New(record,
-			"",
+			nil,
 			[]kadmin.ConsumerRecord{*record},
 			0,
 			clipper.NewMock(),
@@ -140,7 +140,7 @@ func TestRecordDetailsPage(t *testing.T) {
 				},
 			}
 			m := New(record,
-				"",
+				nil,
 				[]kadmin.ConsumerRecord{*record},
 				0,
 				clipper.NewMock(),
@@ -190,7 +190,7 @@ func TestRecordDetailsPage(t *testing.T) {
 				},
 			}
 			m := New(record,
-				"",
+				nil,
 				[]kadmin.ConsumerRecord{*record},
 				0,
 				clipper.NewMock(),
@@ -250,7 +250,7 @@ func TestRecordDetailsPage(t *testing.T) {
 				},
 			}
 			m := New(record,
-				"",
+				nil,
 				[]kadmin.ConsumerRecord{*record},
 				0,
 				clipper.NewMock(),
@@ -276,7 +276,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			Headers:   nil,
 		}
 		m := New(record,
-			"",
+			nil,
 			[]kadmin.ConsumerRecord{*record},
 			0,
 			clipper.NewMock(),
@@ -298,7 +298,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			Headers:   nil,
 		}
 		m := New(record,
-			"dev.title.test",
+			&kadmin.ListedTopic{Name: "dev.title.test"},
 			[]kadmin.ConsumerRecord{*record},
 			0,
 			clipper.NewMock(),
@@ -331,7 +331,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			},
 		}
 		m := New(record,
-			"",
+			nil,
 			[]kadmin.ConsumerRecord{*record},
 			0,
 			clipMock,
@@ -378,7 +378,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			},
 		}
 		m := New(record,
-			"",
+			nil,
 			[]kadmin.ConsumerRecord{*record},
 			0,
 			clipMock,
@@ -434,7 +434,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			},
 		}
 		m := New(record,
-			"",
+			nil,
 			[]kadmin.ConsumerRecord{*record},
 			0,
 			clipMock,
@@ -485,7 +485,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			},
 		}
 		m := New(record,
-			"",
+			nil,
 			[]kadmin.ConsumerRecord{*record},
 			0,
 			clipMock,
@@ -527,7 +527,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			},
 		}
 		m := New(record,
-			"",
+			nil,
 			[]kadmin.ConsumerRecord{*record},
 			0,
 			clipMock,
@@ -557,7 +557,7 @@ func TestRecordDetailsPage(t *testing.T) {
 			Headers:   []kadmin.Header{},
 		}
 		m := New(record,
-			"",
+			nil,
 			[]kadmin.ConsumerRecord{*record},
 			0,
 			clipper.NewMock(),
@@ -579,10 +579,10 @@ func TestRecordDetailsPage(t *testing.T) {
 }
 
 func TestRecordNavigation(t *testing.T) {
-	ctrlN := tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl}
-	ctrlP := tea.KeyPressMsg{Code: 'p', Mod: tea.ModCtrl}
+	nKey := tests.Key('n')
+	pKey := tests.Key('p')
 
-	t.Run("Ctrl+n navigates to next record", func(t *testing.T) {
+	t.Run("n navigates to next record", func(t *testing.T) {
 		record1 := &kadmin.ConsumerRecord{
 			Key:       "key-0",
 			Payload:   serdes.DesData{Value: `{"value":"first"}`},
@@ -598,7 +598,7 @@ func TestRecordNavigation(t *testing.T) {
 		records := []kadmin.ConsumerRecord{*record1, *record2}
 
 		m := New(record1,
-			"topic1",
+			&kadmin.ListedTopic{Name: "topic1"},
 			records,
 			0,
 			clipper.NewMock(),
@@ -607,7 +607,7 @@ func TestRecordNavigation(t *testing.T) {
 		)
 		m.View(tests.NewKontext(), tests.Renderer)
 
-		cmds := m.Update(ctrlN)
+		cmds := m.Update(nKey)
 		for _, msg := range tests.ExecuteBatchCmd(cmds) {
 			m.Update(msg)
 		}
@@ -616,7 +616,7 @@ func TestRecordNavigation(t *testing.T) {
 		assert.Equal(t, "key-1", m.record.Key)
 	})
 
-	t.Run("Ctrl+n shows error when no more records", func(t *testing.T) {
+	t.Run("n shows error when no more records", func(t *testing.T) {
 		record := &kadmin.ConsumerRecord{
 			Key:       "key-0",
 			Payload:   serdes.DesData{Value: `{"value":"first"}`},
@@ -626,7 +626,7 @@ func TestRecordNavigation(t *testing.T) {
 		records := []kadmin.ConsumerRecord{*record}
 
 		m := New(record,
-			"topic1",
+			&kadmin.ListedTopic{Name: "topic1"},
 			records,
 			0,
 			clipper.NewMock(),
@@ -635,14 +635,14 @@ func TestRecordNavigation(t *testing.T) {
 		)
 		m.View(tests.NewKontext(), tests.Renderer)
 
-		cmds := m.Update(ctrlN)
+		cmds := m.Update(nKey)
 
 		render := ansi.Strip(m.View(tests.NewKontext(), tests.Renderer))
 		assert.Contains(t, render, "no more records")
 		assert.Empty(t, cmds)
 	})
 
-	t.Run("Ctrl+p navigates to previous record", func(t *testing.T) {
+	t.Run("p navigates to previous record", func(t *testing.T) {
 		record1 := &kadmin.ConsumerRecord{
 			Key:       "key-0",
 			Payload:   serdes.DesData{Value: `{"value":"first"}`},
@@ -658,7 +658,7 @@ func TestRecordNavigation(t *testing.T) {
 		records := []kadmin.ConsumerRecord{*record1, *record2}
 
 		m := New(record2,
-			"topic1",
+			&kadmin.ListedTopic{Name: "topic1"},
 			records,
 			1,
 			clipper.NewMock(),
@@ -667,7 +667,7 @@ func TestRecordNavigation(t *testing.T) {
 		)
 		m.View(tests.NewKontext(), tests.Renderer)
 
-		cmds := m.Update(ctrlP)
+		cmds := m.Update(pKey)
 		for _, msg := range tests.ExecuteBatchCmd(cmds) {
 			m.Update(msg)
 		}
@@ -676,7 +676,7 @@ func TestRecordNavigation(t *testing.T) {
 		assert.Equal(t, "key-0", m.record.Key)
 	})
 
-	t.Run("Ctrl+p shows error when no previous records", func(t *testing.T) {
+	t.Run("p shows error when no previous records", func(t *testing.T) {
 		record := &kadmin.ConsumerRecord{
 			Key:       "key-0",
 			Payload:   serdes.DesData{Value: `{"value":"first"}`},
@@ -686,7 +686,7 @@ func TestRecordNavigation(t *testing.T) {
 		records := []kadmin.ConsumerRecord{*record}
 
 		m := New(record,
-			"topic1",
+			&kadmin.ListedTopic{Name: "topic1"},
 			records,
 			0,
 			clipper.NewMock(),
@@ -695,7 +695,7 @@ func TestRecordNavigation(t *testing.T) {
 		)
 		m.View(tests.NewKontext(), tests.Renderer)
 
-		cmds := m.Update(ctrlP)
+		cmds := m.Update(pKey)
 
 		render := ansi.Strip(m.View(tests.NewKontext(), tests.Renderer))
 		assert.Contains(t, render, "no previous records")
@@ -732,7 +732,7 @@ func TestRecordNavigation(t *testing.T) {
 		records := []kadmin.ConsumerRecord{*record1, *record2}
 
 		m := New(record1,
-			"topic1",
+			&kadmin.ListedTopic{Name: "topic1"},
 			records,
 			0,
 			clipper.NewMock(),
@@ -780,7 +780,7 @@ func TestRecordNavigation(t *testing.T) {
 		records := []kadmin.ConsumerRecord{*record}
 
 		m := New(record,
-			"topic1",
+			&kadmin.ListedTopic{Name: "topic1"},
 			records,
 			0,
 			clipper.NewMock(),
@@ -806,7 +806,7 @@ func TestJumpToMatches(t *testing.T) {
 	ktx := tests.NewKontext(tests.WithWindowWidth(120))
 	ktx.AvailableHeight = 20
 	newPage := func(filter *kadmin.Filter) *Model {
-		m := New(record, "", []kadmin.ConsumerRecord{*record}, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
+		m := New(record, nil, []kadmin.ConsumerRecord{*record}, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
 		m.MarkMatches(filter)
 		m.View(ktx, tests.Renderer)
 		return m
@@ -814,29 +814,29 @@ func TestJumpToMatches(t *testing.T) {
 	search := &kadmin.Filter{ValueFilter: kadmin.ContainsFilterType, ValueSearchTerm: "FAILED"}
 	visible := func(m *Model) string { return ansi.Strip(m.View(ktx, tests.Renderer)) }
 
-	t.Run("n and N scroll to the matches and wrap around", func(t *testing.T) {
+	t.Run("m and M scroll to the matches and wrap around", func(t *testing.T) {
 		m := newPage(search)
 		assert.NotContains(t, visible(m), `"f50"`)
-		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Next/Prev Match", Keybinding: "n/N"})
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Next/Prev Match", Keybinding: "m/M"})
 
-		m.Update(tests.Key('n'))
+		m.Update(tests.Key('m'))
 		assert.Contains(t, visible(m), `"f10"`)
-		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Next/Prev Match (1/3)", Keybinding: "n/N"})
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Next/Prev Match (1/3)", Keybinding: "m/M"})
 
-		m.Update(tests.Key('n'))
+		m.Update(tests.Key('m'))
 		assert.Contains(t, visible(m), `"f50"`)
 
-		m.Update(tests.Key('N'))
-		m.Update(tests.Key('N'))
+		m.Update(tests.Key('M'))
+		m.Update(tests.Key('M'))
 		assert.Contains(t, visible(m), `"f70"`, "wrapped to the last match")
 	})
 
 	t.Run("without matches there is nothing to jump to", func(t *testing.T) {
 		m := newPage(nil)
 
-		m.Update(tests.Key('n'))
+		m.Update(tests.Key('m'))
 
-		assert.NotContains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Next/Prev Match", Keybinding: "n/N"})
+		assert.NotContains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Next/Prev Match", Keybinding: "m/M"})
 	})
 }
 
@@ -849,7 +849,7 @@ func TestHeaderMatchesAreMarked(t *testing.T) {
 		},
 	}
 	ktx := tests.NewKontext(tests.WithWindowWidth(140))
-	m := New(record, "", []kadmin.ConsumerRecord{*record}, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
+	m := New(record, nil, []kadmin.ConsumerRecord{*record}, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
 	m.MarkMatches(&kadmin.Filter{HeaderFilter: kadmin.ContainsFilterType, HeaderSearchTerm: "trace"})
 
 	marked := styles.Match.Render("trace")
@@ -868,7 +868,7 @@ func TestMatchShortcutComesBeforeTheRecordNavigation(t *testing.T) {
 	record := &kadmin.ConsumerRecord{Payload: serdes.DesData{Value: `{"s":"FAILED"}`}}
 	records := []kadmin.ConsumerRecord{*record, *record}
 	ktx := tests.NewKontext(tests.WithWindowWidth(120))
-	m := New(record, "", records, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
+	m := New(record, nil, records, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
 	m.MarkMatches(&kadmin.Filter{Term: "failed"})
 
 	// the footer is built before the page is drawn, and drops the last shortcuts when it is too narrow
