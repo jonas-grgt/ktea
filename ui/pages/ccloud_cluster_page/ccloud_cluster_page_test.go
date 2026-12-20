@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"ktea/ccloud"
 	"ktea/config"
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/tests"
+	"ktea/ui/components/statusbar"
 	"ktea/ui/tabs"
 	"os/exec"
 	"strings"
@@ -237,4 +239,13 @@ func TestCCloudClusterPage(t *testing.T) {
 
 		assert.Equal(t, tabs.ToClustersPageCalledMsg{}, cmd())
 	})
+}
+
+func TestBackKeyFollowsTheKeyBindings(t *testing.T) {
+	t.Cleanup(keymap.Reset)
+	require.NoError(t, keymap.Apply(map[string][]string{"ccloud.back": {"ctrl+b"}}))
+	page, _, _ := newPage(newFake())
+
+	assert.Contains(t, page.Shortcuts(), statusbar.Shortcut{Name: "Go Back", Keybinding: "C-b"})
+	assert.Equal(t, tabs.ToClustersPageCalledMsg{}, page.Update(tests.Ctrl('b'))())
 }

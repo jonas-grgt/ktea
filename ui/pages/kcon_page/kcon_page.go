@@ -30,6 +30,8 @@ import (
 var (
 	actionBack    = keymap.Define("kcon.back", "kcon", "esc")
 	actionRefresh = keymap.Define("kcon.refresh", "kcon", "f5")
+	actionPause   = keymap.Define("kcon.pause", "kcon", "P")
+	actionResume  = keymap.Define("kcon.resume", "kcon", "R")
 )
 
 type Model struct {
@@ -113,7 +115,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			if !m.cmdBar.IsFocussed() {
 				return m.navigator.ToKConsPage()
 			}
-		case msg.String() == "P":
+		case keymap.Matches(msg, actionPause):
 			if m.stateChangingConnectorName == "" {
 				var name = m.selectedConnector()
 				log.Debug("Pausing", "connector name", name)
@@ -126,7 +128,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 					return ConnectorStateAlreadyChanging{}
 				}
 			}
-		case msg.String() == "R":
+		case keymap.Matches(msg, actionResume):
 			if m.stateChangingConnectorName == "" {
 				var name = m.selectedConnector()
 				m.connectorChangeState = "RESUMING"
@@ -299,8 +301,8 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{"Delete", cmdbar.DeleteHint()},
 		{"Sort", cmdbar.SortHint()},
 		{"Refresh", keymap.Hint(actionRefresh)},
-		{"Pause", "S-p"},
-		{"Resume", "S-r"},
+		{"Pause", keymap.Hint(actionPause)},
+		{"Resume", keymap.Hint(actionResume)},
 	}
 }
 

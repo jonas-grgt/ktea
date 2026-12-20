@@ -40,7 +40,8 @@ func TestKeysPage(t *testing.T) {
 		assert.Regexp(t, `Everywhere\s+Next\s+C-→, C-l\s+C-→, C-l`, r)
 		assert.Regexp(t, `Tables\s+Bottom\s+end, G\s+end, G`, r)
 		assert.Regexp(t, `│\s+Up\s+↑, k\s+↑, k`, r, "the section is shown once per group")
-		assert.Regexp(t, `Records\s+Copy\s+c\s+c`, r)
+		assert.Regexp(t, `Records\s+Back\s+esc\s+esc`, r)
+		assert.Regexp(t, `│\s+Copy\s+c\s+c`, r)
 		assert.Less(t, strings.Index(r, "Everywhere"), strings.Index(r, "Tables"), "sections in a fixed order")
 		assert.Less(t, strings.Index(r, "Tables"), strings.Index(r, "Records"))
 		assert.Contains(t, r, "Key Bindings (")
@@ -52,7 +53,7 @@ func TestKeysPage(t *testing.T) {
 
 		r := render()
 
-		assert.Regexp(t, `●\s+Records\s+Copy\s+C-s\s+c`, r)
+		assert.Regexp(t, `●\s+Copy\s+C-s\s+c`, r)
 		assert.Regexp(t, `●\s+Search\s+unbound\s+/`, r)
 	})
 

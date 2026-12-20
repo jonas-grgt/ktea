@@ -221,7 +221,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		if msg.String() == "esc" {
+		if keymap.Matches(msg, keymap.RecordsBack) {
 			m.cancelConsumption()
 			return m.navigator.ToTopicsPage(false)
 		} else if (keymap.Matches(msg, keymap.RecordsSearch) || keymap.Matches(msg, keymap.RecordsSearchExtended)) && !m.cmdBar.IsFocussed() {
@@ -431,13 +431,13 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 			{"View Record", keymap.Hint(keymap.RecordsOpen)},
 			{"Stop consuming", keymap.Hint(keymap.RecordsEndConsume)},
 			{"New Search", keymap.Hint(keymap.RecordsSearch)},
-			{"Go Back", "esc"},
+			{"Go Back", keymap.Hint(keymap.RecordsBack)},
 		})
 	} else if m.noRecordsAvailable || m.noRecordsFound {
 		return []statusbar.Shortcut{
 			{"Search", keymap.Hint(keymap.RecordsSearch)},
 			{"Advanced Search", keymap.Hint(keymap.RecordsSearchExtended)},
-			{"Go Back", "esc"},
+			{"Go Back", keymap.Hint(keymap.RecordsBack)},
 		}
 	} else if m.cmdBar.IsSorting() {
 		return []statusbar.Shortcut{
@@ -452,7 +452,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{"Search", keymap.Hint(keymap.RecordsSearch)},
 		{"Advanced Search", keymap.Hint(keymap.RecordsSearchExtended)},
 		{"Sort", keymap.Hint(recordsSort)},
-		{"Go Back", "esc"},
+		{"Go Back", keymap.Hint(keymap.RecordsBack)},
 	})
 }
 
