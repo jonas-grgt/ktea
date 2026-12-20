@@ -93,6 +93,10 @@ func NewConsumptionCmdbar() *ConsumptionCmdBar {
 		return true, m.SpinWithLoadingMsg("Consuming")
 	}
 	regainedFocusNotifier := func(msg ui.RegainedFocusMsg, m *notifier.Model) (bool, tea.Cmd) {
+		// keep showing why reading stopped
+		if m.State == notifier.Err {
+			return true, nil
+		}
 		return true, m.SpinWithLoadingMsg("Consuming")
 	}
 	consumptionEndedNotifier := func(msg kadmin.ConsumptionEndedMsg, m *notifier.Model) (bool, tea.Cmd) {
@@ -107,7 +111,12 @@ func NewConsumptionCmdbar() *ConsumptionCmdBar {
 		m.Idle()
 		return false, nil
 	}
+	readingErrorHandler := func(msg kadmin.ReadingErrorMsg, m *notifier.Model) (bool, tea.Cmd) {
+		m.ShowErrorMsg("Unable to read records", msg.Err)
+		return true, nil
+	}
 	notifierCmdBar := cmdbar.NewNotifierCmdBar("consumption-bar")
+	cmdbar.BindNotificationHandler(notifierCmdBar, readingErrorHandler)
 	cmdbar.BindNotificationHandler(notifierCmdBar, readingStartedNotifier)
 	cmdbar.BindNotificationHandler(notifierCmdBar, consumptionEndedNotifier)
 	cmdbar.BindNotificationHandler(notifierCmdBar, emptyTopicMsgHandler)

@@ -58,7 +58,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	// records keep being read while a record is viewed
 	if m.consumptionPage != nil && m.active != m.consumptionPage {
 		switch msg.(type) {
-		case kadmin.ConsumerRecordReceived, kadmin.ConsumptionEndedMsg, kadmin.EmptyTopicMsg, kadmin.NoRecordsFound:
+		case kadmin.ConsumerRecordReceived, kadmin.ConsumptionEndedMsg, kadmin.EmptyTopicMsg, kadmin.NoRecordsFound, kadmin.ReadingErrorMsg:
 			return m.consumptionPage.Update(msg)
 		}
 	}
