@@ -10,37 +10,192 @@ If you're a **k9s** user, you'll love **ktea**!
 
 ![ktea demo](docs/demo/demo.gif)
 
-## Installation
+- *Multi-Cluster Support*: Seamlessly connect to multiple Kafka clusters and switch between them with ease.
+- *Topic Management*: List, create, delete, and modify topics, including partition and offset details.
+- *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
+- *Consumer Group Insights*: Monitor consumer groups, view their members, and track offsets.
+- *Schema Registry Integration*: Browse, view, and register schemas effortlessly.
+- *Kafka Connect Integration*: Browse, view, and update Kafka Connect clusters.
 
-### Mac
+## Contents
+
+- [Using ktea](#using-ktea)
+  - [Installation](#installation)
+  - [Getting started](#getting-started)
+  - [Configuration](#configuration)
+  - [Connecting to clusters](#connecting-to-clusters)
+  - [Navigation and key bindings](#navigation-and-key-bindings)
+  - [Record preview](#record-preview)
+  - [Display settings](#display-settings)
+  - [Themes](#themes)
+  - [Debug logging](#debug-logging)
+  - [Roadmap](#roadmap)
+- [Developing ktea](#developing-ktea)
+  - [Prerequisites](#prerequisites)
+  - [Build from source](#build-from-source)
+  - [Local dev clusters](#local-dev-clusters)
+  - [Run ktea against a dev cluster](#run-ktea-against-a-dev-cluster)
+  - [Run tests](#run-tests)
+  - [Regenerate the demo](#regenerate-the-demo)
+
+## Using ktea
+
+### Installation
+
+#### Mac
 
 ```sh
 brew tap jonas-grgt/ktea
 brew install ktea
 ```
 
-### Linux
+#### Linux
 
-Binaries are available at the release page.
+Archives and `deb`, `rpm`, `apk` and Arch Linux packages are available on the
+[release page](https://github.com/jonas-grgt/ktea/releases).
 
-### Windows
+#### Windows
 
-Binaries are available at the release page.
+Binaries are available on the [release page](https://github.com/jonas-grgt/ktea/releases).
 
-## Usage
+#### From source
 
-### Navigation
+See [Build from source](#build-from-source).
+
+### Getting started
+
+```sh
+ktea
+```
+
+When no cluster is configured, ktea prompts you to add one. All cluster configurations, the initial one
+included, can be managed through the TUI.
+
+```
+Usage:
+  ktea [flags]
+  ktea confluent [flags]    start by adding a Confluent Cloud cluster using the Confluent CLI
+  ktea key-map              print the default keys for key-map.yaml
+
+Flags:
+  --debug        enable debug logging (see Debug logging)
+  --logoless     hide the ktea logo
+  --plain-fonts  disable Nerd Fonts (if you see weird icons)
+```
+
+### Configuration
+
+All configuration is stored in `~/.config/ktea/config.yaml`
+(`$XDG_CONFIG_HOME/ktea/config.yaml` when `XDG_CONFIG_HOME` is set, on macOS too).
+The same folder holds `key-map.yaml` ([key bindings](#key-bindings)) and `themes/` ([custom themes](#creating-your-own-theme)).
+
+Settings changed in the TUI are saved to `config.yaml`. If you edit it by hand, restart ktea to pick up the change.
+
+Example configuration file:
+
+```yaml
+plainFonts: true # when nerd-fonts are not available, set to true
+clusters:
+    - name: local
+      color: '#FF0000'
+      active: true
+      servers:
+          - localhost:9093
+      sasl:
+          authMethod: NONE
+      tls:
+          enable: true
+          skipVerify: false
+          caCertPath: "docker/cert/ca.crt"
+      schemaRegistry:
+          url: http://localhost:8081
+          username: "user"
+          password: "secret"
+      kafkaConnectClusters:
+          - name: PRD
+            url: http://localhost:8083
+            username: "admin"
+            password: "secret"
+```
+
+The display settings (`recordsPreview`, `hideShortcuts`, `disableMouse`, `hideLogo`) and `theme` are described below.
+
+### Connecting to clusters
+
+Multiple clusters can be added. Add one with `C-n` in the clusters tab, or upon startup when no cluster is configured.
+Cluster colors are set per cluster (`color`) and do not change with the theme.
+
+#### Authentication
+
+Set `sasl.authMethod` (with `sasl.username` and `sasl.password` when needed) to one of:
+
+| `authMethod`        | Meaning                    |
+|---------------------|----------------------------|
+| `NONE`              | no authentication          |
+| `SASL_PLAINTEXT`    | SASL PLAIN                 |
+| `SASL_SCRAM_SHA256` | SASL SCRAM-SHA-256         |
+| `SASL_SCRAM_SHA512` | SASL SCRAM-SHA-512         |
+
+#### TLS
+
+- `tls.enable: true` enables TLS.
+- `tls.skipVerify: true` skips TLS certificate verification (not recommended for production).
+- `tls.caCertPath` is the path of the CA certificate to use.
+- `tls.clientCert` and `tls.clientKey` are the paths of a client certificate and key, for mutual TLS.
+
+#### Schema Registry
+
+A cluster can have one Schema Registry under `schemaRegistry`: `url`, optional `username` and `password`
+(basic auth), and an optional `tls` section with `skipVerify` and `caCertPath`.
+
+#### Kafka Connect
+
+A cluster can have several Kafka Connect clusters under `kafkaConnectClusters`, each with a `name`, a `url` and
+optional `username` and `password` (basic auth).
+
+#### Confluent Cloud
+
+Confluent Cloud clusters can be added using the
+[Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html), which has to be on your `PATH`:
+
+```sh
+# macOS (Homebrew)
+brew install confluentinc/tap/cli
+
+# or the install script, it installs into ./bin, move it to a directory on your PATH
+curl -sL --http1.1 https://cnfl.io/cli | sh -s -- latest
+mv bin/confluent /usr/local/bin/
+
+# check it is found
+confluent version
+```
+
+ktea looks for the CLI when it starts, so restart it after installing.
+
+Adding a cluster (`C-n` in the clusters tab, or upon startup without clusters) then lets you choose between
+adding it manually or from Confluent Cloud. Running `ktea confluent` starts ktea right there.
+Logging in beforehand is optional, ktea offers to run `confluent login` when needed.
+Use `confluent login --save` to stay logged in.
+
+You choose the environment and Kafka cluster, then ktea creates an API key described as `ktea <date time>` and
+optionally a second one for the environment's Schema Registry, and saves the cluster to `config.yaml`.
+New API keys can take a minute or two to become active before you can switch to the cluster.
+
+### Navigation and key bindings
+
+#### Navigation
 
 All tables can be navigated using vi like bindings next to the arrow, page and home/end keys:
+
 - up: `k`
 - down: `j`
 - half page down: `d`
 - half page up: `u`
 - start / end: `g` / `G`
 
-### Key Bindings
+#### Key bindings
 
-Every key can be changed in Settings › Key Bindings. The actions are grouped by the screen they apply to,
+Every key can be changed in **Settings › Key Bindings**. The actions are grouped by the screen they apply to,
 changed ones are marked with `●` and `/` filters them. `enter` opens a popup for the selected action:
 
 - `a` records the next key you press as a new key, any key can be bound, `esc` and `enter` included
@@ -66,51 +221,21 @@ A list replaces the default keys, and `[]` unbinds an action. When the file is i
 default keys and the status bar says so; the page shows why and does not save until the file is fixed, as saving
 would drop what is in it. Saving from the page rewrites the file, comments written by hand are not kept.
 
-### Configuration
+#### Mouse
 
-All configuration is stored in `~/.config/ktea/config.yaml`
-(`$XDG_CONFIG_HOME/ktea/config.yaml` when `XDG_CONFIG_HOME` is set, on macOS too)
+ktea can be used with the mouse:
 
-All cluster configurations can be managed through the TUI even the initial one.
+- click a tab to switch to it, click `help` to show all keys
+- click a row to select it, double click it to open it as `enter` does
+- scroll a table or a record with the mouse wheel
 
-Example configuration file:
+While ktea uses the mouse, the terminal does not select text on a drag. Most terminals still select text
+while `shift` is held (`option` in iTerm2). The mouse can be left to the terminal in **Settings › Display**,
+which saves it to `config.yaml`:
 
 ```yaml
-plain-fonts: true # when nerd-fonts are not available, set to true
-clusters:
-    - name: local
-      color: '#FF0000'
-      active: true
-      servers:
-          - localhost:9093
-      sasl:
-          authMethod: NONE
-      tls:
-          enable: true
-          skipVerify: false
-          caCertPath: "docker/cert/ca.crt"
-      schema-registry:
-          url: http://localhost:8081
-          username: "user"
-          password: "secret"
-      kafka-connect-clusters:
-          - name: PRD
-            url: http://localhost:8083
-            username: "admin"
-            password: "secret"
+disableMouse: true
 ```
-
-### Debug logging
-
-Debug logs are written when `ktea` is started with `--debug`:
-
-```sh
-ktea --debug                 # writes ./debug.log
-ktea --debug=/tmp/ktea       # writes /tmp/ktea/debug.log (when /tmp/ktea is a directory)
-ktea --debug=/tmp/ktea.log   # writes /tmp/ktea.log
-```
-
-The path must be attached with `=`; `--debug /path` is not supported.
 
 ### Record preview
 
@@ -129,36 +254,23 @@ recordsPreview:
     position: bottom  # right (default) or bottom
 ```
 
-### Shortcuts footer
+### Display settings
+
+These can be changed in **Settings › Display**, which saves them to `config.yaml`.
+
+#### Shortcuts footer
 
 The bottom line of every page lists its shortcuts with the keys in use. When not all of them fit, it ends with
-the help key, `F1` shows all of them. The footer is shown by default and can be hidden in **Settings › Display**,
-which saves it to `config.yaml`:
+the help key, `F1` shows all of them. The footer is shown by default and can be hidden:
 
 ```yaml
 hideShortcuts: true
 ```
 
-### Mouse
-
-ktea can be used with the mouse:
-
-- click a tab to switch to it, click `help` to show all keys
-- click a row to select it, double click it to open it as `enter` does
-- scroll a table or a record with the mouse wheel
-
-While ktea uses the mouse, the terminal does not select text on a drag. Most terminals still select text
-while `shift` is held (`option` in iTerm2). The mouse can be left to the terminal in **Settings › Display**,
-which saves it to `config.yaml`:
-
-```yaml
-disableMouse: true
-```
-
-### Logo
+#### Logo
 
 The ASCII logo at the top of the screen is shown by default. Pass `--logoless` to hide it for a single run,
-or hide it persistently in **Settings › Display**, which saves it to `config.yaml`:
+or hide it persistently:
 
 ```yaml
 hideLogo: true
@@ -295,107 +407,78 @@ ktea does not start and prints which field is wrong, for example:
 ktea: theme "ocean": unknown color dark.primry
 ```
 
-Cluster colors are set per cluster (see above) and do not change with the theme.
+### Debug logging
 
-### Cluster Management
-
-Multiple clusters can be added.
-Upon startup when no cluster is configured, you will be prompted
-to add one.
-
-#### Confluent Cloud
-
-Confluent Cloud clusters can be added using the
-[Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html), which has to be on your `PATH`:
+Debug logs are written when `ktea` is started with `--debug`:
 
 ```sh
-# macOS (Homebrew)
-brew install confluentinc/tap/cli
-
-# or the install script, it installs into ./bin, move it to a directory on your PATH
-curl -sL --http1.1 https://cnfl.io/cli | sh -s -- latest
-mv bin/confluent /usr/local/bin/
-
-# check it is found
-confluent version
+ktea --debug                 # writes ./debug.log
+ktea --debug=/tmp/ktea       # writes /tmp/ktea/debug.log (when /tmp/ktea is a directory)
+ktea --debug=/tmp/ktea.log   # writes /tmp/ktea.log
 ```
 
-ktea looks for the CLI when it starts, so restart it after installing.
+The path must be attached with `=`; `--debug /path` is not supported.
 
-Adding a cluster (`C-n` in the clusters tab, or upon startup without clusters) then lets you choose between
-adding it manually or from Confluent Cloud. Running `ktea confluent` starts ktea right there.
-Logging in beforehand is optional, ktea offers to run `confluent login` when needed.
-Use `confluent login --save` to stay logged in.
-
-You choose the environment and Kafka cluster, then ktea creates an API key described as `ktea <date time>` and optionally a second one for the
-environment's Schema Registry, and saves the cluster to `config.yaml`.
-New API keys can take a minute or two to become active before you can switch to the cluster.
-
-#### TLS support
-
-- TLS can be enabled by setting `tls.enabled` to true in the cluster configuration.
-- `tls.skipVerify` can be set to true to skip TLS certificate verification (not recommended for production).
-- `tls.caCertPath` can be set to the path of the CA certificate to use
-
-#### Supported Auth Methods
-
-- None (no authentication)
-- SASL 
-    - Plaintext
-
-## Features
-
-- *Multi-Cluster Support*: Seamlessly connect to multiple Kafka clusters and switch between them with ease.
-- *Topic Management*: List, create, delete, and modify topics, including partition and offset details.
-- *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
-- *Consumer Group Insights*: Monitor consumer groups, view their members, and track offsets.
-- *Schema Registry Integration*: Browse, view, and register schemas effortlessly.
-- *Kafka Connect Integration*: Browse, view, and Update clusters.
-
-## Todo
+### Roadmap
 
 - Add more authentication methods
 - Add support for more message formats such as protobuf.
 - Add ACL management.
 - File based import/export of topics.
-- Add ability to delete specific schema versions.
 - Add consumption templating support.
 - Many more, just file an issue requesting a feature!
 
-## Development
+## Developing ktea
 
-### Dev cluster setup
+### Prerequisites
+
+- Go, at the version in [`go.mod`](go.mod)
+- Docker with Compose, for the local dev clusters and the tests (they use testcontainers)
+- `make` (optional, every goal below shows the command it wraps)
+
+Run `make` to list all goals.
+
+### Build from source
+
+```sh
+go build -o ktea ./cmd/ktea
+```
+
+Releases are built with [GoReleaser](https://goreleaser.com) from `.goreleaser.yaml`.
+
+### Local dev clusters
 
 A docker-compose setup is provided to quickly spin up a local Kafka cluster with pre-created topics, consumer groups,
-commited offsets etc ...
+committed offsets etc. All clusters bind port 9092, so only one runs at a time: every `up` goal stops the others first.
 
-`docker/docker-compose.yml` contains a cluster, schema-registry and kafka-connect setup.
-`docker/docker-compose-ssl.yml` contains a ssl enabled cluster only
-`docker/docker-compose-scram.yml` contains a Redpanda cluster with SASL/SCRAM
+| Goal            | Compose file                     | What runs                                                                                                                                                  |
+|-----------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `make up`       | `docker/docker-compose.yml`       | broker on `localhost:9092`, Schema Registry on `:8081`, Kafka Connect on `:8083` (basic auth `admin` / `secret`) and `:8084` (no auth) with datagen connectors |
+| `make up-ssl`   | `docker/docker-compose-ssl.yml`   | a cluster only: PLAINTEXT on `9092`, SSL on `9093`, SASL_SSL on `9094` (users in `docker/cert/server-jaas.conf`), CA in `docker/cert/ca.crt`             |
+| `make up-scram` | `docker/docker-compose-scram.yml` | Redpanda with SASL/SCRAM-SHA-256 (`admin` / `adminadmin`) and its Schema Registry on `:8081`                                                               |
 
-The `Makefile` wraps these, run `make` to list all goals:
+Other goals:
 
-- `make up`, `make up-ssl` or `make up-scram` starts a cluster (only one runs at a time, they all use port 9092)
 - `make seed` creates topics, consumer groups and offsets on the default cluster
+- `make logs` follows the logs of the running cluster
 - `make down` stops all clusters, `make clean` also deletes their data
 
-### Generate data
+The [example configuration](#configuration) connects to the `up-ssl` cluster on port 9093 with the dev CA.
 
-After the local cluster is up and running, you can generate some data to work with, 
-using `make generate` (`go run ./cmd/generate`).
+#### Generate data
 
-### Run `ktea`
+After the local cluster is up and running, you can generate some data to work with,
+using `make generate` (`go run ./cmd/generate`). It produces records to `localhost:9092` and registers
+their schemas in the Schema Registry on `localhost:8081`.
+
+### Run ktea against a dev cluster
 
 Use `make run` (`go run -tags dev ./cmd/ktea`) to run `ktea` from the root of the repository,
 or `make run-debug` to also write a `debug.log`
 (use `go run -tags dev ./cmd/ktea --debug=PATH` to write it somewhere else).
 
-> Note: running the tui with dev build tag will simulate an artificial slow network by sleeping for 2 seconds when doing network IO. This way the loaders and spinners can be visually asserted.
-> 
-
-### Demo
-
-The demo above is generated, see [docs/demo](docs/demo/README.md).
+> Note: running the tui with the `dev` build tag simulates an artificially slow network by sleeping for 2 seconds
+> when doing network IO. This way the loaders and spinners can be visually asserted.
 
 ### Run tests
 
@@ -403,5 +486,10 @@ Because of interfering testcontainers kafka brokers the tests, for now, can't be
 This will be fixed in the future.
 
 ```sh
-go test -count=1 ./...  -p 1
+go test -count=1 ./... -p 1
 ```
+
+### Regenerate the demo
+
+The demo GIF above is generated with [VHS](https://github.com/charmbracelet/vhs). With the dev cluster up and
+filled (`make up && make generate`), run `make demo`. See [docs/demo](docs/demo/README.md) for details.
