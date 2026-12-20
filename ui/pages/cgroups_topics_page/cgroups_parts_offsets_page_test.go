@@ -218,3 +218,15 @@ func TestCgroupPartsOffsetsPage(t *testing.T) {
 	})
 
 }
+
+func TestCgroupPartsOffsetsPageShowsListingError(t *testing.T) {
+	model, _ := New(kadmin.NewMockKadmin(), "test-group", tabs.NewMockCGroupsTabNavigator())
+	model.Update(kadmin.OffsetListingStartedMsg{})
+
+	model.Update(kadmin.OffsetListingErrorMsg{Err: fmt.Errorf("coordinator not available")})
+
+	render := ansi.Strip(model.View(tests.NewKontext(), tests.Renderer))
+	assert.Contains(t, render, "coordinator not available")
+	assert.NotContains(t, render, "Loading Offsets")
+	assert.NotEqual(t, stateOffsetsLoading, model.state)
+}
