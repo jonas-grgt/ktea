@@ -5,6 +5,7 @@ import (
 	"ktea/config"
 	"ktea/kadmin"
 	"ktea/serdes"
+	"ktea/styles"
 	"ktea/tests"
 	"ktea/ui/clipper"
 	"ktea/ui/components/statusbar"
@@ -836,4 +837,28 @@ func TestJumpToMatches(t *testing.T) {
 
 		assert.NotContains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Next/Prev Match", Keybinding: "n/N"})
 	})
+}
+
+func TestHeaderMatchesAreMarked(t *testing.T) {
+	record := &kadmin.ConsumerRecord{
+		Payload: serdes.DesData{Value: "{}"},
+		Headers: []kadmin.Header{
+			{Key: "other", Value: kadmin.NewHeaderValue("nothing")},
+			{Key: "trace-id", Value: kadmin.NewHeaderValue("abc-trace-1")},
+		},
+	}
+	ktx := tests.NewKontext(tests.WithWindowWidth(140))
+	m := New(record, "", []kadmin.ConsumerRecord{*record}, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
+	m.MarkMatches(&kadmin.Filter{HeaderFilter: kadmin.ContainsFilterType, HeaderSearchTerm: "trace"})
+
+	marked := styles.Match.Render("trace")
+
+	view := m.View(ktx, tests.Renderer)
+	assert.Contains(t, view, marked+"-id", "the key of a header that is not selected")
+
+	m.Update(tests.Key('h'))
+	m.Update(tests.Key(tea.KeyDown))
+	view = m.View(ktx, tests.Renderer)
+	assert.Contains(t, view, "\x1b[4mtrace\x1b[24m-id", "the key of the selected header is underlined")
+	assert.Contains(t, view, "abc-"+marked+"-1", "the value of the selected header")
 }

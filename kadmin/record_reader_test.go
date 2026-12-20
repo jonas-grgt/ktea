@@ -1215,25 +1215,48 @@ func TestFilterMatches(t *testing.T) {
 		filter *Filter
 		key    string
 		value  string
-		want   bool
+		// headers of the record
+		headers []Header
+		want    bool
 	}{
-		{"nil filter matches all", nil, "k", "v", true},
-		{"term matches key ignoring case", &Filter{Term: "ORDER"}, "order-1", "{}", true},
-		{"term matches value", &Filter{Term: "paid"}, "order-1", `{"status":"PAID"}`, true},
-		{"term matches neither", &Filter{Term: "nope"}, "order-1", "{}", false},
-		{"key starts with", &Filter{KeyFilter: StartsWithFilterType, KeySearchTerm: "ord"}, "order-1", "", true},
-		{"key starts with mismatch", &Filter{KeyFilter: StartsWithFilterType, KeySearchTerm: "der"}, "order-1", "", false},
-		{"value starts with applies type", &Filter{ValueFilter: StartsWithFilterType, ValueSearchTerm: "paid"}, "k", "unpaid", false},
+		{"nil filter matches all", nil, "k", "v", nil, true},
+		{"term matches key ignoring case", &Filter{Term: "ORDER"}, "order-1", "{}", nil, true},
+		{"term matches value", &Filter{Term: "paid"}, "order-1", `{"status":"PAID"}`, nil, true},
+		{"term matches neither", &Filter{Term: "nope"}, "order-1", "{}", nil, false},
+		{"key starts with", &Filter{KeyFilter: StartsWithFilterType, KeySearchTerm: "ord"}, "order-1", "", nil, true},
+		{"key starts with mismatch", &Filter{KeyFilter: StartsWithFilterType, KeySearchTerm: "der"}, "order-1", "", nil, false},
+		{"value starts with applies type", &Filter{ValueFilter: StartsWithFilterType, ValueSearchTerm: "paid"}, "k", "unpaid", nil, false},
 		{
 			"key and value are combined",
 			&Filter{KeyFilter: ContainsFilterType, KeySearchTerm: "order", ValueFilter: ContainsFilterType, ValueSearchTerm: "paid"},
-			"order-1", "open", false,
+			"order-1", "open", nil, false,
 		},
-		{"no filter type ignores term", &Filter{KeyFilter: NoFilterType, KeySearchTerm: "x"}, "k", "v", true},
+		{"no filter type ignores term", &Filter{KeyFilter: NoFilterType, KeySearchTerm: "x"}, "k", "v", nil, true},
+		{
+			name:    "header key matches",
+			filter:  &Filter{HeaderFilter: ContainsFilterType, HeaderSearchTerm: "trace"},
+			headers: []Header{{Key: "trace-id", Value: NewHeaderValue("1")}},
+			want:    true,
+		},
+		{
+			name:    "header value matches",
+			filter:  &Filter{HeaderFilter: GlobFilterType, HeaderSearchTerm: "ab*"},
+			headers: []Header{{Key: "x", Value: NewHeaderValue("abc")}},
+			want:    true,
+		},
+		{
+			name:    "no header matches",
+			filter:  &Filter{HeaderFilter: ContainsFilterType, HeaderSearchTerm: "trace"},
+			headers: []Header{{Key: "x", Value: NewHeaderValue("y")}},
+		},
+		{
+			name:   "a record without headers doesn't match a header search",
+			filter: &Filter{HeaderFilter: ContainsFilterType, HeaderSearchTerm: "trace"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, tt.filter.Matches(tt.key, tt.value))
+			assert.Equal(t, tt.want, tt.filter.Matches(tt.key, tt.value, tt.headers))
 		})
 	}
 }

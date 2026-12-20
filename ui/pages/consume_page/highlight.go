@@ -12,11 +12,11 @@ import (
 // matchColumnTitle is the title of the column showing where a value matched.
 const matchColumnTitle = "Match"
 
-// showMatchColumn reports whether the search has criteria on the value. The key
-// column shows what matched in the key, this column shows what matched in the value.
+// showMatchColumn reports whether the search has criteria on the value or headers. The key
+// column shows what matched in the key, this column shows what matched in the rest of the record.
 func (m *Model) showMatchColumn() bool {
 	f := m.readDetails.Filter
-	return f != nil && (f.Term != "" || f.ValueSearchTerm != "")
+	return f != nil && (f.Term != "" || f.ValueSearchTerm != "" || f.HeaderSearchTerm != "")
 }
 
 // matchCells are the cells of a row with the parts that matched the search marked.
@@ -64,6 +64,10 @@ func matchCellsOf(record *kadmin.ConsumerRecord, filter *kadmin.Filter, matchWid
 	if matchWidth > 0 && record.Err == nil {
 		cells.match = valueSnippet(record.Payload.Value, filter, matchWidth, selected)
 	}
+	// a header is shown when the value has nothing to show
+	if matchWidth > 0 && cells.match == "" {
+		cells.match = headerSnippet(record.Headers, filter, matchWidth, selected)
+	}
 	return cells
 }
 
@@ -100,4 +104,40 @@ func valueSnippet(value string, filter *kadmin.Filter, width int, selected bool)
 		snippet += "…"
 	}
 	return snippet
+}
+
+// headerSnippet is the first header that matched as "key: value", with the matches marked,
+// at most width bytes long. It is empty when no header matched.
+func headerSnippet(headers []kadmin.Header, filter *kadmin.Filter, width int, selected bool) string {
+	for _, h := range headers {
+		keySpans, valueSpans := filter.HeaderSpans(h)
+		if len(keySpans) == 0 && len(valueSpans) == 0 {
+			continue
+		}
+		value := h.Value.String()
+		// the value starts after "key: ", the spans shift with it
+		line := h.Key + ": " + value
+		spans := keySpans
+		for _, sp := range valueSpans {
+			spans = append(spans, kadmin.Span{Start: sp.Start + len(h.Key) + 2, End: sp.End + len(h.Key) + 2})
+		}
+		oneLine := strings.NewReplacer("\n", " ", "\r", " ", "\t", " ").Replace(line)
+		// cut at width, keeping the spans that are left whole or partly
+		to := min(len(oneLine), width)
+		for to < len(oneLine) && !utf8.RuneStart(oneLine[to]) {
+			to++
+		}
+		var inside []kadmin.Span
+		for _, sp := range spans {
+			if sp.Start < to {
+				inside = append(inside, kadmin.Span{Start: sp.Start, End: min(sp.End, to)})
+			}
+		}
+		snippet := ui.HighlightSpans(oneLine[:to], inside, selected)
+		if to < len(oneLine) {
+			snippet += "…"
+		}
+		return snippet
+	}
+	return ""
 }

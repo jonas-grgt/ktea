@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"ktea/serdes"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,7 +24,7 @@ import (
 type FilterType string
 
 // Matches reports whether a record satisfies every criterion set on the filter.
-func (f *Filter) Matches(key, value string) bool {
+func (f *Filter) Matches(key, value string, headers []Header) bool {
 	if f == nil {
 		return true
 	}
@@ -35,7 +36,19 @@ func (f *Filter) Matches(key, value string) bool {
 		}
 	}
 	return f.KeyFilter.matches(key, f.KeySearchTerm) &&
-		f.ValueFilter.matches(value, f.ValueSearchTerm)
+		f.ValueFilter.matches(value, f.ValueSearchTerm) &&
+		f.matchesHeaders(headers)
+}
+
+// matchesHeaders reports whether the key or value of any header satisfies the header criterion.
+func (f *Filter) matchesHeaders(headers []Header) bool {
+	if f.HeaderSearchTerm == "" {
+		return true
+	}
+	return slices.ContainsFunc(headers, func(h Header) bool {
+		return f.HeaderFilter.matches(h.Key, f.HeaderSearchTerm) ||
+			f.HeaderFilter.matches(h.Value.String(), f.HeaderSearchTerm)
+	})
 }
 
 func (t FilterType) matches(value, term string) bool {
@@ -267,6 +280,9 @@ type Filter struct {
 	KeySearchTerm   string
 	ValueFilter     FilterType
 	ValueSearchTerm string
+	// HeaderFilter matches the key and the value of the headers, a record needs one header that satisfies it.
+	HeaderFilter     FilterType
+	HeaderSearchTerm string
 }
 
 type ReadDetails struct {
@@ -541,7 +557,7 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 						desData, err = ka.deserialize(msg)
 
 						if rd.Filter != nil && err == nil {
-							if !rd.Filter.Matches(key, desData.Value) {
+							if !rd.Filter.Matches(key, desData.Value, headers) {
 								if reachedEnd {
 									return
 								}

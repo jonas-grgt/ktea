@@ -41,6 +41,8 @@ type searchValues struct {
 	keyTerm            string
 	valueFilter        kadmin.FilterType
 	valueTerm          string
+	headerFilter       kadmin.FilterType
+	headerTerm         string
 	startFrom          startPoint
 	relativeStartPoint kadmin.StartPoint
 	absoluteStartPoint string
@@ -80,6 +82,7 @@ func toSearchValues(topic *kadmin.ListedTopic, details kadmin.ReadDetails) searc
 	v := searchValues{
 		keyFilter:          kadmin.ContainsFilterType,
 		valueFilter:        kadmin.ContainsFilterType,
+		headerFilter:       kadmin.ContainsFilterType,
 		startFrom:          toFormStartPoint(details.StartPoint),
 		relativeStartPoint: kadmin.Today,
 		absoluteStartPoint: toAbsoluteStartPoint(details.StartPoint),
@@ -99,6 +102,9 @@ func toSearchValues(topic *kadmin.ListedTopic, details kadmin.ReadDetails) searc
 		}
 		if isFormFilterType(f.ValueFilter) {
 			v.valueFilter, v.valueTerm = f.ValueFilter, f.ValueSearchTerm
+		}
+		if isFormFilterType(f.HeaderFilter) {
+			v.headerFilter, v.headerTerm = f.HeaderFilter, f.HeaderSearchTerm
 		}
 	}
 	return v
@@ -127,6 +133,10 @@ func (m *searchModal) buildForm() {
 			searchTab{name: "Value", fields: []huh.Field{
 				filterTypeField(&v.valueFilter, "Value filter"),
 				huh.NewInput().Value(&v.valueTerm).Title("Value term").Description("Leave empty to not filter on value"),
+			}},
+			searchTab{name: "Header", fields: []huh.Field{
+				filterTypeField(&v.headerFilter, "Header filter"),
+				huh.NewInput().Value(&v.headerTerm).Title("Header term").Description("Matches the key or value of any header, leave empty to not filter on headers"),
 			}},
 			searchTab{name: "Start", fields: []huh.Field{
 				huh.NewSelect[startPoint]().
@@ -283,6 +293,10 @@ func (m *searchModal) readDetails() (kadmin.ReadDetails, error) {
 		filter.ValueFilter, filter.ValueSearchTerm = v.valueFilter, v.valueTerm
 	}
 
+	if v.headerTerm != "" {
+		filter.HeaderFilter, filter.HeaderSearchTerm = v.headerFilter, v.headerTerm
+	}
+
 	sp, err := m.startPoint()
 	if err != nil {
 		return kadmin.ReadDetails{}, err
@@ -386,7 +400,7 @@ func (m *searchModal) View(windowWidth int) string {
 const changedMarker = " ●"
 
 // advancedTabs are the tabs only shown when the modal is expanded.
-var advancedTabs = []string{"Key", "Value", "Start", "Partitions", "Limit"}
+var advancedTabs = []string{"Key", "Value", "Header", "Start", "Partitions", "Limit"}
 
 // isChanged reports whether the tab differs from the default search.
 func (m *searchModal) isChanged(tab string) bool {
@@ -399,6 +413,8 @@ func (m *searchModal) isChanged(tab string) bool {
 		return v.keyTerm != ""
 	case "Value":
 		return v.valueTerm != ""
+	case "Header":
+		return v.headerTerm != ""
 	case "Start":
 		return v.startFrom != toFormStartPoint(def.StartPoint)
 	case "Partitions":
