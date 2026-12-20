@@ -52,3 +52,60 @@ func TestGlobFilter(t *testing.T) {
 		assert.False(t, f.Matches("k", `{"id":1,"status":"open"}`))
 	})
 }
+
+func TestSpans(t *testing.T) {
+	text := func(s string, spans []Span) []string {
+		var out []string
+		for _, sp := range spans {
+			out = append(out, s[sp.Start:sp.End])
+		}
+		return out
+	}
+
+	t.Run("term matches every occurrence ignoring case", func(t *testing.T) {
+		f := &Filter{Term: "ab"}
+		assert.Equal(t, []string{"aB", "AB"}, text("xaBx-AB", f.KeySpans("xaBx-AB")))
+	})
+	t.Run("contains is case sensitive", func(t *testing.T) {
+		f := &Filter{KeyFilter: ContainsFilterType, KeySearchTerm: "ab"}
+		assert.Equal(t, []string{"ab", "ab"}, text("abxAbxab", f.KeySpans("abxAbxab")))
+	})
+	t.Run("starts with marks the prefix", func(t *testing.T) {
+		f := &Filter{ValueFilter: StartsWithFilterType, ValueSearchTerm: "ord"}
+		assert.Equal(t, []string{"ord"}, text("order-1", f.ValueSpans("order-1")))
+	})
+	t.Run("glob marks the text between wildcards", func(t *testing.T) {
+		f := &Filter{KeyFilter: GlobFilterType, KeySearchTerm: "*ORDER-?42*"}
+		assert.Equal(t, []string{"order-X42"}, text("my-order-X42-end", f.KeySpans("my-order-X42-end")))
+		f = &Filter{KeyFilter: GlobFilterType, KeySearchTerm: "a*b*c"}
+		assert.Equal(t, []string{"a", "b", "c"}, text("a--b--c", f.KeySpans("a--b--c")))
+	})
+	t.Run("glob without wildcards marks everything", func(t *testing.T) {
+		f := &Filter{KeyFilter: GlobFilterType, KeySearchTerm: "k-?"}
+		assert.Equal(t, []string{"k-1"}, text("k-1", f.KeySpans("k-1")))
+	})
+	t.Run("overlapping spans are merged", func(t *testing.T) {
+		f := &Filter{Term: "ab", KeyFilter: ContainsFilterType, KeySearchTerm: "bc"}
+		assert.Equal(t, []Span{{0, 3}}, f.KeySpans("abc"))
+	})
+	t.Run("offsets are bytes of the original text", func(t *testing.T) {
+		f := &Filter{Term: "é"}
+		assert.Equal(t, []Span{{1, 3}}, f.KeySpans("aÉb"))
+	})
+	t.Run("no filter and no match give no spans", func(t *testing.T) {
+		var nilFilter *Filter
+		assert.Empty(t, nilFilter.KeySpans("abc"))
+		assert.Empty(t, (&Filter{KeyFilter: GlobFilterType, KeySearchTerm: "x*"}).KeySpans("abc"))
+		assert.Empty(t, (&Filter{}).ValueSpans("abc"))
+	})
+}
+
+func TestValueSpansIn(t *testing.T) {
+	f := &Filter{Term: "fail", ValueFilter: GlobFilterType, ValueSearchTerm: "*Order-?1*"}
+	text := "{\n\t\"id\": \"order-X1\",\n\t\"status\": \"FAILED\"\n}"
+	var got []string
+	for _, sp := range f.ValueSpansIn(text) {
+		got = append(got, text[sp.Start:sp.End])
+	}
+	assert.Equal(t, []string{"order-X1", "FAIL"}, got, "the value need not match as a whole")
+}

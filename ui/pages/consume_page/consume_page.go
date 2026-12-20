@@ -52,6 +52,11 @@ type Model struct {
 	goToTop bool
 	// selected is the record selected by the user, nil until the cursor is moved
 	selected *rowKey
+	// recordIdx is the index in records of the record of each row
+	recordIdx map[rowKey]int
+	// cells caches the rows with their matches marked, for the width of the match column
+	cells      map[rowKey]matchCells
+	cellsWidth int
 }
 
 // isStale reports whether msg belongs to a consumption that has been replaced
@@ -80,6 +85,7 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		views = append(views, styles.CenterText(ktx.WindowWidth, ktx.AvailableHeight).
 			Render("👀 No records found for the given criteria\n\n"+searchedRange(m.readDetails)))
 	} else {
+		m.preview.filter = m.readDetails.Filter
 		// preview the selected record on the right or at the bottom when there is enough space
 		previewW, previewH := previewSize(m.config.RecordsPreview, ktx.WindowWidth, ktx.AvailableHeight)
 		tableW := ktx.WindowWidth
@@ -87,17 +93,33 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 			tableW -= previewW
 		}
 
-		keyCol := int(float64(tableW) * 0.4)
-		// fits "2006-01-02 15:04:05"
-		tsCol := max(int(float64(tableW)*0.2), 19)
-		PCol := int(float64(tableW) * 0.2)
-		oCol := tableW - keyCol - tsCol - PCol - 10
-		m.table.SetColumns([]table.Column{
+		// the match column shows where a value matched, it is left out when too narrow
+		keyCol, tsCol, PCol, oCol, matchCol := 0, 0, 0, 0, 0
+		if m.showMatchColumn() {
+			keyCol = int(float64(tableW) * 0.3)
+			tsCol = max(int(float64(tableW)*0.17), 19)
+			PCol = max(int(float64(tableW)*0.08), 12)
+			oCol = max(int(float64(tableW)*0.08), 10)
+			matchCol = tableW - keyCol - tsCol - PCol - oCol - 12
+		}
+		if matchCol < minMatchColumnWidth {
+			matchCol = 0
+			keyCol = int(float64(tableW) * 0.4)
+			// fits "2006-01-02 15:04:05"
+			tsCol = max(int(float64(tableW)*0.2), 19)
+			PCol = int(float64(tableW) * 0.2)
+			oCol = tableW - keyCol - tsCol - PCol - 10
+		}
+		columns := []table.Column{
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Key"), Width: keyCol},
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Timestamp"), Width: tsCol},
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Partition"), Width: PCol},
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Offset"), Width: oCol},
-		})
+		}
+		if matchCol > 0 {
+			columns = append(columns, table.Column{Title: matchColumnTitle, Width: matchCol})
+		}
+		m.table.SetColumns(columns)
 		m.table.SetRows(m.rows)
 		// a new search starts at the top; the cursor needs rows to move
 		if m.goToTop && len(m.rows) > 0 {
@@ -113,6 +135,8 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 				}
 			}
 		}
+		// what matched the search is marked, the selected row after the cursor is known
+		m.table.SetRows(m.displayRows(m.table.Cursor(), matchCol))
 		m.table.SetWidth(tableW - 2)
 		m.table.SetHeight(ktx.AvailableTableHeight() - previewH)
 
@@ -291,6 +315,9 @@ func (m *Model) previewedRecord() *kadmin.ConsumerRecord {
 	return m.selectedRecord()
 }
 
+// minMatchColumnWidth is the width from which the match column is shown.
+const minMatchColumnWidth = 12
+
 // rowKey identifies the record of a table row.
 type rowKey struct {
 	partition, offset string
@@ -350,7 +377,8 @@ func (m *Model) recordIndexForRow(row table.Row) int {
 
 func (m *Model) createRows() []table.Row {
 	var rows []table.Row
-	for _, rec := range m.records {
+	m.recordIdx = make(map[rowKey]int, len(m.records))
+	for i, rec := range m.records {
 
 		var key string
 		if rec.Key == "" {
@@ -359,15 +387,14 @@ func (m *Model) createRows() []table.Row {
 			key = rec.Key
 		}
 
-		rows = append(
-			rows,
-			table.Row{
-				key,
-				rec.Timestamp.Format("2006-01-02 15:04:05"),
-				strconv.FormatInt(rec.Partition, 10),
-				strconv.FormatInt(rec.Offset, 10),
-			},
-		)
+		row := table.Row{
+			key,
+			rec.Timestamp.Format("2006-01-02 15:04:05"),
+			strconv.FormatInt(rec.Partition, 10),
+			strconv.FormatInt(rec.Offset, 10),
+		}
+		rows = append(rows, row)
+		m.recordIdx[rowKey{partition: row[2], offset: row[3]}] = i
 	}
 
 	sort.SliceStable(rows, func(i, j int) bool {
@@ -534,6 +561,7 @@ func (m *Model) startReading(details kadmin.ReadDetails) tea.Cmd {
 	m.selected = nil
 	m.records = nil
 	m.rows = nil
+	m.cells = nil
 	m.noRecordsAvailable = false
 	m.noRecordsFound = false
 	m.goToTop = true

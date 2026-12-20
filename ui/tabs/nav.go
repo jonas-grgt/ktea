@@ -36,6 +36,8 @@ type RecordDetailsPageDetails struct {
 	TopicName string
 	Records   []kadmin.ConsumerRecord
 	Index     int
+	// Filter is the search the records were found with, what it matched is marked.
+	Filter *kadmin.Filter
 }
 
 type CGroupsTabNavigator interface {

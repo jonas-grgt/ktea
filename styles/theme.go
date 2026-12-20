@@ -36,8 +36,12 @@ type Scheme struct {
 	// Background, when set, paints the whole terminal while ktea runs and
 	// Text becomes the terminal's default text color. Nil keeps the terminal's colors.
 	Background color.Color
-	Syntax     string // chroma style used to highlight record payloads
-	IsDark     bool
+	// Match and OnMatch color the part of a record that matched a search.
+	// Both are optional, see MatchColors.
+	Match   color.Color
+	OnMatch color.Color
+	Syntax  string // chroma style used to highlight record payloads
+	IsDark  bool
 }
 
 // ThemeFunc returns the scheme for a dark or light terminal background,
@@ -280,6 +284,8 @@ func (s *Scheme) roles() map[string]*color.Color {
 		"success":      &s.Success,
 		"error":        &s.Error,
 		"background":   &s.Background,
+		"match":        &s.Match,
+		"onMatch":      &s.OnMatch,
 	}
 }
 
@@ -364,4 +370,21 @@ func validate(name, section string, m map[string]string) error {
 		}
 	}
 	return nil
+}
+
+// MatchColors returns the background and text color of search matches. Themes
+// that set neither get the highlight color with black or white text on it.
+func (s Scheme) MatchColors() (bg, fg color.Color) {
+	bg, fg = s.Match, s.OnMatch
+	if bg == nil {
+		bg = s.Highlight
+	}
+	if fg == nil {
+		if r, g, b, _ := bg.RGBA(); (299*r+587*g+114*b)/1000 > 0x7fff {
+			fg = c("#000000")
+		} else {
+			fg = c("#FFFFFF")
+		}
+	}
+	return bg, fg
 }

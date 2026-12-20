@@ -359,6 +359,8 @@ These colors can be set under `dark` and `light`:
 | `textMuted`    | secondary text and inactive border titles                            |
 | `textFaint`    | inactive tabs and placeholders                                       |
 | `onPrimary`    | text drawn on a `primary` background                                 |
+| `match`        | background of the part of a record that matched a search (defaults to `highlight`) |
+| `onMatch`      | text drawn on a `match` background (defaults to black or white, whichever reads better) |
 | `surface`      | status bar background                                                |
 | `surfaceAlt`   | inactive chips and buttons                                           |
 | `borderFocus`  | border of the focused element                                        |

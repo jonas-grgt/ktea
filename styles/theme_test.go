@@ -37,7 +37,7 @@ func TestLoad(t *testing.T) {
 				s, err := Load(name, "", dark)
 				require.NoError(t, err)
 				for role, c := range s.roles() {
-					if role == "background" { // optional
+					if role == "background" || role == "match" || role == "onMatch" { // optional
 						continue
 					}
 					assert.NotNil(t, *c, "%s dark=%v: %s", name, dark, role)
@@ -174,5 +174,25 @@ light:
 		_, err := Load("ghost", t.TempDir(), true)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), `theme "ghost"`)
+	})
+}
+
+func TestMatchColors(t *testing.T) {
+	t.Run("default to the highlight color with readable text", func(t *testing.T) {
+		bg, fg := Scheme{Highlight: lipgloss.Color("#FFFF00")}.MatchColors()
+		assert.Equal(t, lipgloss.Color("#FFFF00"), bg)
+		assert.Equal(t, lipgloss.Color("#000000"), fg)
+
+		_, fg = Scheme{Highlight: lipgloss.Color("#101010")}.MatchColors()
+		assert.Equal(t, lipgloss.Color("#FFFFFF"), fg)
+	})
+
+	t.Run("a theme file can set them", func(t *testing.T) {
+		dir := writeTheme(t, "mine", "base: default\ndark:\n  match: \"#112233\"\n  onMatch: \"#445566\"\n")
+		s, err := Load("mine", dir, true)
+		require.NoError(t, err)
+		bg, fg := s.MatchColors()
+		assert.Equal(t, lipgloss.Color("#112233"), bg)
+		assert.Equal(t, lipgloss.Color("#445566"), fg)
 	})
 }
