@@ -336,3 +336,12 @@ func TestCgroupsPageShowsListingError(t *testing.T) {
 	render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
 	assert.Contains(t, render, "failed to list groups boom")
 }
+
+func TestCgroupsPageListingErrorStopsLoading(t *testing.T) {
+	page, _ := New(&MockCGroupLister{}, &MockCGroupDeleter{}, tabs.NewMockCGroupsTabNavigator())
+	assert.Equal(t, stateLoading, page.state)
+
+	_ = page.Update(kadmin.ConsumerGroupListingErrorMsg{Err: errors.New("failed to list groups boom")})
+
+	assert.Equal(t, stateLoaded, page.state)
+}

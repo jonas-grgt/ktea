@@ -123,6 +123,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		m.state = stateLoaded
 		m.groups = msg.ConsumerGroups
 		m.tcb.ResetSearch()
+	case kadmin.ConsumerGroupListingErrorMsg:
+		// the error is shown by the notifier; stop loading so the
+		// spinner isn't restarted when the page regains focus
+		m.state = stateLoaded
 	case kadmin.CGroupDeletedMsg:
 		for i, group := range m.groups {
 			if group.Name == msg.GroupName {

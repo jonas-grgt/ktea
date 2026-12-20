@@ -240,7 +240,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.topicsTabCtrl.Update(msg)
 		}
 	case kadmin.ConsumerGroupsListedMsg,
-		kadmin.ConsumerGroupListingStartedMsg:
+		kadmin.ConsumerGroupListingStartedMsg,
+		kadmin.ConsumerGroupListingErrorMsg:
 		return m, m.cgroupsTabCtrl.Update(msg)
 	case sradmin.SubjectsListedMsg,
 		sradmin.GlobalCompatibilityListingStartedMsg,
