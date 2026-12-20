@@ -5,6 +5,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"ktea/kadmin"
 	"ktea/tests"
+	"ktea/ui"
 	"ktea/ui/tabs"
 	"strings"
 	"testing"
@@ -462,4 +463,16 @@ func TestTopicsPage(t *testing.T) {
 
 		assert.Nil(t, cmd)
 	})
+}
+
+func TestTopicsPageKeepsListingErrorAfterRegainingFocus(t *testing.T) {
+	page, _ := New(kadmin.NewMockKadmin(), tabs.NewMockTopicsTabNavigator())
+
+	_ = page.Update(kadmin.TopicListingStartedMsg{})
+	_ = page.Update(kadmin.TopicListedErrorMsg{Err: fmt.Errorf("cluster unreachable")})
+	_ = page.Update(ui.RegainedFocusMsg{})
+
+	render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
+	assert.Contains(t, render, "cluster unreachable")
+	assert.NotContains(t, render, "Loading Topics")
 }

@@ -175,6 +175,13 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		} else {
 			m.state = noSubjectsFound
 		}
+	case sradmin.SubjectListingErrorMsg:
+		// the error is shown by the notifier; stop loading so the
+		// spinner isn't restarted when the page regains focus
+		m.state = subjectsLoaded
+	case sradmin.SubjectDeletionErrorMsg:
+		// the subject has not been deleted, it is still listed
+		m.state = subjectsLoaded
 	case sradmin.GlobalCompatibilityListingStartedMsg:
 		cmds = append(cmds, msg.AwaitCompletion)
 	case sradmin.GlobalCompatibilityListedMsg:
@@ -435,6 +442,10 @@ func New(srClient sradmin.Client, navigator tabs.SrTabNavigator) (*Model, tea.Cm
 			if model.state == deleting {
 				cmd := m.SpinWithLoadingMsg("Deleting Subject")
 				return true, cmd
+			}
+			// keep showing the error
+			if m.State == notifier.Err {
+				return true, nil
 			}
 			return false, nil
 		},

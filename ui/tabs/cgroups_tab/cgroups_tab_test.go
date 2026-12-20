@@ -1,6 +1,7 @@
 package cgroups_tab
 
 import (
+	"errors"
 	"ktea/config"
 	"ktea/kadmin"
 	"ktea/tests"
@@ -111,4 +112,30 @@ func TestGroupsTab(t *testing.T) {
 		})
 	})
 
+}
+
+func TestGroupListingReachesGroupsPageWhileOffsetsPageIsActive(t *testing.T) {
+	ktx := tests.NewKontext()
+
+	t.Run("listed groups", func(t *testing.T) {
+		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, statusbar.New())
+		groupsTab.ToCGroupTopicsPage("some-group")
+
+		groupsTab.Update(kadmin.ConsumerGroupsListedMsg{ConsumerGroups: []*kadmin.ConsumerGroup{{Name: "Group1"}}})
+
+		groupsTab.ToCGroupsPage()
+		render := ansi.Strip(groupsTab.View(ktx, tests.Renderer))
+		assert.Contains(t, render, "Group1")
+		assert.NotContains(t, render, "Loading")
+	})
+
+	t.Run("listing error", func(t *testing.T) {
+		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, statusbar.New())
+		groupsTab.ToCGroupTopicsPage("some-group")
+
+		groupsTab.Update(kadmin.ConsumerGroupListingErrorMsg{Err: errors.New("cluster unreachable")})
+
+		groupsTab.ToCGroupsPage()
+		assert.Contains(t, ansi.Strip(groupsTab.View(ktx, tests.Renderer)), "cluster unreachable")
+	})
 }

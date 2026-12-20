@@ -34,7 +34,10 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
-	if msg, ok := msg.(sradmin.SubjectsListedMsg); ok {
+	// the subject listing belongs to the subjects page, also when another page is active
+	switch msg.(type) {
+	case sradmin.SubjectListingStartedMsg, sradmin.SubjectsListedMsg, sradmin.SubjectListingErrorMsg:
+		m.statusbar.SetProvider(m.active)
 		return m.subjectsPage.Update(msg)
 	}
 

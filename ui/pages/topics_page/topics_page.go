@@ -199,6 +199,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		m.topics = msg.Topics
 		m.goToTop = true
 		m.state = stateLoaded
+	case kadmin.TopicListedErrorMsg:
+		// the error is shown by the notifier; stop loading so the
+		// spinner isn't restarted when the page regains focus
+		m.state = stateLoaded
 	case kadmin.TopicDeletedMsg:
 		m.topics = slices.DeleteFunc(
 			m.topics,
@@ -387,6 +391,10 @@ func New(
 			if m.state == stateRefreshing || m.state == stateLoading {
 				cmd := model.SpinWithLoadingMsg("Loading Topics")
 				return true, cmd
+			}
+			// keep showing why the topics could not be listed
+			if model.State == notifier.Err {
+				return true, nil
 			}
 			return false, nil
 		},
