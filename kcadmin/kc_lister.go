@@ -11,12 +11,13 @@ func (k *DefaultKcAdmin) ListActiveConnectors() tea.Msg {
 
 	if err != nil {
 		log.Error("Error Listing Kafka Connectors", err)
-		return ConnectorListingErrMsg{err}
+		return ConnectorListingErrMsg{Err: err}
 	}
 
 	var (
-		cChan = make(chan Connectors)
-		eChan = make(chan error)
+		// buffered, the listing must not block when its result is never awaited
+		cChan = make(chan Connectors, 1)
+		eChan = make(chan error, 1)
 	)
 
 	go execReq(
@@ -26,5 +27,5 @@ func (k *DefaultKcAdmin) ListActiveConnectors() tea.Msg {
 		func(e error) { eChan <- e },
 	)
 
-	return ConnectorListingStartedMsg{cChan, eChan}
+	return ConnectorListingStartedMsg{Connectors: cChan, Err: eChan}
 }

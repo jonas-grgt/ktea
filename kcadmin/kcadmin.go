@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"ktea/async"
 	"ktea/config"
 	"ktea/kadmin"
 	"net/http"
@@ -84,10 +85,13 @@ type DefaultKcAdmin struct {
 type ConnectorListingStartedMsg struct {
 	Connectors chan Connectors
 	Err        chan error
+	// ReqID is set by the page that requested the listing, and copied into its result.
+	ReqID async.ReqID
 }
 
 type ConnectorsListedMsg struct {
 	Connectors
+	ReqID async.ReqID
 }
 
 type KafkaConnectVersion struct {
@@ -130,14 +134,15 @@ type PausingErrMsg struct {
 func (c *ConnectorListingStartedMsg) AwaitCompletion() tea.Msg {
 	select {
 	case con := <-c.Connectors:
-		return ConnectorsListedMsg{con}
+		return ConnectorsListedMsg{Connectors: con, ReqID: c.ReqID}
 	case err := <-c.Err:
-		return ConnectorListingErrMsg{err}
+		return ConnectorListingErrMsg{Err: err, ReqID: c.ReqID}
 	}
 }
 
 type ConnectorListingErrMsg struct {
-	Err error
+	Err   error
+	ReqID async.ReqID
 }
 
 type ConnectorDeletionStartedMsg struct {

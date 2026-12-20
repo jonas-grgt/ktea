@@ -3,6 +3,7 @@ package kadmin
 import (
 	"errors"
 	"io"
+	"ktea/async"
 	"net"
 	"syscall"
 
@@ -19,6 +20,7 @@ type TopicLister interface {
 
 type TopicsListedMsg struct {
 	Topics []ListedTopic
+	ReqID  async.ReqID
 }
 
 type TopicRecordCount struct {
@@ -30,18 +32,21 @@ type TopicRecordCount struct {
 type TopicListingStartedMsg struct {
 	Err    chan error
 	Topics chan []ListedTopic
+	// ReqID is set by the page that requested the listing, and copied into its result.
+	ReqID async.ReqID
 }
 
 type TopicListedErrorMsg struct {
-	Err error
+	Err   error
+	ReqID async.ReqID
 }
 
 func (m *TopicListingStartedMsg) AwaitTopicListCompletion() tea.Msg {
 	select {
 	case topics := <-m.Topics:
-		return TopicsListedMsg{Topics: topics}
+		return TopicsListedMsg{Topics: topics, ReqID: m.ReqID}
 	case err := <-m.Err:
-		return TopicListedErrorMsg{Err: err}
+		return TopicListedErrorMsg{Err: err, ReqID: m.ReqID}
 	}
 }
 
@@ -61,14 +66,15 @@ func (t *ListedTopic) Partitions() []int {
 }
 
 func (ka *SaramaKafkaAdmin) ListTopics() tea.Msg {
-	errChan := make(chan error)
-	topicsChan := make(chan []ListedTopic)
+	// buffered, the listing must not block when its result is never awaited
+	errChan := make(chan error, 1)
+	topicsChan := make(chan []ListedTopic, 1)
 
 	go ka.doListTopics(errChan, topicsChan)
 
 	return TopicListingStartedMsg{
-		errChan,
-		topicsChan,
+		Err:    errChan,
+		Topics: topicsChan,
 	}
 }
 
