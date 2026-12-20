@@ -3,6 +3,7 @@ package cgroups_page
 import (
 	"charm.land/log/v2"
 	"fmt"
+	"ktea/async"
 	"ktea/kadmin"
 	"ktea/keymap"
 	"ktea/kontext"
@@ -41,6 +42,8 @@ const (
 
 type Model struct {
 	lister        kadmin.CGroupLister
+	// req is the listing the page waits for, the results of older listings are dropped
+	req async.Tracker
 	table         table.Model
 	border        *border.Model
 	tcb           *cmdbar.TableCmdsBar
@@ -97,6 +100,23 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		return cmd
 	}
 
+	// drop the messages of a listing that has been replaced by a newer one
+	switch msg := msg.(type) {
+	case kadmin.ConsumerGroupListingStartedMsg:
+		if m.req.Stale(msg.ReqID) {
+			// still awaited, so the listing completes, its result is dropped below
+			return msg.AwaitCompletion
+		}
+	case kadmin.ConsumerGroupsListedMsg:
+		if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	case kadmin.ConsumerGroupListingErrorMsg:
+		if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	}
+
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
@@ -115,10 +135,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		case keymap.Matches(msg, actionRefresh):
 			m.groups = nil
 			m.state = stateRefreshing
-			return m.lister.ListCGroups
+			return m.listCGroups()
 		}
 	case ktable.RowActivatedMsg:
 		return m.viewSelected()
+	case kadmin.ConsumerGroupListingStartedMsg:
+		cmds = append(cmds, msg.AwaitCompletion)
 	case kadmin.CGroupDeletionStartedMsg:
 		cmds = append(cmds, msg.AwaitCompletion)
 	case kadmin.ConsumerGroupsListedMsg:
@@ -157,6 +179,21 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	}
 
 	return tea.Batch(cmds...)
+}
+
+// listCGroups starts a new listing, replacing the one the page waits for.
+// The listing is tagged here, a Cmd runs on its own goroutine.
+func (m *Model) listCGroups() tea.Cmd {
+	id := m.req.Start()
+	lister := m.lister
+	return func() tea.Msg {
+		msg := lister.ListCGroups()
+		if started, ok := msg.(kadmin.ConsumerGroupListingStartedMsg); ok {
+			started.ReqID = id
+			return started
+		}
+		return msg
+	}
 }
 
 func (m *Model) columnTitle(title string) string {
@@ -388,5 +425,5 @@ func New(
 		}))
 	m.sort = sortByBar.SortedBy()
 	m.state = stateLoading
-	return m, m.lister.ListCGroups
+	return m, m.listCGroups()
 }
