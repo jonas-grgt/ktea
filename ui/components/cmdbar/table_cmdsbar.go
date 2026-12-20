@@ -22,6 +22,9 @@ func SearchHint() string { return keymap.Hint(actionSearch) }
 // DeleteHint is the key that opens the delete confirmation, e.g. "F2".
 func DeleteHint() string { return keymap.Hint(ActionDelete) }
 
+// SortHint is the key that opens the sort bar, e.g. "F3".
+func SortHint() string { return keymap.Hint(actionSort) }
+
 type TableCmdsBar struct {
 	notifierCBar     CmdBar
 	searchCBar       *SearchCmdBar

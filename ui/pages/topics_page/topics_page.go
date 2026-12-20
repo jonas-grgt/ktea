@@ -53,7 +53,6 @@ type Model struct {
 	topics                    []kadmin.ListedTopic
 	table                     table.Model
 	border                    *border.Model
-	shortcuts                 []statusbar.Shortcut
 	tcb                       *cmdbar.TableCmdsBar
 	confirm                   *confirm.Model
 	deleter                   kadmin.TopicDeleter
@@ -335,7 +334,19 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 			return shortCuts
 		}
 	}
-	return m.shortcuts
+	return []statusbar.Shortcut{
+		{"Quick Consume", keymap.Hint(actionConsumeQuick)},
+		{"Advanced Search", keymap.Hint(actionConsumeSearch)},
+		{"Live Consume", keymap.Hint(actionConsumeLive)},
+		{"Search", cmdbar.SearchHint()},
+		{"Produce", keymap.Hint(actionProduce)},
+		{"Create", keymap.Hint(actionCreate)},
+		{"Configs", keymap.Hint(actionConfigs)},
+		{"Delete", cmdbar.DeleteHint()},
+		{"Sort", cmdbar.SortHint()},
+		{"Toggle Internal Topics", keymap.Hint(actionToggleInternal)},
+		{"Refresh", keymap.Hint(actionRefresh)},
+	}
 }
 
 func (m *Model) Refresh() tea.Cmd {
@@ -349,19 +360,6 @@ func New(
 ) (*Model, tea.Cmd) {
 	var m = Model{}
 	m.navigator = navigator
-	m.shortcuts = []statusbar.Shortcut{
-		{"Quick Consume", keymap.Hint(actionConsumeQuick)},
-		{"Advanced Search", keymap.Hint(actionConsumeSearch)},
-		{"Live Consume", "S-l"},
-		{"Search", "/"},
-		{"Produce", keymap.Hint(actionProduce)},
-		{"Create", keymap.Hint(actionCreate)},
-		{"Configs", keymap.Hint(actionConfigs)},
-		{"Delete", "F2"},
-		{"Sort", "F3"},
-		{"Toggle Internal Topics", keymap.Hint(actionToggleInternal)},
-		{"Refresh", keymap.Hint(actionRefresh)},
-	}
 
 	m.table = ktable.NewDefaultTable()
 

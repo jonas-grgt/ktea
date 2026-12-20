@@ -676,7 +676,7 @@ func TestConsumptionPage(t *testing.T) {
 
 		assert.Equal(t, []statusbar.Shortcut{
 			{"Cancel Sorting", "F3"},
-			{"Select Sorting Column", "←/→/h/l"},
+			{"Select Sorting Column", "h/←/l/→"},
 			{"Apply Sorting Column", "enter"},
 		}, m.Shortcuts())
 	})

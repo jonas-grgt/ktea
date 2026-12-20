@@ -34,6 +34,9 @@ var (
 	actionKafkaConnectTab = keymap.Define("upsert_cluster.tab_kafka_connect", "upsert_cluster", "f6")
 )
 
+// ResetHint is the key that resets the cluster form, e.g. "C-r".
+func ResetHint() string { return keymap.Hint(actionReset) }
+
 type authSelection int
 
 type formState int

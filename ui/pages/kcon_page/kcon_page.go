@@ -295,9 +295,9 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 	}
 
 	return []statusbar.Shortcut{
-		{"Search", "/"},
-		{"Delete", "F2"},
-		{"Sort", "F3"},
+		{"Search", cmdbar.SearchHint()},
+		{"Delete", cmdbar.DeleteHint()},
+		{"Sort", cmdbar.SortHint()},
 		{"Refresh", keymap.Hint(actionRefresh)},
 		{"Pause", "S-p"},
 		{"Resume", "S-r"},

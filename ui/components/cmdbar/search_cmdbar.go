@@ -16,6 +16,9 @@ var (
 	actionCancel  = keymap.Define("cmdbar.cancel", "cmdbar", "esc")
 )
 
+// ConfirmHint is the key that confirms the search or the selected sorting, e.g. "enter".
+func ConfirmHint() string { return keymap.Hint(actionConfirm) }
+
 type state int
 
 const (

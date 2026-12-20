@@ -18,6 +18,9 @@ var (
 	actionSortNext     = keymap.Define("cmdbar.sort_next", "cmdbar", "l", "right")
 )
 
+// SortMoveHint is the keys that select the previous and the next sorting column, e.g. "h/←/l/→".
+func SortMoveHint() string { return keymap.Hints(actionSortPrevious, actionSortNext) }
+
 const (
 	Asc       Direction = true
 	Desc      Direction = false
@@ -132,10 +135,10 @@ func (m *SortByCmdBar) Update(msg tea.Msg) (bool, tea.Msg, tea.Cmd) {
 
 func (m *SortByCmdBar) Shortcuts() []statusbar.Shortcut {
 	return []statusbar.Shortcut{
-		{"Move", "←/→"},
+		{"Move", SortMoveHint()},
 		{"Select sorting", keymap.Hint(actionConfirm)},
 		{"Toggle direction", keymap.Hint(actionConfirm)},
-		{"Cancel", fmt.Sprintf("%s/%s", keymap.Hint(actionCancel), keymap.Hint(actionSort))},
+		{"Cancel", keymap.Hints(actionCancel, actionSort)},
 	}
 }
 

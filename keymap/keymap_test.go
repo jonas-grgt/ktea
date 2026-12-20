@@ -95,3 +95,16 @@ func TestHint(t *testing.T) {
 	assert.Equal(t, "F2", Hint(RecordsEndConsume))
 	assert.Equal(t, "←/→", Hint(TableTop))
 }
+
+func TestHints(t *testing.T) {
+	t.Cleanup(Reset)
+	Reset()
+
+	assert.Equal(t, "", Hints(), "no actions, no hint")
+	assert.Equal(t, "C-←/h/C-→/l", Hints(TabsPrevious, TabsNext))
+
+	require.NoError(t, Apply(map[string][]string{"records.copy": {}}))
+	assert.Equal(t, "F2", Hints(RecordsCopy, RecordsEndConsume), "an unbound action is left out")
+	assert.Equal(t, "F2", Hints(RecordsEndConsume, RecordsCopy), "no dangling separator")
+	assert.Equal(t, "", Hints(RecordsCopy), "empty when none is bound")
+}
