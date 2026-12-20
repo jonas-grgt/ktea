@@ -794,3 +794,46 @@ func TestRecordNavigation(t *testing.T) {
 		}
 	})
 }
+
+func TestJumpToMatches(t *testing.T) {
+	var fields []string
+	for i := range 80 {
+		fields = append(fields, fmt.Sprintf(`"f%d":"%s"`, i, map[bool]string{true: "FAILED", false: "ok"}[i == 10 || i == 50 || i == 70]))
+	}
+	record := &kadmin.ConsumerRecord{Payload: serdes.DesData{Value: "{" + strings.Join(fields, ",") + "}"}}
+	ktx := tests.NewKontext(tests.WithWindowWidth(120))
+	ktx.AvailableHeight = 20
+	newPage := func(filter *kadmin.Filter) *Model {
+		m := New(record, "", []kadmin.ConsumerRecord{*record}, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
+		m.MarkMatches(filter)
+		m.View(ktx, tests.Renderer)
+		return m
+	}
+	search := &kadmin.Filter{ValueFilter: kadmin.ContainsFilterType, ValueSearchTerm: "FAILED"}
+	visible := func(m *Model) string { return ansi.Strip(m.View(ktx, tests.Renderer)) }
+
+	t.Run("n and N scroll to the matches and wrap around", func(t *testing.T) {
+		m := newPage(search)
+		assert.NotContains(t, visible(m), `"f50"`)
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Next/Prev Match", Keybinding: "n/N"})
+
+		m.Update(tests.Key('n'))
+		assert.Contains(t, visible(m), `"f10"`)
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Next/Prev Match (1/3)", Keybinding: "n/N"})
+
+		m.Update(tests.Key('n'))
+		assert.Contains(t, visible(m), `"f50"`)
+
+		m.Update(tests.Key('N'))
+		m.Update(tests.Key('N'))
+		assert.Contains(t, visible(m), `"f70"`, "wrapped to the last match")
+	})
+
+	t.Run("without matches there is nothing to jump to", func(t *testing.T) {
+		m := newPage(nil)
+
+		m.Update(tests.Key('n'))
+
+		assert.NotContains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Next/Prev Match", Keybinding: "n/N"})
+	})
+}
