@@ -57,16 +57,22 @@ type ConnCheckStartedMsg struct {
 func (c *ConnCheckStartedMsg) AwaitCompletion() tea.Msg {
 	select {
 	case <-c.Connected:
-		return ConnCheckSucceededMsg{}
+		return ConnCheckSucceededMsg{Cluster: c.Cluster}
 	case err := <-c.Err:
-		return ConnCheckErrMsg{Err: err}
+		return ConnCheckErrMsg{Cluster: c.Cluster, Err: err}
 	}
 }
 
-type ConnCheckSucceededMsg struct{}
+// ConnCheckSucceededMsg reports that the connection to Cluster could be made.
+// Cluster is the one that was checked, the UI may have moved on since.
+type ConnCheckSucceededMsg struct {
+	Cluster *config.Cluster
+}
 
+// ConnCheckErrMsg reports that the connection to Cluster failed.
 type ConnCheckErrMsg struct {
-	Err error
+	Cluster *config.Cluster
+	Err     error
 }
 
 func ToSaramaCfg(cluster *config.Cluster) *sarama.Config {

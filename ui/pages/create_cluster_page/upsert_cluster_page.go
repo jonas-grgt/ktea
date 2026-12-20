@@ -234,17 +234,38 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			)
 		}
 	case kadmin.ConnCheckStartedMsg:
-		m.formState = loading
+		if m.formState != loading {
+			// started elsewhere, e.g. by the clusters page before navigating here.
+			// Still awaited so it completes, but its result is ignored below.
+			return msg.AwaitCompletion
+		}
 		cmds = append(cmds, msg.AwaitCompletion)
 	case kadmin.ConnCheckSucceededMsg:
+		if m.formState != loading {
+			// not a check this page started, registering would save a form never submitted
+			return nil
+		}
 		m.formState = none
 		cmds = append(cmds, m.registerCluster)
+	case kadmin.ConnCheckErrMsg:
+		if m.formState != loading {
+			return nil
+		}
 	case sradmin.ConnCheckStartedMsg:
-		m.formState = loading
+		if m.formState != loading {
+			return msg.AwaitCompletion
+		}
 		cmds = append(cmds, msg.AwaitCompletion)
 	case sradmin.ConnCheckSucceededMsg:
+		if m.formState != loading {
+			return nil
+		}
 		m.formState = none
 		return m.registerCluster
+	case sradmin.ConnCheckErrMsg:
+		if m.formState != loading {
+			return nil
+		}
 	case config.ClusterRegisteredMsg:
 		m.preEditName = &msg.Cluster.Name
 		m.clusterToEdit = msg.Cluster

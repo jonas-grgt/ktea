@@ -930,6 +930,7 @@ func TestClusterForm(t *testing.T) {
 		page, ktx := createClusterPage()
 
 		// when
+		page.formState = loading // as after submitting the form
 		page.Update(kadmin.ConnCheckStartedMsg{})
 
 		// then
@@ -1269,6 +1270,7 @@ func TestEditClusterForm(t *testing.T) {
 			}))))
 
 		// when
+		page.formState = loading // as after submitting the form
 		page.Update(kadmin.ConnCheckStartedMsg{})
 
 		// then
@@ -1388,6 +1390,7 @@ func TestEditClusterForm(t *testing.T) {
 		)
 
 		// when
+		page.formState = loading // as after submitting the form
 		page.Update(kadmin.ConnCheckErrMsg{Err: fmt.Errorf("kafka: client has run out of available brokers to talk to")})
 
 		// then
@@ -1605,5 +1608,61 @@ func TestCreateClusterPageBeforeWindowIsSized(t *testing.T) {
 			)
 			page.View(ktx, tests.Renderer)
 		})
+	})
+}
+
+// The clusters page checks the connection before switching. When the user opens this page
+// while that check runs, its result must not register the form that was never submitted.
+func TestIgnoresConnCheckItDidNotStart(t *testing.T) {
+	registered := func(msgs []tea.Msg) bool {
+		for _, msg := range msgs {
+			if _, ok := msg.(config.CapturedRegistrationDetails); ok {
+				return true
+			}
+		}
+		return false
+	}
+
+	t.Run("kafka check succeeded", func(t *testing.T) {
+		page, _ := createClusterPage()
+
+		cmd := page.Update(kadmin.ConnCheckSucceededMsg{Cluster: &config.Cluster{Name: "prd"}})
+
+		assert.False(t, registered(tests.ExecuteBatchCmd(cmd)))
+	})
+
+	t.Run("kafka check started is awaited without showing it", func(t *testing.T) {
+		page, ktx := createClusterPage()
+		started := kadmin.ConnCheckStartedMsg{
+			Cluster:   &config.Cluster{Name: "prd"},
+			Connected: make(chan bool, 1),
+			Err:       make(chan error, 1),
+		}
+		started.Connected <- true
+
+		cmd := page.Update(started)
+
+		render := ansi.Strip(page.View(ktx, tests.Renderer))
+		assert.NotContains(t, render, "Testing cluster connectivity")
+		assert.NotEqual(t, loading, page.formState)
+		assert.NotNil(t, cmd)
+		assert.IsType(t, kadmin.ConnCheckSucceededMsg{}, cmd())
+	})
+
+	t.Run("kafka check failed", func(t *testing.T) {
+		page, ktx := createClusterPage()
+
+		page.Update(kadmin.ConnCheckErrMsg{Err: fmt.Errorf("unreachable")})
+
+		render := ansi.Strip(page.View(ktx, tests.Renderer))
+		assert.NotContains(t, render, "unreachable")
+	})
+
+	t.Run("schema registry check succeeded", func(t *testing.T) {
+		page, _ := createClusterPage()
+
+		cmd := page.Update(sradmin.ConnCheckSucceededMsg{})
+
+		assert.False(t, registered(tests.ExecuteBatchCmd(cmd)))
 	})
 }
