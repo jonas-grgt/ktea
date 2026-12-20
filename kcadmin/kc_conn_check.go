@@ -29,7 +29,7 @@ func (c *ConnCheckStartedMsg) AwaitCompletion() tea.Msg {
 func (k *DefaultKcAdmin) CheckConnection() tea.Msg {
 	req, err := k.NewRequest(http.MethodGet, "/", nil)
 	if err != nil {
-		return ConnectorListingErrMsg{err}
+		return ConnectorListingErrMsg{Err: err}
 	}
 
 	connOkChan := make(chan bool)

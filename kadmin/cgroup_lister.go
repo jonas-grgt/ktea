@@ -1,6 +1,9 @@
 package kadmin
 
-import tea "charm.land/bubbletea/v2"
+import (
+	tea "charm.land/bubbletea/v2"
+	"ktea/async"
+)
 
 type CGroupLister interface {
 	ListCGroups() tea.Msg
@@ -14,32 +17,37 @@ type ConsumerGroup struct {
 type ConsumerGroupListingStartedMsg struct {
 	Err            chan error
 	ConsumerGroups chan []*ConsumerGroup
+	// ReqID is set by the page that requested the listing, and copied into its result.
+	ReqID async.ReqID
 }
 
 func (msg *ConsumerGroupListingStartedMsg) AwaitCompletion() tea.Msg {
 	select {
 	case groups := <-msg.ConsumerGroups:
-		return ConsumerGroupsListedMsg{groups}
+		return ConsumerGroupsListedMsg{ConsumerGroups: groups, ReqID: msg.ReqID}
 	case err := <-msg.Err:
-		return ConsumerGroupListingErrorMsg{err}
+		return ConsumerGroupListingErrorMsg{Err: err, ReqID: msg.ReqID}
 	}
 }
 
 type ConsumerGroupsListedMsg struct {
 	ConsumerGroups []*ConsumerGroup
+	ReqID          async.ReqID
 }
 
 type ConsumerGroupListingErrorMsg struct {
-	Err error
+	Err   error
+	ReqID async.ReqID
 }
 
 func (ka *SaramaKafkaAdmin) ListCGroups() tea.Msg {
-	errChan := make(chan error)
-	groupsChan := make(chan []*ConsumerGroup)
+	// buffered, the listing must not block when its result is never awaited
+	errChan := make(chan error, 1)
+	groupsChan := make(chan []*ConsumerGroup, 1)
 
 	go ka.doListConsumerGroups(groupsChan, errChan)
 
-	return ConsumerGroupListingStartedMsg{errChan, groupsChan}
+	return ConsumerGroupListingStartedMsg{Err: errChan, ConsumerGroups: groupsChan}
 }
 
 func (ka *SaramaKafkaAdmin) doListConsumerGroups(groupsChan chan []*ConsumerGroup, errorChan chan error) {

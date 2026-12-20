@@ -1,6 +1,7 @@
 package kadmin
 
 import (
+	"ktea/async"
 	"math"
 	"sync"
 
@@ -27,34 +28,39 @@ type TopicPartitionOffset struct {
 type OffsetListingStartedMsg struct {
 	Err     chan error
 	Offsets chan []TopicPartitionOffset
+	// ReqID is set by the page that requested the listing, and copied into its result.
+	ReqID async.ReqID
 }
 
 func (msg *OffsetListingStartedMsg) AwaitCompletion() tea.Msg {
 	select {
 	case offsets := <-msg.Offsets:
-		return OffsetListedMsg{offsets}
+		return OffsetListedMsg{Offsets: offsets, ReqID: msg.ReqID}
 	case err := <-msg.Err:
-		return OffsetListingErrorMsg{err}
+		return OffsetListingErrorMsg{Err: err, ReqID: msg.ReqID}
 	}
 }
 
 type OffsetListedMsg struct {
 	Offsets []TopicPartitionOffset
+	ReqID   async.ReqID
 }
 
 type OffsetListingErrorMsg struct {
-	Err error
+	Err   error
+	ReqID async.ReqID
 }
 
 func (ka *SaramaKafkaAdmin) ListOffsets(group string) tea.Msg {
-	errChan := make(chan error)
-	offsets := make(chan []TopicPartitionOffset)
+	// buffered, the listing must not block when its result is never awaited
+	errChan := make(chan error, 1)
+	offsets := make(chan []TopicPartitionOffset, 1)
 
 	go ka.doListOffsets(group, offsets, errChan)
 
 	return OffsetListingStartedMsg{
-		errChan,
-		offsets,
+		Err:     errChan,
+		Offsets: offsets,
 	}
 }
 
