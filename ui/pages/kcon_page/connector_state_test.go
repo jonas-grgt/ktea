@@ -1,14 +1,18 @@
 package kcon_page
 
 import (
+	"context"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"ktea/async"
 	"ktea/kcadmin"
 	"ktea/tests"
 	"ktea/ui/tabs"
@@ -41,7 +45,7 @@ func TestWaitForConnectorState(t *testing.T) {
 		var calls atomic.Int32
 		kca := kcadmin.NewMock(kcadmin.WithListActiveConnectorsFunc(listing(&calls, "PAUSED", "PAUSED", "RUNNING")))
 
-		msg := waitForConnectorState(kca, "my-connector", "RUNNING", time.Now().Add(time.Minute))
+		msg := waitForConnectorState(context.Background(), kca, "my-connector", "RUNNING", time.Now().Add(time.Minute), async.NextReqID())
 
 		require.IsType(t, ConnectorStateChanged{}, msg)
 		assert.Equal(t, "RUNNING", (*msg.(ConnectorStateChanged).Connectors)["my-connector"].Status.Connector.State)
@@ -54,17 +58,51 @@ func TestWaitForConnectorState(t *testing.T) {
 			return nil
 		}))
 
-		msg := waitForConnectorState(kca, "my-connector", "RUNNING", time.Now().Add(-time.Second))
+		msg := waitForConnectorState(context.Background(), kca, "my-connector", "RUNNING", time.Now().Add(-time.Second), async.NextReqID())
 
 		require.IsType(t, kcadmin.ConnectorListingErrMsg{}, msg)
 		assert.Contains(t, msg.(kcadmin.ConnectorListingErrMsg).Err.Error(), "timeout")
+	})
+
+	t.Run("stops when its context is done", func(t *testing.T) {
+		var calls atomic.Int32
+		kca := kcadmin.NewMock(kcadmin.WithListActiveConnectorsFunc(listing(&calls, "PAUSED")))
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan tea.Msg)
+
+		go func() {
+			done <- waitForConnectorState(ctx, kca, "my-connector", "RUNNING", time.Now().Add(time.Minute), async.NextReqID())
+		}()
+		for calls.Load() < 2 {
+			time.Sleep(time.Millisecond)
+		}
+		cancel()
+
+		select {
+		case msg := <-done:
+			assert.Nil(t, msg)
+		case <-time.After(5 * time.Second):
+			t.Fatal("kept waiting after the context was done")
+		}
+	})
+
+	t.Run("tags its result", func(t *testing.T) {
+		var calls atomic.Int32
+		kca := kcadmin.NewMock(kcadmin.WithListActiveConnectorsFunc(listing(&calls, "RUNNING")))
+		id := async.NextReqID()
+
+		msg := waitForConnectorState(context.Background(), kca, "my-connector", "RUNNING", time.Now().Add(time.Minute), id)
+		assert.Equal(t, id, msg.(ConnectorStateChanged).ReqID)
+
+		msg = waitForConnectorState(context.Background(), kca, "my-connector", "RUNNING", time.Now().Add(-time.Second), id)
+		assert.Equal(t, id, msg.(kcadmin.ConnectorListingErrMsg).ReqID)
 	})
 
 	t.Run("gives up after the deadline", func(t *testing.T) {
 		var calls atomic.Int32
 		kca := kcadmin.NewMock(kcadmin.WithListActiveConnectorsFunc(listing(&calls, "PAUSED")))
 
-		msg := waitForConnectorState(kca, "my-connector", "RUNNING", time.Now().Add(20*time.Millisecond))
+		msg := waitForConnectorState(context.Background(), kca, "my-connector", "RUNNING", time.Now().Add(20*time.Millisecond), async.NextReqID())
 
 		assert.IsType(t, kcadmin.ConnectorListingErrMsg{}, msg)
 	})
@@ -96,4 +134,66 @@ func TestAwaitConnectorStateDoesNotTouchThePage(t *testing.T) {
 	}
 
 	assert.IsType(t, ConnectorStateChanged{}, <-done)
+}
+
+// Pause a connector of Connect cluster A, go back and open cluster B: A's state change must not show on B.
+func TestIgnoresConnectorStateOfAnotherPage(t *testing.T) {
+	connectorStatePollInterval = time.Millisecond
+	var callsA, callsB atomic.Int32
+	pageA, _ := New(tabs.NewMockKConTabNavigator(), kcadmin.NewMock(kcadmin.WithListActiveConnectorsFunc(listing(&callsA, "PAUSED"))), "connect-a")
+	pageA.Update(kcadmin.ConnectorsListedMsg{Connectors: connectorsIn("RUNNING")})
+	pageA.View(tests.Kontext, tests.Renderer)
+	pageA.Update(kcadmin.PausingStartedMsg{})
+	wait := pageA.Update(kcadmin.PauseRequestedMsg{})
+	require.NotNil(t, wait)
+	stateOfA := wait()
+	require.IsType(t, ConnectorStateChanged{}, stateOfA)
+
+	pageB, _ := New(tabs.NewMockKConTabNavigator(), kcadmin.NewMock(kcadmin.WithListActiveConnectorsFunc(listing(&callsB, "RUNNING"))), "connect-b")
+	pageB.Update(kcadmin.ConnectorsListedMsg{Connectors: kcadmin.Connectors{
+		"connector-of-b": {Status: kcadmin.ConnectorStatus{Name: "connector-of-b", Connector: kcadmin.ConnectorState{State: "RUNNING"}}},
+	}})
+
+	assert.Nil(t, pageB.Update(stateOfA))
+
+	render := ansi.Strip(pageB.View(tests.Kontext, tests.Renderer))
+	assert.Contains(t, render, "connector-of-b")
+	assert.NotContains(t, render, "my-connector")
+}
+
+func TestLeavingThePageStopsWaitingForAConnectorState(t *testing.T) {
+	connectorStatePollInterval = time.Millisecond
+	var calls atomic.Int32
+	page, _ := New(tabs.NewMockKConTabNavigator(), kcadmin.NewMock(kcadmin.WithListActiveConnectorsFunc(listing(&calls, "RUNNING"))), "connect")
+	page.Update(kcadmin.ConnectorsListedMsg{Connectors: connectorsIn("RUNNING")})
+	page.View(tests.Kontext, tests.Renderer)
+	page.Update(kcadmin.PausingStartedMsg{})
+	wait := page.Update(kcadmin.PauseRequestedMsg{})
+	require.NotNil(t, wait)
+
+	page.Update(tests.Key(tea.KeyEscape))
+
+	assert.Nil(t, wait())
+}
+
+// The tab forwards to the active page: a listing of another Connect cluster's page must be ignored.
+func TestIgnoresConnectorListingOfAnotherPage(t *testing.T) {
+	var callsA, callsB atomic.Int32
+	_, cmdA := New(tabs.NewMockKConTabNavigator(), kcadmin.NewMock(kcadmin.WithListActiveConnectorsFunc(listing(&callsA, "PAUSED"))), "connect-a")
+	pageB, cmdB := New(tabs.NewMockKConTabNavigator(), kcadmin.NewMock(kcadmin.WithListActiveConnectorsFunc(listing(&callsB, "RUNNING"))), "connect-b")
+	startedA := cmdA().(kcadmin.ConnectorListingStartedMsg)
+	startedB := cmdB().(kcadmin.ConnectorListingStartedMsg)
+	assert.NotZero(t, startedA.ReqID)
+	pageB.Update(startedB)
+	pageB.Update(startedB.AwaitCompletion())
+
+	await := pageB.Update(startedA)
+	require.NotNil(t, await, "the stale listing is still awaited")
+	assert.Nil(t, pageB.Update(await()))
+	assert.Nil(t, pageB.Update(kcadmin.ConnectorListingErrMsg{Err: errors.New("cluster a unreachable"), ReqID: startedA.ReqID}))
+
+	render := ansi.Strip(pageB.View(tests.Kontext, tests.Renderer))
+	assert.Contains(t, render, "RUNNING")
+	assert.NotContains(t, render, "PAUSED")
+	assert.NotContains(t, render, "cluster a unreachable")
 }
