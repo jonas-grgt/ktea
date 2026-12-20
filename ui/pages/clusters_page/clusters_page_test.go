@@ -47,7 +47,7 @@ func TestSwitchCluster(t *testing.T) {
 		m.Update(tests.Key(tea.KeyDown))
 		m.View(ktx, tests.Renderer)
 
-		cmd := m.Update(kadmin.ConnCheckSucceededMsg{})
+		cmd := m.Update(kadmin.ConnCheckSucceededMsg{Cluster: ktx.Config().FindClusterByName("tst")})
 
 		assert.Equal(t, "tst", ktx.Config().ActiveCluster().Name)
 
@@ -57,6 +57,36 @@ func TestSwitchCluster(t *testing.T) {
 		assert.Contains(t, msgs, ClusterSwitchedMsg{Cluster: ktx.Config().ActiveCluster()})
 		assert.Equal(t, rows, m.rows, "the command changed the rows")
 		assert.Equal(t, "tst", ktx.Config().ActiveCluster().Name, "the command changed the config")
+	})
+
+	t.Run("switches to the checked cluster when the selection moved during the check", func(t *testing.T) {
+		m, ktx := newPage(kadmin.MockConnChecker)
+		checked := &config.Cluster{Name: "tst"}
+		m.Update(tests.Key(tea.KeyDown))
+		m.View(ktx, tests.Renderer)
+
+		m.Update(tests.Key(tea.KeyEnter))
+		// the cursor moves back to prd before the check of tst has started
+		m.Update(tests.Key(tea.KeyUp))
+		m.View(ktx, tests.Renderer)
+		assert.Equal(t, "prd", *m.SelectedCluster())
+		m.Update(kadmin.ConnCheckStartedMsg{Cluster: checked})
+
+		cmd := m.Update(kadmin.ConnCheckSucceededMsg{Cluster: checked})
+
+		assert.Equal(t, "tst", ktx.Config().ActiveCluster().Name)
+		assert.Contains(t, run(cmd), ClusterSwitchedMsg{Cluster: ktx.Config().ActiveCluster()})
+	})
+
+	t.Run("does not switch when the checked cluster has been deleted", func(t *testing.T) {
+		m, ktx := newPage(kadmin.MockConnChecker)
+
+		cmd := m.Update(kadmin.ConnCheckSucceededMsg{Cluster: &config.Cluster{Name: "gone"}})
+
+		assert.Equal(t, "prd", ktx.Config().ActiveCluster().Name)
+		for _, msg := range run(cmd) {
+			assert.IsNotType(t, ClusterSwitchedMsg{}, msg)
+		}
 	})
 }
 

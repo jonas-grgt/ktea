@@ -84,8 +84,14 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	case kadmin.ConnCheckStartedMsg:
 		cmds = append(cmds, msg.AwaitCompletion)
 	case kadmin.ConnCheckSucceededMsg:
-		// switch on the event loop, a Cmd runs on its own goroutine
-		activeCluster := m.ktx.Config().SwitchCluster(*m.SelectedCluster())
+		// switch to the cluster that was checked, the selection may have moved since.
+		// Switch on the event loop, a Cmd runs on its own goroutine.
+		if msg.Cluster == nil || m.ktx.Config().FindClusterByName(msg.Cluster.Name) == nil {
+			// the checked cluster has been deleted in the meantime
+			log.Warn("connection check succeeded for an unknown cluster, not switching")
+			break
+		}
+		activeCluster := m.ktx.Config().SwitchCluster(msg.Cluster.Name)
 		cmds = append(cmds, func() tea.Msg {
 			kadmin.MaybeIntroduceLatency()
 			return ClusterSwitchedMsg{activeCluster}
