@@ -2,10 +2,13 @@ package kadmin
 
 import (
 	"context"
-	kgo "github.com/segmentio/kafka-go"
-	"github.com/stretchr/testify/assert"
+	"strconv"
 	"testing"
 	"time"
+
+	kgo "github.com/segmentio/kafka-go"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestPublish(t *testing.T) {
@@ -161,6 +164,43 @@ func TestPublish(t *testing.T) {
 			assert.Equal(c, "{\"id\":\"123\"}", record.Payload.Value)
 			assert.Equal(c, int64(2), record.Partition)
 		}, 5*time.Second, 10*time.Millisecond)
+
+		// clean up
+		ka.DeleteTopic(topic)
+	})
+
+	t.Run("Publish a batch", func(t *testing.T) {
+		topic := topicName()
+		// given
+		createSinglePartitionTopic(t, topic)
+
+		var records []*ProducerRecord
+		for i := 0; i < 100; i++ {
+			records = append(records, &ProducerRecord{
+				Topic:   topic,
+				Key:     strconv.Itoa(i),
+				Value:   []byte("value-" + strconv.Itoa(i)),
+				Headers: map[string]string{"index": strconv.Itoa(i)},
+			})
+		}
+
+		// when
+		err := ka.PublishBatch(records)
+
+		// then
+		require.NoError(t, err)
+		rsm := ka.ReadRecords(context.Background(), ReadDetails{
+			TopicName:       topic,
+			PartitionToRead: []int{0},
+			StartPoint:      Beginning,
+			Limit:           len(records),
+		}).(*ReadingStartedMsg)
+		received := consumeUntilEnded(t, rsm, 10*time.Second)
+		require.Len(t, received, len(records))
+		for _, r := range received {
+			assert.Equal(t, "value-"+r.Key, r.Payload.Value)
+			assert.Contains(t, r.Headers, Header{"index", NewHeaderValue(r.Key)})
+		}
 
 		// clean up
 		ka.DeleteTopic(topic)
