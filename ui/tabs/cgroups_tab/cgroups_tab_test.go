@@ -139,3 +139,37 @@ func TestGroupListingReachesGroupsPageWhileOffsetsPageIsActive(t *testing.T) {
 		assert.Contains(t, ansi.Strip(groupsTab.View(ktx, tests.Renderer)), "cluster unreachable")
 	})
 }
+
+type startingOffsetLister struct{}
+
+func (startingOffsetLister) ListOffsets(string) tea.Msg {
+	return kadmin.OffsetListingStartedMsg{
+		Err:     make(chan error, 1),
+		Offsets: make(chan []kadmin.TopicPartitionOffset, 1),
+	}
+}
+
+// Open the offsets of group A, go back while they load and open group B: A's result must not show under B.
+func TestOffsetsOfAnotherGroupAreIgnored(t *testing.T) {
+	ktx := tests.NewKontext()
+	groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, startingOffsetLister{}, statusbar.New())
+
+	startedA := groupsTab.ToCGroupTopicsPage("group-a")().(kadmin.OffsetListingStartedMsg)
+	groupsTab.Update(startedA)
+	groupsTab.ToCGroupsPage()
+	startedB := groupsTab.ToCGroupTopicsPage("group-b")().(kadmin.OffsetListingStartedMsg)
+	groupsTab.Update(startedB)
+
+	startedA.Offsets <- []kadmin.TopicPartitionOffset{{Topic: "topic-of-a"}}
+	groupsTab.Update(startedA.AwaitCompletion())
+	startedA.Err <- errors.New("late error of a")
+	groupsTab.Update(startedA.AwaitCompletion())
+
+	render := ansi.Strip(groupsTab.View(ktx, tests.Renderer))
+	assert.NotContains(t, render, "topic-of-a")
+	assert.NotContains(t, render, "late error of a")
+
+	startedB.Offsets <- []kadmin.TopicPartitionOffset{{Topic: "topic-of-b"}}
+	groupsTab.Update(startedB.AwaitCompletion())
+	assert.Contains(t, ansi.Strip(groupsTab.View(ktx, tests.Renderer)), "topic-of-b")
+}
