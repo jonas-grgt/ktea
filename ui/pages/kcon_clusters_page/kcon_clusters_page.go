@@ -6,6 +6,7 @@ import (
 	"charm.land/log/v2"
 	"fmt"
 	"ktea/config"
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/ui"
 	"ktea/ui/components/border"
@@ -14,6 +15,8 @@ import (
 	"ktea/ui/pages/kcon_page"
 	"reflect"
 )
+
+var actionView = keymap.Define("kcon_clusters.view", "kcon_clusters", "enter")
 
 type Model struct {
 	table        table.Model
@@ -61,8 +64,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		switch msg.Code {
-		case tea.KeyEnter:
+		if keymap.Matches(msg, actionView) {
 			return m.openSelected()
 		}
 	case ktable.RowActivatedMsg:
@@ -76,7 +78,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 func (m *Model) Shortcuts() []statusbar.Shortcut {
 	return []statusbar.Shortcut{
-		{"View", "enter"},
+		{"View", keymap.Hint(actionView)},
 	}
 }
 

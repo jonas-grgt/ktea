@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"ktea/ccloud"
+	"ktea/keymap"
 	"ktea/kontext"
 	"ktea/styles"
 	"ktea/ui"
@@ -26,6 +27,8 @@ import (
 )
 
 const notifierTag = "ccloud-cluster-page"
+
+var actionBack = keymap.Define("ccloud.back", "ccloud", "esc")
 
 type step int
 
@@ -110,7 +113,7 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		if msg.String() == "esc" {
+		if keymap.Matches(msg, actionBack) {
 			return m.navigator.ToClustersPage()
 		}
 	case envsListedMsg:
@@ -378,7 +381,7 @@ func (m *Model) fail(title string, err error) tea.Cmd {
 func (m *Model) Shortcuts() []statusbar.Shortcut {
 	return []statusbar.Shortcut{
 		{"Confirm", "enter"},
-		{"Go Back", "esc"},
+		{"Go Back", keymap.Hint(actionBack)},
 	}
 }
 

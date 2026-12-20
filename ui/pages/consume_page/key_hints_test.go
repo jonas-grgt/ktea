@@ -86,3 +86,31 @@ func TestShortcutsFollowTheKeyBindings(t *testing.T) {
 		}, m.Shortcuts())
 	})
 }
+
+func TestBackKeyFollowsTheKeyBindings(t *testing.T) {
+	t.Cleanup(keymap.Reset)
+	newPage := func() *Model {
+		m, _ := New(testConfig(), kadmin.NewMockKadmin(), kadmin.ReadDetails{}, &kadmin.ListedTopic{}, false,
+			tabs.NewMockTopicsTabNavigator())
+		page := m.(*Model)
+		page.Update(kadmin.EmptyTopicMsg{})
+		return page
+	}
+
+	t.Run("esc by default", func(t *testing.T) {
+		keymap.Reset()
+		m := newPage()
+
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Go Back", Keybinding: "esc"})
+		assert.Equal(t, tabs.ToTopicsPageCalledMsg{}, m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})())
+	})
+
+	t.Run("the configured key", func(t *testing.T) {
+		require.NoError(t, keymap.Apply(map[string][]string{"records.back": {"q"}}))
+		m := newPage()
+
+		assert.Contains(t, m.Shortcuts(), statusbar.Shortcut{Name: "Go Back", Keybinding: "q"})
+		assert.Nil(t, m.Update(tea.KeyPressMsg{Code: tea.KeyEscape}), "esc no longer goes back")
+		assert.Equal(t, tabs.ToTopicsPageCalledMsg{}, m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})())
+	})
+}

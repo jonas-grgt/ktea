@@ -28,11 +28,8 @@ var literalHints = map[string][]string{
 	"search_cmdbar.go":       {"C-u"},
 	"confirm.go":             {},
 	"edit_modal.go":          {},
-	// TODO: handled by hard-coded keys, until they become actions
-	"ccloud_cluster_page.go": {"enter", "esc"},
-	"consume_page.go":        {"esc"},
-	"kcon_clusters_page.go":  {"enter"},
-	"kcon_page.go":           {"S-p", "S-r"},
+	// the confluent cloud page asks with a huh form
+	"ccloud_cluster_page.go": {"enter"},
 }
 
 // TestShortcutsAskTheKeyMap fails when a status bar hint names a key that the user can rebind, so
