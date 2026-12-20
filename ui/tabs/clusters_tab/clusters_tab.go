@@ -22,11 +22,7 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-var (
-	actionBack   = keymap.Define("clusters.back", "clusters", "esc")
-	actionCreate = keymap.Define("clusters.create", "clusters", "ctrl+n")
-	actionEdit   = keymap.Define("clusters.edit", "clusters", "ctrl+e")
-)
+var actionBack = keymap.Define("clusters.back", "clusters", "esc")
 
 type state int
 
@@ -75,12 +71,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				return m.toAddClusterPage()
 			}
 			return nil
-		case keymap.Matches(msg, actionCreate):
+		case keymap.Matches(msg, clusters_page.ActionCreate):
 			if _, ok := m.active.(*clusters_page.Model); ok {
 				// the key is not passed on, it would move the selection of the add cluster page
 				return m.toAddClusterPage()
 			}
-		case keymap.Matches(msg, actionEdit):
+		case keymap.Matches(msg, clusters_page.ActionEdit):
 			if clustersPage, ok := m.active.(*clusters_page.Model); ok {
 				clusterName := clustersPage.SelectedCluster()
 				selectedCluster := m.ktx.Config().FindClusterByName(*clusterName)
@@ -120,7 +116,7 @@ func (m *Model) toAddClusterPage() tea.Cmd {
 	}
 	shortcuts := []statusbar.Shortcut{{"Confirm", "enter"}}
 	if m.config.HasClusters() {
-		shortcuts = append(shortcuts, statusbar.Shortcut{"Go Back", "esc"})
+		shortcuts = append(shortcuts, statusbar.Shortcut{"Go Back", keymap.Hint(actionBack)})
 	}
 	m.active = add_cluster_page.New(m, m.ktx, shortcuts)
 	m.statusbar.SetProvider(m.active)
@@ -132,11 +128,11 @@ func (m *Model) ToCreateClusterPage() tea.Cmd {
 		{"Confirm", "enter"},
 		{"Next Field", "tab"},
 		{"Prev. Field", "s-tab"},
-		{"Reset Form", "C-r"},
+		{"Reset Form", create_cluster_page.ResetHint()},
 	}
 	var options []create_cluster_page.Option
 	if m.config.HasClusters() || m.confluentInstalled {
-		shortcuts = append(shortcuts, statusbar.Shortcut{"Go Back", "esc"})
+		shortcuts = append(shortcuts, statusbar.Shortcut{"Go Back", keymap.Hint(actionBack)})
 	}
 	if !m.config.HasClusters() {
 		options = append(options, create_cluster_page.WithTitle("Clusters / Register"))

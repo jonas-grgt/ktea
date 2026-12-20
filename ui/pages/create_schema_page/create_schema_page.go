@@ -114,7 +114,6 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{"Confirm", "enter"},
 		{"Next Field", "tab"},
 		{"Prev. Field", "s-tab"},
-		{"Reset Form", "C-r"},
 		{"Go Back", keymap.Hint(actionBack)},
 	}
 }

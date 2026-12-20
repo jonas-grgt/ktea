@@ -282,6 +282,18 @@ func Hint(a Action) string {
 	return prefix + strings.Join(shown, "/")
 }
 
+// Hints joins the hints of the actions with "/", e.g. "h/←/l/→". Unbound actions are left out,
+// it is empty when none of the actions is bound.
+func Hints(actions ...Action) string {
+	shown := make([]string, 0, len(actions))
+	for _, a := range actions {
+		if h := Hint(a); h != "" {
+			shown = append(shown, h)
+		}
+	}
+	return strings.Join(shown, "/")
+}
+
 func display(k string) string {
 	if name, ok := displayNames[k]; ok {
 		return name

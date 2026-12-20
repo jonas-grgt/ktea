@@ -482,7 +482,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 	}
 	if m.err == nil {
 		shortcuts := []statusbar.Shortcut{
-			{"Toggle Headers/Content", "h/left/right"},
+			{"Toggle Headers/Content", keymap.Hint(detailsToggleFocus)},
 			{"Go Back", keymap.Hint(detailsBack)},
 			{"Copy " + whatToCopy, keymap.Hint(detailsCopy)},
 		}

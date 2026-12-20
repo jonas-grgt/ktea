@@ -24,7 +24,13 @@ import (
 	"strings"
 )
 
-var actionSwitch = keymap.Define("clusters.switch", "clusters", "enter")
+var (
+	actionSwitch = keymap.Define("clusters.switch", "clusters", "enter")
+	// ActionEdit opens the edit page of the selected cluster, the clusters tab handles it.
+	ActionEdit = keymap.Define("clusters.edit", "clusters", "ctrl+e")
+	// ActionCreate opens the page to add a cluster, the clusters tab handles it.
+	ActionCreate = keymap.Define("clusters.create", "clusters", "ctrl+n")
+)
 
 type Model struct {
 	table         *table.Model
@@ -150,9 +156,9 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 	}
 	return []statusbar.Shortcut{
 		{"Switch Cluster", keymap.Hint(actionSwitch)},
-		{"Edit", "C-e"},
-		{"Delete", "F2"},
-		{"Create", "C-n"},
+		{"Edit", keymap.Hint(ActionEdit)},
+		{"Delete", cmdbar.DeleteHint()},
+		{"Create", keymap.Hint(ActionCreate)},
 	}
 }
 

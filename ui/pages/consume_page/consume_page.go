@@ -438,30 +438,30 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 	}
 	if m.consuming {
 		return m.withCopyShortcut([]statusbar.Shortcut{
-			{"View Record", "enter"},
-			{"Stop consuming", "F2"},
-			{"New Search", "/"},
+			{"View Record", keymap.Hint(keymap.RecordsOpen)},
+			{"Stop consuming", keymap.Hint(keymap.RecordsEndConsume)},
+			{"New Search", keymap.Hint(keymap.RecordsSearch)},
 			{"Go Back", "esc"},
 		})
 	} else if m.noRecordsAvailable || m.noRecordsFound {
 		return []statusbar.Shortcut{
-			{"Search", "/"},
-			{"Advanced Search", "C-f"},
+			{"Search", keymap.Hint(keymap.RecordsSearch)},
+			{"Advanced Search", keymap.Hint(keymap.RecordsSearchExtended)},
 			{"Go Back", "esc"},
 		}
 	} else if m.cmdBar.IsSorting() {
 		return []statusbar.Shortcut{
-			{"Cancel Sorting", "F3"},
-			{"Select Sorting Column", "←/→/h/l"},
-			{"Apply Sorting Column", "enter"},
+			{"Cancel Sorting", keymap.Hint(recordsSort)},
+			{"Select Sorting Column", cmdbar.SortMoveHint()},
+			{"Apply Sorting Column", cmdbar.ConfirmHint()},
 		}
 	}
 
 	return m.withCopyShortcut([]statusbar.Shortcut{
-		{"View Record", "enter"},
-		{"Search", "/"},
-		{"Advanced Search", "C-f"},
-		{"Sort", "F3"},
+		{"View Record", keymap.Hint(keymap.RecordsOpen)},
+		{"Search", keymap.Hint(keymap.RecordsSearch)},
+		{"Advanced Search", keymap.Hint(keymap.RecordsSearchExtended)},
+		{"Sort", keymap.Hint(recordsSort)},
 		{"Go Back", "esc"},
 	})
 }
