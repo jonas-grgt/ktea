@@ -122,7 +122,7 @@ func (m *ReadingStartedMsg) AwaitRecord() tea.Msg {
 		}
 	case empty := <-m.EmptyTopic:
 		if empty {
-			return EmptyTopicMsg{}
+			return EmptyTopicMsg{source: m.ConsumerRecord}
 		}
 		return nil
 	case noRecords := <-m.NoRecordsFound:
@@ -137,7 +137,7 @@ func (m *ReadingStartedMsg) AwaitRecord() tea.Msg {
 		}
 		return nil
 	case err := <-m.Err:
-		return err
+		return ReadingErrorMsg{Err: err, source: m.ConsumerRecord}
 	}
 }
 
@@ -197,15 +197,22 @@ func (m *ConsumerRecordReceived) AwaitNextRecord() tea.Msg {
 
 	case emptyTopic := <-m.emptyTopic:
 		if emptyTopic {
-			return EmptyTopicMsg{}
+			return EmptyTopicMsg{source: m.consumerRecord}
 		}
 		return nil
 	case err := <-m.err:
-		return err
+		return ReadingErrorMsg{Err: err, source: m.consumerRecord}
 	}
 }
 
 type EmptyTopicMsg struct {
+	source chan ConsumerRecord
+}
+
+// ReadingErrorMsg reports that reading records failed.
+type ReadingErrorMsg struct {
+	Err    error
+	source chan ConsumerRecord
 }
 
 type NoRecordsFound struct {
@@ -227,6 +234,12 @@ func (m ConsumptionEndedMsg) Source() chan ConsumerRecord { return m.source }
 func (m ConsumerRecordReceived) Source() chan ConsumerRecord { return m.consumerRecord }
 
 func (m *ReadingStartedMsg) Source() chan ConsumerRecord { return m.ConsumerRecord }
+
+func (m EmptyTopicMsg) Source() chan ConsumerRecord { return m.source }
+
+func (m NoRecordsFound) Source() chan ConsumerRecord { return m.consumerRecord }
+
+func (m ReadingErrorMsg) Source() chan ConsumerRecord { return m.source }
 
 type Filter struct {
 	// Term matches records whose key or value contains it, ignoring case.
@@ -400,6 +413,13 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 		return
 	}
 
+	// fetching the offsets does not stop when the read gets cancelled,
+	// a cancelled read must not report its outcome
+	if ctx.Err() != nil {
+		cancelFunc()
+		return
+	}
+
 	if noRecordsFound(offsets) {
 		cancelFunc()
 		startedMsg.NoRecordsFound <- true
@@ -552,8 +572,12 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 	}
 
 	if emptyTopic {
+		// checked before cancelling, which cancels ctx too
+		cancelled := ctx.Err() != nil
 		cancelFunc()
-		startedMsg.EmptyTopic <- true
+		if !cancelled {
+			startedMsg.EmptyTopic <- true
+		}
 		return
 	}
 

@@ -63,6 +63,12 @@ func (m *Model) isStale(msg tea.Msg) bool {
 		source = msg.Source()
 	case kadmin.ConsumptionEndedMsg:
 		source = msg.Source()
+	case kadmin.EmptyTopicMsg:
+		source = msg.Source()
+	case kadmin.NoRecordsFound:
+		source = msg.Source()
+	case kadmin.ReadingErrorMsg:
+		source = msg.Source()
 	}
 	return source != nil && source != m.source
 }
@@ -238,6 +244,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		m.consuming = false
 	case kadmin.NoRecordsFound:
 		m.noRecordsFound = true
+		m.consuming = false
+	case kadmin.ReadingErrorMsg:
+		// the remaining partitions are not awaited anymore, stop reading them
+		m.cancelConsumption()
 		m.consuming = false
 	case *kadmin.ReadingStartedMsg:
 		m.source = msg.Source()
