@@ -3,6 +3,7 @@ package topics_page
 import (
 	"context"
 	"fmt"
+	"ktea/async"
 	"ktea/kadmin"
 	"ktea/keymap"
 	"ktea/kontext"
@@ -59,6 +60,8 @@ type Model struct {
 	deleter                   kadmin.TopicDeleter
 	rows                      []table.Row
 	lister                    kadmin.TopicLister
+	// req is the listing the page waits for, the results of older listings are dropped
+	req async.Tracker
 	ctx                       context.Context
 	tableFocussed             bool
 	state                     state
@@ -117,6 +120,23 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	log.Debug("Received Update", "msg", reflect.TypeOf(msg))
 
+	// drop the messages of a listing that has been replaced by a newer one
+	switch msg := msg.(type) {
+	case kadmin.TopicListingStartedMsg:
+		if m.req.Stale(msg.ReqID) {
+			// still awaited, so the listing completes, its result is dropped below
+			return msg.AwaitTopicListCompletion
+		}
+	case kadmin.TopicsListedMsg:
+		if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	case kadmin.TopicListedErrorMsg:
+		if m.req.Stale(msg.ReqID) {
+			return nil
+		}
+	}
+
 	if cmd, ok := m.confirm.Intercept(msg); ok {
 		return cmd
 	}
@@ -147,7 +167,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		case keymap.Matches(msg, actionRefresh):
 			m.topics = nil
 			m.state = stateRefreshing
-			return m.lister.ListTopics
+			return m.listTopics()
 		case keymap.Matches(msg, actionToggleInternal):
 			m.showInternalTopics = !m.showInternalTopics
 			m.rows = m.createRows()
@@ -344,7 +364,22 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 
 func (m *Model) Refresh() tea.Cmd {
 	m.topics = nil
-	return m.lister.ListTopics
+	return m.listTopics()
+}
+
+// listTopics starts a new listing, replacing the one the page waits for.
+// The listing is tagged here, a Cmd runs on its own goroutine.
+func (m *Model) listTopics() tea.Cmd {
+	id := m.req.Start()
+	lister := m.lister
+	return func() tea.Msg {
+		msg := lister.ListTopics()
+		if started, ok := msg.(kadmin.TopicListingStartedMsg); ok {
+			started.ReqID = id
+			return started
+		}
+		return msg
+	}
 }
 
 func New(
@@ -494,6 +529,6 @@ func New(
 		}))
 
 	var cmds []tea.Cmd
-	cmds = append(cmds, m.lister.ListTopics)
+	cmds = append(cmds, m.listTopics())
 	return &m, tea.Batch(cmds...)
 }
