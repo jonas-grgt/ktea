@@ -51,7 +51,6 @@ type Model struct {
 	connectorName string
 	state
 	stateChangingConnectorName string
-	resumeDeadline             *time.Time
 	connectorChangeState       string
 }
 
@@ -163,18 +162,14 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		cmd := m.newSpinner(name)
 		return tea.Batch(cmd, msg.AwaitCompletion)
 	case kcadmin.ResumeRequestedMsg:
-		return func() tea.Msg {
-			return m.waitForConnectorState("RUNNING")
-		}
+		return m.awaitConnectorState("RUNNING")
 
 	case kcadmin.PausingStartedMsg:
 		var name = m.selectedConnector()
 		cmd := m.newSpinner(name)
 		return tea.Batch(cmd, msg.AwaitCompletion)
 	case kcadmin.PauseRequestedMsg:
-		return func() tea.Msg {
-			return m.waitForConnectorState("PAUSED")
-		}
+		return m.awaitConnectorState("PAUSED")
 
 	case ConnectorStateChanged:
 		m.stsSpinner = nil
@@ -223,43 +218,55 @@ type ConnectorStateChanged struct {
 	Connectors *kcadmin.Connectors
 }
 
-func (m *Model) waitForConnectorState(state string) tea.Msg {
-	if m.resumeDeadline == nil {
-		resumeDeadline := time.Now().Add(30 * time.Second)
-		m.resumeDeadline = &resumeDeadline
+// connectorStateTimeout is how long to wait for a paused or resumed connector to reach its state.
+const connectorStateTimeout = 30 * time.Second
+
+// connectorStatePollInterval is the time between listing the connectors while waiting for a state.
+var connectorStatePollInterval = 500 * time.Millisecond
+
+// awaitConnectorState returns a command waiting for the connector being changed to reach state.
+// Everything the command needs is read here, a Cmd runs on its own goroutine.
+func (m *Model) awaitConnectorState(state string) tea.Cmd {
+	lister := m.kca
+	name := m.stateChangingConnectorName
+	deadline := time.Now().Add(connectorStateTimeout)
+	return func() tea.Msg {
+		return waitForConnectorState(lister, name, state, deadline)
 	}
-	if time.Now().After(*m.resumeDeadline) {
-		log.Warn("Timeout waiting for connector to resume", "connector", m.stateChangingConnectorName)
-		m.resumeDeadline = nil
-		return kcadmin.ConnectorListingErrMsg{
-			Err: fmt.Errorf("timeout waiting for connector %s to resume", m.stateChangingConnectorName),
+}
+
+// waitForConnectorState lists the connectors until connector name is in state, or until the deadline.
+func waitForConnectorState(lister kcadmin.ConnectorLister, name string, state string, deadline time.Time) tea.Msg {
+	for first := true; ; first = false {
+		if !first {
+			time.Sleep(connectorStatePollInterval)
 		}
-	}
+		if time.Now().After(deadline) {
+			log.Warn("Timeout waiting for connector state", "connector", name, "state", state)
+			return kcadmin.ConnectorListingErrMsg{
+				Err: fmt.Errorf("timeout waiting for connector %s to become %s", name, state),
+			}
+		}
 
-	msg := m.kca.ListActiveConnectors()
+		msg := lister.ListActiveConnectors()
+		startedMsg, ok := msg.(kcadmin.ConnectorListingStartedMsg)
+		if !ok {
+			log.Error("Expected ConnectorListingStartedMsg but got something else", "msg", msg)
+			continue
+		}
 
-	startedMsg, ok := msg.(kcadmin.ConnectorListingStartedMsg)
-	if !ok {
-		log.Error("Expected ConnectorListingStartedMsg but got something else", "msg", msg)
-		return m.waitForConnectorState
-	}
+		completedMsg := startedMsg.AwaitCompletion()
+		listedMsg, ok := completedMsg.(kcadmin.ConnectorsListedMsg)
+		if !ok {
+			log.Error("Expected ConnectorsListedMsg but got something else", "msg", completedMsg)
+			continue
+		}
 
-	completedMsg := startedMsg.AwaitCompletion()
-
-	listedMsg, ok := completedMsg.(kcadmin.ConnectorsListedMsg)
-	if !ok {
-		log.Error("Expected ConnectorsListedMsg but got something else", "msg", completedMsg)
-		return m.waitForConnectorState
-	}
-
-	res := listedMsg
-	log.Error(res.Connectors)
-	if res.Connectors[m.stateChangingConnectorName].Status.Connector.State != state {
-		return m.waitForConnectorState(state)
-	}
-
-	return ConnectorStateChanged{
-		Connectors: &res.Connectors,
+		if listedMsg.Connectors[name].Status.Connector.State == state {
+			return ConnectorStateChanged{
+				Connectors: &listedMsg.Connectors,
+			}
+		}
 	}
 }
 
