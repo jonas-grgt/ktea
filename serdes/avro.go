@@ -39,6 +39,10 @@ func (d *GoAvroDeserializer) Deserialize(data []byte) (DesData, error) {
 		if schema, err := d.getSchema(schemaId); err != nil {
 			return DesData{}, err
 		} else {
+			// the Confluent wire format is shared by the formats of the registry
+			if schema.Type == sradmin.SchemaTypeProtobuf {
+				return decodeRegistryProtobuf(schema, data[5:])
+			}
 			var codec *goavro.Codec
 			if codec, err = goavro.NewCodec(schema.Value); err != nil {
 				return DesData{}, err

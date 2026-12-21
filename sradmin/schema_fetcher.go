@@ -1,8 +1,11 @@
 package sradmin
 
 import (
-	tea "charm.land/bubbletea/v2"
+	"fmt"
 	"strconv"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/riferrei/srclient"
 )
 
 type SchemaFetcher interface {
@@ -53,10 +56,40 @@ func (s *DefaultSrClient) doGetSchemaById(id int, schemaChan chan Schema, errCha
 		errChan <- err
 		return
 	}
-	schemaChan <- Schema{
+	result := Schema{
 		Id:      strconv.Itoa(schema.ID()),
 		Value:   schema.Schema(),
 		Version: schema.Version(),
+		Type:    SchemaTypeAvro,
 		Err:     nil,
 	}
+	if t := schema.SchemaType(); t != nil {
+		result.Type = t.String()
+	}
+	if result.Type == SchemaTypeProtobuf {
+		result.Imports = map[string]string{}
+		if err := s.fetchImports(schema.References(), result.Imports); err != nil {
+			errChan <- err
+			return
+		}
+	}
+	schemaChan <- result
+}
+
+// fetchImports adds the referenced schemas, and the ones they reference, to imports.
+func (s *DefaultSrClient) fetchImports(references []srclient.Reference, imports map[string]string) error {
+	for _, ref := range references {
+		if _, ok := imports[ref.Name]; ok {
+			continue
+		}
+		referenced, err := s.client.GetSchemaByVersion(ref.Subject, ref.Version)
+		if err != nil {
+			return fmt.Errorf("unable to fetch %s (%s version %d): %w", ref.Name, ref.Subject, ref.Version, err)
+		}
+		imports[ref.Name] = referenced.Schema()
+		if err := s.fetchImports(referenced.References(), imports); err != nil {
+			return err
+		}
+	}
+	return nil
 }
