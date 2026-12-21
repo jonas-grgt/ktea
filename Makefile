@@ -43,7 +43,9 @@ create-resources: ## Create topics, consumer groups and offsets on the default c
 gen-data: ## Produce Avro, JSON and protobuf test records to the running cluster
 	go run ./cmd/gen-data
 
-seed: create-resources gen-data ## Create the resources and produce the test records
+# the two use different topics, so they run side by side
+seed: ## Create the resources and produce the test records, in parallel
+	@$(MAKE) -j2 create-resources gen-data
 
 logs: ## Follow the logs of the running cluster
 	@stack=$$($(COMPOSE) ls -q | grep -E '^ktea-(dev|ssl|scram)$$' | head -1); \
