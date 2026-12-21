@@ -178,6 +178,7 @@ func (m *Model) openSelected() tea.Cmd {
 			TopicName: m.readDetails.TopicName,
 			Records:   m.records,
 			Index:     recordIndex,
+			Filter:    m.readDetails.Filter,
 		})
 }
 
