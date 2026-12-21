@@ -122,6 +122,13 @@ clusters:
 
 The display settings (`recordsPreview`, `hideShortcuts`, `disableMouse`, `hideLogo`) and `theme` are described below.
 
+### Schema id in a header
+
+Newer serializers (Confluent Platform 8.1 and up) can put the schema in the `__value_schema_id` record header instead of in
+front of the value: the magic byte `1` and the 16 bytes of the GUID of the schema, followed by the message indexes for
+protobuf, or the magic byte `0` and the 4 bytes of the schema id. ktea reads the header for Avro and protobuf records, the
+schema is fetched from the Schema Registry by its GUID. Only the header of the value is read, `__key_schema_id` is not.
+
 ### Protobuf decoding
 
 Records serialized with the Confluent protobuf serializer (the schema id and message index in front of the message)
@@ -545,6 +552,7 @@ tells how its records are serialized:
 | Suffix   | Records                                                                                   |
 |----------|-------------------------------------------------------------------------------------------|
 | `.avro`  | Avro, the schemas are registered in the Schema Registry on `localhost:8081`               |
+| `.avro.header` | Avro, with the schema id in the `__value_schema_id` header instead of in front of the value (Schema Registry 8.1 and up) |
 | `.json`  | JSON text (`make create-resources` adds `dev.reporting.sale.json` and `dev.reporting.country.json`) |
 | `.proto` | Protobuf, the `eventType` header holds the message type. The schemas of `dev.finance.payment.proto` and `dev.order.shipment.proto` are registered in the Schema Registry and their records have its framing, so ktea decodes them as is. `dev.product.stock.proto` is raw protobuf: it needs a decoder |
 

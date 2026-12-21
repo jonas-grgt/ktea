@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"ktea/config"
@@ -10,7 +11,10 @@ import (
 	"ktea/sradmin"
 	"ktea/styles"
 	"math/big"
+	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -71,8 +75,8 @@ func main() {
 		},
 
 		{
-			topic{"dev.product.price.avro", false},
-			"dev.product.price.avro-io.jonasg.ktea.product.PriceUpdated",
+			topic{"dev.product.price.avro.header", false},
+			"dev.product.price.avro.header-io.jonasg.ktea.product.PriceUpdated",
 			[]string{`
 	{
 		"type": "record",
@@ -212,12 +216,17 @@ func generateData(ka kadmin.Kadmin, gd generationData, sa sradmin.Client, count 
 	}
 
 	schemaInfo := getLatestSchema(sa, gd.subject)
+	// topics with the suffix .header have the schema in a header instead of in front of the value
+	var guid []byte
+	if strings.HasSuffix(gd.topic.name, headerSuffix) {
+		guid = fetchSchemaGUID(gd.subject)
+	}
 
 	records := make([]*kadmin.ProducerRecord, 0, count)
 	for i := 0; i < count; i++ {
 		id := uuid.New().String()
 		id, event := gd.eventGenFunc(id)
-		records = append(records, encode(gd.topic.name, id, event, schemaInfo))
+		records = append(records, encode(gd.topic.name, id, event, schemaInfo, guid))
 	}
 	// the records are sent without waiting for each acknowledgement, the batch returns once all are acknowledged
 	if err := ka.PublishBatch(records); err != nil {
@@ -254,7 +263,33 @@ func (h *handler) ConsumeClaim(s sarama.ConsumerGroupSession, claim sarama.Consu
 	return nil
 }
 
-func encode(topic string, id string, event interface{}, schemaInfo sradmin.Schema) *kadmin.ProducerRecord {
+// headerSuffix is the suffix of the topics of which the records have the id of their schema in a header.
+const headerSuffix = ".header"
+
+// fetchSchemaGUID returns the 16 bytes of the GUID of the latest schema of the subject, the schema
+// registry (8.1 and up) has it in the response of the latest version.
+func fetchSchemaGUID(subject string) []byte {
+	resp, err := http.Get("http://localhost:8081/subjects/" + url.PathEscape(subject) + "/versions/latest")
+	if err != nil {
+		panic(fmt.Sprintf("Failed to fetch the latest version of subject %s: %v", subject, err))
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var version struct {
+		Guid string `json:"guid"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&version); err != nil {
+		panic(fmt.Sprintf("Failed to read the latest version of subject %s: %v", subject, err))
+	}
+	guid, err := uuid.Parse(version.Guid)
+	if err != nil {
+		panic(fmt.Sprintf("Subject %s has no schema GUID (needs schema registry 8.1 or up): %v", subject, err))
+	}
+	return guid[:]
+}
+
+// encode serializes the event with the schema, the id of the schema is in front of the value or, when guid
+// is not nil, in the __value_schema_id header.
+func encode(topic string, id string, event interface{}, schemaInfo sradmin.Schema, guid []byte) *kadmin.ProducerRecord {
 	//personJson, _ := json.Marshal(event)
 	codec, _ := goavro.NewCodec(schemaInfo.Value)
 	valueBytes, err := codec.BinaryFromNative(nil, event)
@@ -269,24 +304,32 @@ func encode(topic string, id string, event interface{}, schemaInfo sradmin.Schem
 	schemaIDBytes := make([]byte, 4)
 	binary.BigEndian.PutUint32(schemaIDBytes, uint32(schemaId))
 
+	headers := map[string]string{
+		"content-type": "application/vnd.apache.avro+json",
+		"eventId":      id,
+		"eventType":    "ProductCreated",
+		"eventSource":  "ktea",
+		"eventVersion": "1.0",
+		"eventTime":    time.Now().String(),
+	}
+
 	var record []byte
-	record = append(record, byte(0))
-	record = append(record, schemaIDBytes...)
-	record = append(record, valueBytes...)
+	if guid != nil {
+		// the magic byte 1 and the GUID, the value is only the serialized event
+		headers["__value_schema_id"] = string(append([]byte{1}, guid...))
+		record = valueBytes
+	} else {
+		record = append(record, byte(0))
+		record = append(record, schemaIDBytes...)
+		record = append(record, valueBytes...)
+	}
 
 	return &kadmin.ProducerRecord{
 		Key:       id,
 		Value:     record,
 		Topic:     topic,
 		Partition: nil,
-		Headers: map[string]string{
-			"content-type": "application/vnd.apache.avro+json",
-			"eventId":      id,
-			"eventType":    "ProductCreated",
-			"eventSource":  "ktea",
-			"eventVersion": "1.0",
-			"eventTime":    time.Now().String(),
-		},
+		Headers:   headers,
 	}
 }
 
