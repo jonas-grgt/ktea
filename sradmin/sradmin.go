@@ -10,6 +10,8 @@ type SubjectLister interface {
 type SubjectCreationDetails struct {
 	Subject string
 	Schema  string
+	// Type is the schema type, Avro when empty
+	Type string
 }
 
 // SchemaCreator registers a schema

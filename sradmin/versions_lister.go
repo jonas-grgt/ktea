@@ -8,10 +8,21 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
+// Schema types, as the Schema Registry names them.
+const (
+	SchemaTypeAvro     = "AVRO"
+	SchemaTypeProtobuf = "PROTOBUF"
+)
+
 type Schema struct {
 	Id      string
 	Value   string
 	Version int
+	// Type is the schema type, empty for the schemas of which it is not known: they are Avro
+	Type string
+	// Imports are the schemas this schema references, by the name it imports them with.
+	// They are only fetched for protobuf schemas by id.
+	Imports map[string]string
 	Err     error
 }
 

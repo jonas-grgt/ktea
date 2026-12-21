@@ -74,7 +74,11 @@ func (s *DefaultSrClient) CreateSchema(details SubjectCreationDetails) tea.Msg {
 
 func (s *DefaultSrClient) doCreateSchema(details SubjectCreationDetails, createdChan chan bool, errChan chan error) {
 	maybeIntroduceLatency()
-	_, err := s.client.CreateSchema(details.Subject, details.Schema, srclient.Avro)
+	schemaType := srclient.Avro
+	if details.Type == SchemaTypeProtobuf {
+		schemaType = srclient.Protobuf
+	}
+	_, err := s.client.CreateSchema(details.Subject, details.Schema, schemaType)
 	if err != nil {
 		errChan <- err
 		return
