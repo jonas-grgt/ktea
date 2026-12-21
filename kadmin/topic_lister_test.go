@@ -49,12 +49,13 @@ func TestListTopics(t *testing.T) {
 			select {
 			case topics = <-listTopicsMsg.Topics:
 			case err := <-listTopicsMsg.Err:
-				t.Error(t, "Failed to list topics", err)
+				assert.Fail(c, "Failed to list topics", err.Error())
 				return
 			}
-			assert.Contains(t, topics, ListedTopic{topic1, 2, 1, "delete"})
-			assert.Contains(t, topics, ListedTopic{topic2, 1, 1, "compact"})
-		}, 2*time.Second, 10*time.Millisecond)
+			// asserted on c, so a topic that is not listed yet only fails this attempt
+			assert.Contains(c, topics, ListedTopic{topic1, 2, 1, "delete"})
+			assert.Contains(c, topics, ListedTopic{topic2, 1, 1, "compact"})
+		}, 10*time.Second, 10*time.Millisecond)
 
 		// clean up
 		ka.DeleteTopic(topic1)

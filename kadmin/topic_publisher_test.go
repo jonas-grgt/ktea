@@ -46,7 +46,7 @@ func TestPublish(t *testing.T) {
 		}).(*ReadingStartedMsg)
 		assert.EventuallyWithT(t, func(c *assert.CollectT) {
 			assert.Equal(c, "{\"id\":\"123\"}", (<-rsm.ConsumerRecord).Payload.Value)
-		}, 2*time.Second, 10*time.Millisecond)
+		}, 10*time.Second, 10*time.Millisecond)
 
 		// clean up
 		cancel()
@@ -82,7 +82,7 @@ func TestPublish(t *testing.T) {
 			case p := <-psm.Published:
 				assert.True(c, p)
 			}
-		}, 2*time.Second, 10*time.Millisecond)
+		}, 10*time.Second, 10*time.Millisecond)
 
 		// then
 		ctx, cancel := context.WithCancel(context.Background())

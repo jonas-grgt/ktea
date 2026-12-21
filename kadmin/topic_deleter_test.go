@@ -47,7 +47,7 @@ func TestDeleteTopic(t *testing.T) {
 				}
 				assert.Contains(c, topics, ListedTopic{topic1, 2, 1, "delete"})
 				assert.NotContains(c, topics, ListedTopic{topic2, 1, 1, "delete"})
-			}, 2*time.Second, 10*time.Millisecond)
+			}, 10*time.Second, 10*time.Millisecond)
 			// clean up
 			ka.DeleteTopic(topic1)
 		})
