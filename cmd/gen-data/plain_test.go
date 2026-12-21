@@ -2,14 +2,14 @@ package main
 
 import (
 	"encoding/json"
-	"os/exec"
 	"strings"
 	"testing"
 
-	"ktea/serdes"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/dynamicpb"
 )
 
 func TestPlainTopicsFollowTheirSuffix(t *testing.T) {
@@ -37,22 +37,20 @@ func TestEncodePlain(t *testing.T) {
 	})
 
 	t.Run("encodes protobuf topics so ktea decodes them with the proto files", func(t *testing.T) {
-		if _, err := exec.LookPath("protoc"); err != nil {
-			t.Skip("protoc is not installed")
-		}
-		schema, err := serdes.CompileProtoDir("protoc", "../../"+protoDir)
-		require.NoError(t, err)
+		messages := loadProtoMessages("../../" + protoDir)
 
 		for _, pd := range plainTopics {
 			if pd.messageType == "" {
 				continue
 			}
 			id, event := pd.eventGenFunc("id-1")
-			record := encodePlain(pd, schema, id, event)
+			record := encodePlain(pd, messages, id, event)
 
-			decoded, err := schema.Decode(pd.messageType, record.Value)
-			require.NoError(t, err, pd.topic.name)
-			assert.Contains(t, decoded.Value, `"id":"id-1"`, pd.topic.name)
+			msg := dynamicpb.NewMessage(messages[pd.messageType])
+			require.NoError(t, proto.Unmarshal(record.Value, msg), pd.topic.name)
+			decoded, err := protojson.Marshal(msg)
+			require.NoError(t, err)
+			assert.Contains(t, string(decoded), `"id":"id-1"`, pd.topic.name)
 			assert.Equal(t, pd.messageType, record.Headers["eventType"])
 		}
 	})
