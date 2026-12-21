@@ -3,8 +3,12 @@ package config
 // ProtobufConfig configures decoding of raw protobuf records (without schema registry framing).
 type ProtobufConfig struct {
 	// Protoc is the protoc binary used to compile .proto files, defaults to "protoc" from the PATH.
-	Protoc string                `yaml:"protoc,omitempty"`
-	Topics []ProtobufTopicConfig `yaml:"topics"`
+	Protoc string `yaml:"protoc,omitempty"`
+	// ProtoDir is the directory containing the .proto files of the cluster. Records of topics
+	// without a decoder, having a header whose value is the full name of one of its messages,
+	// are decoded as that message.
+	ProtoDir string                `yaml:"protoDir,omitempty"`
+	Topics   []ProtobufTopicConfig `yaml:"topics"`
 }
 
 // ProtocBinary returns the configured protoc binary or "protoc" when none is configured.

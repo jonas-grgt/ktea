@@ -259,3 +259,57 @@ func TestProtobufDecoders(t *testing.T) {
 		assert.Equal(t, uint64(2), d.Version())
 	})
 }
+
+func TestProtobufDecodersByHeader(t *testing.T) {
+	requireProtoc(t)
+
+	dir := protoDir(t)
+	schema := compile(t, dir)
+	cancelled := encode(t, schema, "acme.orders.v1.OrderCancelled", map[string]any{"id": "o-1"})
+	d := NewProtobufDecoders(&config.ProtobufConfig{ProtoDir: dir})
+	typeHeader := []Header{{"eventType", []byte("acme.orders.v1.OrderCancelled")}}
+
+	t.Run("decodes records of any topic as the message type named by a header", func(t *testing.T) {
+		data, handled, err := d.Decode("any-topic", append([]Header{{"other", []byte("x")}}, typeHeader...), cancelled)
+
+		require.NoError(t, err)
+		assert.True(t, handled)
+		assert.Equal(t, "acme.orders.v1.OrderCancelled", data.MessageType)
+		assert.Equal(t, map[string]any{"id": "o-1"}, asMap(t, data))
+	})
+
+	t.Run("a topic decoder goes first", func(t *testing.T) {
+		withTopic := NewProtobufDecoders(&config.ProtobufConfig{ProtoDir: dir, Topics: []config.ProtobufTopicConfig{
+			{Topic: "orders", Rules: []config.ProtobufRule{{Raw: true}}},
+		}})
+
+		data, handled, err := withTopic.Decode("orders", typeHeader, cancelled)
+
+		require.NoError(t, err)
+		assert.True(t, handled)
+		assert.Equal(t, RawMessageType, data.MessageType)
+	})
+
+	t.Run("ignores headers that are no message type", func(t *testing.T) {
+		_, handled, _ := d.Decode("any-topic", []Header{{"eventType", []byte("ProductCreated")}}, cancelled)
+
+		assert.False(t, handled)
+	})
+
+	t.Run("ignores records in the schema registry wire format", func(t *testing.T) {
+		framed := append([]byte{0, 0, 0, 0, 1, 0}, cancelled...)
+
+		_, handled, _ := d.Decode("any-topic", typeHeader, framed)
+
+		assert.False(t, handled)
+	})
+
+	t.Run("ignores a proto directory that does not compile", func(t *testing.T) {
+		broken := NewProtobufDecoders(&config.ProtobufConfig{ProtoDir: t.TempDir()})
+
+		_, handled, err := broken.Decode("any-topic", typeHeader, cancelled)
+
+		assert.NoError(t, err)
+		assert.False(t, handled)
+	})
+}
