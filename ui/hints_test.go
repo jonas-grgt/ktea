@@ -28,8 +28,8 @@ var literalHints = map[string][]string{
 	"search_cmdbar.go":       {"C-u"},
 	"confirm.go":             {},
 	"edit_modal.go":          {},
-	// the protobuf decoder dialog is a huh form
-	"proto_decoder_modal.go": {"enter", "esc"},
+	// the protobuf decoder dialog is a huh form with a folder browser
+	"proto_decoder_modal.go": {"enter", "esc", "C-s", "→/enter", "←"},
 	// the confluent cloud page asks with a huh form
 	"ccloud_cluster_page.go": {"enter"},
 }
