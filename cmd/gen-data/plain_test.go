@@ -1,7 +1,13 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+
+	tea "charm.land/bubbletea/v2"
 	"encoding/json"
+	"ktea/serdes"
+	"ktea/sradmin"
 	"strings"
 	"testing"
 
@@ -28,7 +34,7 @@ func TestEncodePlain(t *testing.T) {
 		require.Equal(t, "dev.order.checkout.json", pd.topic.name)
 
 		id, event := pd.eventGenFunc("id-1")
-		record := encodePlain(pd, nil, id, event)
+		record := encodePlain(pd, nil, 0, id, event)
 
 		var payload map[string]any
 		require.NoError(t, json.Unmarshal(record.Value, &payload))
@@ -36,15 +42,42 @@ func TestEncodePlain(t *testing.T) {
 		assert.Equal(t, "application/json", record.Headers["content-type"])
 	})
 
-	t.Run("encodes protobuf topics so ktea decodes them with the proto files", func(t *testing.T) {
+	t.Run("encodes registered protobuf topics in the wire format of the schema registry, ktea decodes them", func(t *testing.T) {
 		messages := loadProtoMessages("../../" + protoDir)
 
 		for _, pd := range plainTopics {
-			if pd.messageType == "" {
+			if !pd.registered {
+				continue
+			}
+			source, err := os.ReadFile(filepath.Join("../../", protoDir, messages[pd.messageType].ParentFile().Path()))
+			require.NoError(t, err)
+			sra := sradmin.NewMock()
+			sra.GetSchemaByIdFunc = func(id int) tea.Msg {
+				assert.Equal(t, 42, id)
+				return sradmin.SchemaByIdReceived{Schema: sradmin.Schema{
+					Id: "42", Value: string(source), Type: sradmin.SchemaTypeProtobuf,
+				}}
+			}
+
+			id, event := pd.eventGenFunc("id-1")
+			record := encodePlain(pd, messages, 42, id, event)
+
+			data, err := serdes.NewAvroDeserializer(sra).Deserialize(record.Value)
+			require.NoError(t, err, pd.topic.name)
+			assert.Equal(t, pd.messageType, data.MessageType)
+			assert.Contains(t, data.Value, `"id":"id-1"`, pd.topic.name)
+		}
+	})
+
+	t.Run("encodes other protobuf topics as the bare message", func(t *testing.T) {
+		messages := loadProtoMessages("../../" + protoDir)
+
+		for _, pd := range plainTopics {
+			if pd.messageType == "" || pd.registered {
 				continue
 			}
 			id, event := pd.eventGenFunc("id-1")
-			record := encodePlain(pd, messages, id, event)
+			record := encodePlain(pd, messages, 0, id, event)
 
 			msg := dynamicpb.NewMessage(messages[pd.messageType])
 			require.NoError(t, proto.Unmarshal(record.Value, msg), pd.topic.name)

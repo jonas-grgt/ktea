@@ -2,11 +2,15 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"ktea/kadmin"
+	"ktea/sradmin"
 	"math/big"
+	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/bufbuild/protocompile"
@@ -20,17 +24,20 @@ import (
 // protoDir holds the .proto files of the protobuf topics, point the protobuf decoder of ktea to it.
 const protoDir = "docker/proto"
 
-// plainData describes a topic without schema registry: its records are JSON, or protobuf without
-// the schema registry framing when messageType is set.
+// plainData describes a topic of JSON records, or of protobuf records when messageType is set.
 type plainData struct {
 	topic
 	// messageType is the fully qualified protobuf message type, empty for JSON topics
 	messageType string
+	// registered protobuf records are in the wire format of the schema registry, with the schema id
+	// and the message index in front of the message, their schema is registered. Others are only
+	// the message, ktea needs a decoder for them.
+	registered bool
 	eventGenFunc
 }
 
 var plainTopics = []plainData{
-	{topic{"dev.customer.action.json", false}, "",
+	{topic{"dev.customer.action.json", false}, "", false,
 		func(id string) (string, interface{}) {
 			return id, map[string]interface{}{
 				"id":         id,
@@ -40,7 +47,7 @@ var plainTopics = []plainData{
 			}
 		},
 	},
-	{topic{"dev.product.category.json", false}, "",
+	{topic{"dev.product.category.json", false}, "", false,
 		func(id string) (string, interface{}) {
 			return id, map[string]interface{}{
 				"id":             id,
@@ -50,7 +57,7 @@ var plainTopics = []plainData{
 			}
 		},
 	},
-	{topic{"dev.order.checkout.json", false}, "",
+	{topic{"dev.order.checkout.json", false}, "", false,
 		func(id string) (string, interface{}) {
 			return id, map[string]interface{}{
 				"id":           id,
@@ -61,7 +68,7 @@ var plainTopics = []plainData{
 			}
 		},
 	},
-	{topic{"dev.finance.payment.proto", false}, "io.jonasg.ktea.payment.PaymentProcessed",
+	{topic{"dev.finance.payment.proto", false}, "io.jonasg.ktea.payment.PaymentProcessed", true,
 		func(id string) (string, interface{}) {
 			return id, map[string]interface{}{
 				"id":          id,
@@ -74,7 +81,7 @@ var plainTopics = []plainData{
 			}
 		},
 	},
-	{topic{"dev.order.shipment.proto", false}, "io.jonasg.ktea.order.ShipmentCreated",
+	{topic{"dev.order.shipment.proto", false}, "io.jonasg.ktea.order.ShipmentCreated", true,
 		func(id string) (string, interface{}) {
 			return id, map[string]interface{}{
 				"id":             id,
@@ -85,7 +92,7 @@ var plainTopics = []plainData{
 			}
 		},
 	},
-	{topic{"dev.product.stock.proto", false}, "io.jonasg.ktea.product.StockUpdated",
+	{topic{"dev.product.stock.proto", false}, "io.jonasg.ktea.product.StockUpdated", false,
 		func(id string) (string, interface{}) {
 			return id, map[string]interface{}{
 				"id":         id,
@@ -139,13 +146,18 @@ func (m protoMessages) encode(messageType string, jsonData []byte) ([]byte, erro
 	return proto.Marshal(msg)
 }
 
-func generatePlain(ka kadmin.Kadmin, pd plainData, messages protoMessages, count int) {
+func generatePlain(ka kadmin.Kadmin, sa sradmin.Client, pd plainData, messages protoMessages, count int) {
 	ensureTopic(ka, pd.topic)
+
+	var schemaID int
+	if pd.registered {
+		schemaID = registerProtoSchema(sa, pd, messages)
+	}
 
 	records := make([]*kadmin.ProducerRecord, 0, count)
 	for i := 0; i < count; i++ {
 		id, event := pd.eventGenFunc(uuid.New().String())
-		records = append(records, encodePlain(pd, messages, id, event))
+		records = append(records, encodePlain(pd, messages, schemaID, id, event))
 	}
 	if err := ka.PublishBatch(records); err != nil {
 		panic(fmt.Sprintf("Failed to publish events to topic %s: %v", pd.topic.name, err))
@@ -153,7 +165,24 @@ func generatePlain(ka kadmin.Kadmin, pd plainData, messages protoMessages, count
 	fmt.Printf("Published %d events to topic %s\n", count, pd.topic.name)
 }
 
-func encodePlain(pd plainData, messages protoMessages, id string, event interface{}) *kadmin.ProducerRecord {
+// registerProtoSchema registers the .proto file of the message type and returns the id of the schema.
+func registerProtoSchema(sa sradmin.Client, pd plainData, messages protoMessages) int {
+	source, err := os.ReadFile(filepath.Join(protoDir, messages[pd.messageType].ParentFile().Path()))
+	if err != nil {
+		panic(fmt.Sprintf("Failed to read the .proto file of %s: %v", pd.messageType, err))
+	}
+	subject := pd.topic.name + "-" + pd.messageType
+	registerSchema(sa, subject, string(source), sradmin.SchemaTypeProtobuf)
+
+	id, err := strconv.Atoi(getLatestSchema(sa, subject).Id)
+	if err != nil {
+		panic(fmt.Sprintf("Failed to convert schema ID: %v", err))
+	}
+	return id
+}
+
+// encodePlain encodes the event, in the wire format of the schema registry when schemaID is not 0.
+func encodePlain(pd plainData, messages protoMessages, schemaID int, id string, event interface{}) *kadmin.ProducerRecord {
 	value, err := json.Marshal(withDecimalStrings(event))
 	if err != nil {
 		panic(fmt.Sprintf("Failed to convert event to JSON: %v", err))
@@ -166,6 +195,9 @@ func encodePlain(pd plainData, messages protoMessages, id string, event interfac
 		}
 		// the type is in a header, so records of one topic can have different message types
 		contentType, eventType = "application/x-protobuf", pd.messageType
+		if schemaID != 0 {
+			value = append(protoFraming(schemaID, messages[pd.messageType]), value...)
+		}
 	}
 
 	return &kadmin.ProducerRecord{
@@ -181,6 +213,25 @@ func encodePlain(pd plainData, messages protoMessages, id string, event interfac
 			"eventTime":    time.Now().String(),
 		},
 	}
+}
+
+// protoFraming is what the Confluent serializer puts in front of a protobuf message: the magic byte, the
+// schema id and the path of the message in the schema as message indexes. The first message is a single 0.
+func protoFraming(schemaID int, md protoreflect.MessageDescriptor) []byte {
+	framing := binary.BigEndian.AppendUint32([]byte{0}, uint32(schemaID))
+	var path []int64
+	for ; md.Parent() != md.ParentFile(); md = md.Parent().(protoreflect.MessageDescriptor) {
+		path = append([]int64{int64(md.Index())}, path...)
+	}
+	path = append([]int64{int64(md.Index())}, path...)
+	if len(path) == 1 && path[0] == 0 {
+		return append(framing, 0)
+	}
+	framing = binary.AppendVarint(framing, int64(len(path)))
+	for _, index := range path {
+		framing = binary.AppendVarint(framing, index)
+	}
+	return framing
 }
 
 // withDecimalStrings returns the event with its decimals as strings, as JSON has no decimal type.
