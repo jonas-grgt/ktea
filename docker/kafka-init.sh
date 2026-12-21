@@ -10,11 +10,10 @@ echo "created dev.reporting.country.json topic"
 kafka-topics --bootstrap-server broker:29092 --create --if-not-exists --topic qa.reporting.country.json --replication-factor 1 --partitions 12
 echo "created qa.reporting.country.json topic"
 
-for i in {1..50}; do
-  for env in "dev" "qa"; do
-    echo "{\"id\": $i}" | kafka-console-producer --bootstrap-server broker:29092 --topic $env.reporting.sale.json &
-    echo "Produced message $i to topic $env.reporting.sale.json"
-  done
+# one producer per topic, a producer process for every record overloads the DNS of docker
+for env in "dev" "qa"; do
+  for i in {1..50}; do echo "{\"id\": $i}"; done | kafka-console-producer --bootstrap-server broker:29092 --topic $env.reporting.sale.json
+  echo "Produced 50 messages to topic $env.reporting.sale.json"
 done
 
 for env in "dev" "qa"; do
