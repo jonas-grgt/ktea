@@ -83,6 +83,7 @@ Flags:
   --debug        enable debug logging (see Debug logging)
   --logoless     hide the ktea logo
   --plain-fonts  disable Nerd Fonts (if you see weird icons)
+  --version      print the version and exit
 ```
 
 ### Configuration

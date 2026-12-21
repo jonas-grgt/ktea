@@ -513,6 +513,7 @@ func main() {
 	var (
 		debugParam      debugFlag
 		plainFontsParam bool
+		versionParam    bool
 		logolessParam   bool
 	)
 	flag.Usage = func() {
@@ -522,7 +523,13 @@ func main() {
 	flag.Var(&debugParam, "debug", "enable debug logging: --debug writes ./debug.log, --debug=PATH writes to PATH\n(a directory gets PATH/debug.log); --debug PATH with a space is not supported")
 	flag.BoolVar(&plainFontsParam, "plain-fonts", false, "disable NerdFonts (if you see weird icons)")
 	flag.BoolVar(&logolessParam, "logoless", false, "hide the ktea logo")
+	flag.BoolVar(&versionParam, "version", false, "print the version and exit")
 	flag.Parse()
+
+	if versionParam {
+		fmt.Println("ktea " + resolveVersion())
+		return
+	}
 
 	plainFontParamSet := false
 	flag.Visit(func(f *flag.Flag) {
