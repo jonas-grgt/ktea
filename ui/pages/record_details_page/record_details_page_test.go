@@ -10,6 +10,7 @@ import (
 	"ktea/ui/clipper"
 	"ktea/ui/components/statusbar"
 	"ktea/ui/tabs"
+	"slices"
 	"strings"
 	"testing"
 
@@ -861,4 +862,20 @@ func TestHeaderMatchesAreMarked(t *testing.T) {
 	view = m.View(ktx, tests.Renderer)
 	assert.Contains(t, view, "\x1b[4mtrace\x1b[24m-id", "the key of the selected header is underlined")
 	assert.Contains(t, view, "abc-"+marked+"-1", "the value of the selected header")
+}
+
+func TestMatchShortcutComesBeforeTheRecordNavigation(t *testing.T) {
+	record := &kadmin.ConsumerRecord{Payload: serdes.DesData{Value: `{"s":"FAILED"}`}}
+	records := []kadmin.ConsumerRecord{*record, *record}
+	ktx := tests.NewKontext(tests.WithWindowWidth(120))
+	m := New(record, "", records, 0, clipper.NewMock(), ktx, tabs.NewMockTopicsTabNavigator())
+	m.MarkMatches(&kadmin.Filter{Term: "failed"})
+
+	// the footer is built before the page is drawn, and drops the last shortcuts when it is too narrow
+	var names []string
+	for _, s := range m.Shortcuts() {
+		names = append(names, s.Name)
+	}
+	assert.Less(t, slices.Index(names, "Next/Prev Match"), slices.Index(names, "Next Record"))
+	assert.GreaterOrEqual(t, slices.Index(names, "Next/Prev Match"), 0)
 }
