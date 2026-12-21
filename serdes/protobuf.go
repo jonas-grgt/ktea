@@ -187,24 +187,6 @@ func (s *ProtoSchema) Decode(messageType string, data []byte) (DesData, error) {
 	return DesData{Value: string(jsonData), MessageType: messageType}, nil
 }
 
-// Encode encodes the JSON object as the given message type, the reverse of Decode.
-func (s *ProtoSchema) Encode(messageType string, jsonData []byte) ([]byte, error) {
-	desc, err := s.files.FindDescriptorByName(protoreflect.FullName(messageType))
-	if err != nil {
-		return nil, fmt.Errorf("protobuf message type %s not found in %s", messageType, s.Dir)
-	}
-	md, ok := desc.(protoreflect.MessageDescriptor)
-	if !ok {
-		return nil, fmt.Errorf("%s is not a protobuf message type", messageType)
-	}
-
-	msg := dynamicpb.NewMessage(md)
-	if err := (protojson.UnmarshalOptions{Resolver: s.types}).Unmarshal(jsonData, msg); err != nil {
-		return nil, fmt.Errorf("unable to convert json to %s: %w", messageType, err)
-	}
-	return proto.Marshal(msg)
-}
-
 // ProtobufDecoders decodes the records of the topics having a protobuf decoder configured.
 // It is safe for concurrent use.
 type ProtobufDecoders struct {

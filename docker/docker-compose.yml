@@ -44,7 +44,7 @@ services:
         condition: service_healthy
     volumes:
       - ./kafka-init.sh:/kafka-init.sh
-    command: [ "/bin/bash", "-c", "/kafka-init.sh; " ]
+    command: [ "/bin/bash", "/kafka-init.sh" ]
 
   kafka-connect-unsecured:
     image: confluentinc/cp-kafka-connect:latest

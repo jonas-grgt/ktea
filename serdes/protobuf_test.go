@@ -259,25 +259,3 @@ func TestProtobufDecoders(t *testing.T) {
 		assert.Equal(t, uint64(2), d.Version())
 	})
 }
-
-func TestProtoSchemaEncode(t *testing.T) {
-	requireProtoc(t)
-	schema := compile(t, protoDir(t))
-
-	t.Run("encodes JSON, decoding it again gives the same fields", func(t *testing.T) {
-		data, err := schema.Encode("acme.orders.v1.OrderCancelled", []byte(`{"id": "o-1", "reason": "late"}`))
-		require.NoError(t, err)
-
-		decoded, err := schema.Decode("acme.orders.v1.OrderCancelled", data)
-		require.NoError(t, err)
-		assert.Equal(t, map[string]any{"id": "o-1", "reason": "late"}, asMap(t, decoded))
-	})
-
-	t.Run("rejects unknown message types and fields", func(t *testing.T) {
-		_, err := schema.Encode("acme.Nope", []byte(`{}`))
-		assert.ErrorContains(t, err, "not found")
-
-		_, err = schema.Encode("acme.orders.v1.OrderCancelled", []byte(`{"nope": 1}`))
-		assert.Error(t, err)
-	})
-}
