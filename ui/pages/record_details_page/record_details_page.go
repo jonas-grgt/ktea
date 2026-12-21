@@ -418,12 +418,13 @@ func matchLines(rendered string, filter *kadmin.Filter) []int {
 
 // canJumpToMatch reports whether n and N have a match to scroll to.
 func (m *Model) canJumpToMatch() bool {
-	return len(m.matchLines) > 0 && m.focus == mainViewFocus && m.state == recordView && m.recordVp != nil
+	return len(m.matchLines) > 0 && m.focus == mainViewFocus && m.state == recordView
 }
 
 // jumpToMatch scrolls to the next (1) or previous (-1) match, wrapping around.
 func (m *Model) jumpToMatch(step int) {
-	if !m.canJumpToMatch() {
+	// the viewport exists once the page was drawn
+	if !m.canJumpToMatch() || m.recordVp == nil {
 		return
 	}
 	n := len(m.matchLines)
@@ -486,13 +487,6 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 			{"Copy " + whatToCopy, keymap.Hint(detailsCopy)},
 		}
 
-		if len(m.records) > 1 {
-			shortcuts = append(shortcuts, []statusbar.Shortcut{
-				{"Next Record", keymap.Hint(detailsNextRecord)},
-				{"Prev Record", keymap.Hint(detailsPrevRecord)},
-			}...)
-		}
-
 		if m.canJumpToMatch() {
 			name := "Next/Prev Match"
 			if m.matchIdx >= 0 {
@@ -502,6 +496,13 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 				Name:       name,
 				Keybinding: keymap.Hint(detailsNextMatch) + "/" + keymap.Hint(detailsPrevMatch),
 			})
+		}
+
+		if len(m.records) > 1 {
+			shortcuts = append(shortcuts, []statusbar.Shortcut{
+				{"Next Record", keymap.Hint(detailsNextRecord)},
+				{"Prev Record", keymap.Hint(detailsPrevRecord)},
+			}...)
 		}
 
 		if m.config.ActiveCluster().HasSchemaRegistry() && m.focus == mainViewFocus {
