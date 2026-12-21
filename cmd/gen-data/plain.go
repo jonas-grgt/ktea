@@ -1,14 +1,20 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"ktea/kadmin"
-	"ktea/serdes"
 	"math/big"
+	"path/filepath"
 	"time"
 
+	"github.com/bufbuild/protocompile"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/dynamicpb"
 )
 
 // protoDir holds the .proto files of the protobuf topics, point the protobuf decoder of ktea to it.
@@ -91,21 +97,55 @@ var plainTopics = []plainData{
 	},
 }
 
-func loadProtoSchema() *serdes.ProtoSchema {
-	schema, err := serdes.CompileProtoDir("protoc", protoDir)
-	if err != nil {
-		panic(fmt.Sprintf("Failed to compile the .proto files in %s: %v", protoDir, err))
+// protoMessages are the message types of the .proto files in protoDir. They are compiled in
+// process, so generating data does not need protoc.
+type protoMessages map[string]protoreflect.MessageDescriptor
+
+func loadProtoMessages(dir string) protoMessages {
+	paths, err := filepath.Glob(filepath.Join(dir, "*.proto"))
+	if err != nil || len(paths) == 0 {
+		panic(fmt.Sprintf("No .proto files found in %s: %v", dir, err))
 	}
-	return schema
+	names := make([]string, len(paths))
+	for i, p := range paths {
+		names[i] = filepath.Base(p)
+	}
+	compiler := protocompile.Compiler{Resolver: protocompile.WithStandardImports(&protocompile.SourceResolver{ImportPaths: []string{dir}})}
+	files, err := compiler.Compile(context.Background(), names...)
+	if err != nil {
+		panic(fmt.Sprintf("Failed to compile the .proto files in %s: %v", dir, err))
+	}
+
+	messages := protoMessages{}
+	for _, file := range files {
+		for i := 0; i < file.Messages().Len(); i++ {
+			md := file.Messages().Get(i)
+			messages[string(md.FullName())] = md
+		}
+	}
+	return messages
 }
 
-func generatePlain(ka kadmin.Kadmin, pd plainData, schema *serdes.ProtoSchema, count int) {
+// encode encodes the JSON object as the message type.
+func (m protoMessages) encode(messageType string, jsonData []byte) ([]byte, error) {
+	md, ok := m[messageType]
+	if !ok {
+		return nil, fmt.Errorf("protobuf message type %s not found in %s", messageType, protoDir)
+	}
+	msg := dynamicpb.NewMessage(md)
+	if err := protojson.Unmarshal(jsonData, msg); err != nil {
+		return nil, fmt.Errorf("unable to convert json to %s: %w", messageType, err)
+	}
+	return proto.Marshal(msg)
+}
+
+func generatePlain(ka kadmin.Kadmin, pd plainData, messages protoMessages, count int) {
 	ensureTopic(ka, pd.topic)
 
 	records := make([]*kadmin.ProducerRecord, 0, count)
 	for i := 0; i < count; i++ {
 		id, event := pd.eventGenFunc(uuid.New().String())
-		records = append(records, encodePlain(pd, schema, id, event))
+		records = append(records, encodePlain(pd, messages, id, event))
 	}
 	if err := ka.PublishBatch(records); err != nil {
 		panic(fmt.Sprintf("Failed to publish events to topic %s: %v", pd.topic.name, err))
@@ -113,7 +153,7 @@ func generatePlain(ka kadmin.Kadmin, pd plainData, schema *serdes.ProtoSchema, c
 	fmt.Printf("Published %d events to topic %s\n", count, pd.topic.name)
 }
 
-func encodePlain(pd plainData, schema *serdes.ProtoSchema, id string, event interface{}) *kadmin.ProducerRecord {
+func encodePlain(pd plainData, messages protoMessages, id string, event interface{}) *kadmin.ProducerRecord {
 	value, err := json.Marshal(withDecimalStrings(event))
 	if err != nil {
 		panic(fmt.Sprintf("Failed to convert event to JSON: %v", err))
@@ -121,7 +161,7 @@ func encodePlain(pd plainData, schema *serdes.ProtoSchema, id string, event inte
 
 	contentType, eventType := "application/json", "ProductCreated"
 	if pd.messageType != "" {
-		if value, err = schema.Encode(pd.messageType, value); err != nil {
+		if value, err = messages.encode(pd.messageType, value); err != nil {
 			panic(fmt.Sprintf("Failed to encode event as %s: %v", pd.messageType, err))
 		}
 		// the type is in a header, so records of one topic can have different message types

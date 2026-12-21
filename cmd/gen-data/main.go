@@ -147,8 +147,8 @@ func main() {
 	}
 
 	ka, sa := getAdmins()
-	// compiled first, so a missing protoc stops the run before any record is published
-	schema := loadProtoSchema()
+	// compiled first, so a broken .proto file stops the run before any record is published
+	messages := loadProtoMessages(protoDir)
 
 	wg := sync.WaitGroup{}
 
@@ -160,7 +160,7 @@ func main() {
 
 	for _, pd := range plainTopics {
 		wg.Go(func() {
-			generatePlain(ka, pd, schema, 1000)
+			generatePlain(ka, pd, messages, 1000)
 		})
 	}
 
