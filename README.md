@@ -519,7 +519,9 @@ committed offsets etc. All clusters bind port 9092, so only one runs at a time: 
 
 Other goals:
 
-- `make seed` creates topics, consumer groups and offsets on the default cluster
+- `make create-resources` creates topics, consumer groups and offsets on the default cluster
+- `make gen-data` produces test records, see below
+- `make seed` does both
 - `make logs` follows the logs of the running cluster
 - `make docker-down` stops all clusters, `make clean` also deletes their data
 
@@ -528,16 +530,16 @@ The [example configuration](#configuration) connects to the `docker-up-ssl` clus
 #### Generate data
 
 After the local cluster is up and running, you can generate some data to work with,
-using `make generate` (`go run ./cmd/generate`). It produces records to `localhost:9092`. The suffix of a topic
+using `make gen-data` (`go run ./cmd/gen-data`), or `make seed` to create the resources first. It produces records to `localhost:9092`. The suffix of a topic
 tells how its records are serialized:
 
 | Suffix   | Records                                                                                   |
 |----------|-------------------------------------------------------------------------------------------|
 | `.avro`  | Avro, the schemas are registered in the Schema Registry on `localhost:8081`               |
-| `.json`  | JSON text (`make seed` creates `dev.reporting.sale.json` and `dev.reporting.country.json`) |
+| `.json`  | JSON text (`make create-resources` adds `dev.reporting.sale.json` and `dev.reporting.country.json`) |
 | `.proto` | Raw protobuf without schema registry framing, the `eventType` header holds the message type |
 
-The `.proto` files of the protobuf topics are in `docker/proto`, `make generate` needs `protoc` to compile them.
+The `.proto` files of the protobuf topics are in `docker/proto`, `make gen-data` compiles them itself. ktea needs `protoc` (`brew install protobuf`) to decode them by name.
 To decode these topics in ktea, open a record, press `d` and choose `docker/proto` and the message type
 (`io.jonasg.ktea.payment.PaymentProcessed` for `dev.finance.payment.proto` and so on), or choose *Without schema*.
 Most records of `dev.customer.feedback.avro` have a payload of several hundred lines, with the words
@@ -566,4 +568,4 @@ go test -count=1 ./... -p 1
 ### Regenerate the demo
 
 The demo GIF above is generated with [VHS](https://github.com/charmbracelet/vhs). With the dev cluster up and
-filled (`make docker-up && make generate`), run `make demo`. See [docs/demo](docs/demo/README.md) for details.
+filled (`make docker-up && make seed`), run `make demo`. See [docs/demo](docs/demo/README.md) for details.

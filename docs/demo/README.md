@@ -1,7 +1,7 @@
 # Demo
 
 The demo GIF in the [README](../../README.md) is generated with [VHS](https://github.com/charmbracelet/vhs)
-from `demo.tape`. With the dev cluster up and filled (`make docker-up && make generate`), run
+from `demo.tape`. With the dev cluster up and filled (`make docker-up && make seed`), run
 
 ```sh
 make demo
