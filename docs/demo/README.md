@@ -15,7 +15,7 @@ nixpkgs when [nix](https://nixos.org) is installed.
 
 | File | Purpose |
 |------|---------|
-| `demo.tape` | the tour: topics, records with preview, a record, consumer lag and a schema |
+| `demo.tape` | the tour: topics, record key search with preview, record details, consumer lag and a schema |
 | `config/` | the ktea configuration used for the demo |
 
 The offsets and counts depend on the generated data, so they change slightly with every run.
