@@ -195,6 +195,8 @@ type ProtobufDecoders struct {
 	compile ProtoCompiler
 	topics  map[string]*protoTopic
 	version atomic.Uint64
+	// byHeader is the cluster wide proto directory, records are decoded as the message type named by a header
+	byHeader *protoTopic
 }
 
 type protoTopic struct {
@@ -227,6 +229,9 @@ func newProtobufDecoders(cfg *config.ProtobufConfig, compile ProtoCompiler) *Pro
 		topics:  map[string]*protoTopic{},
 	}
 	if cfg != nil {
+		if cfg.ProtoDir != "" {
+			d.byHeader = &protoTopic{cfg: config.ProtobufTopicConfig{ProtoDir: cfg.ProtoDir}}
+		}
 		for _, t := range cfg.Topics {
 			d.topics[t.Topic] = newProtoTopic(t)
 		}
@@ -295,6 +300,33 @@ func (d *ProtobufDecoders) Decode(topic string, headers []Header, value []byte) 
 	if d == nil {
 		return DesData{}, false, nil
 	}
+	if data, handled, err = d.decodeWithTopicRules(topic, headers, value); handled {
+		return data, true, err
+	}
+	return d.decodeByHeader(headers, value)
+}
+
+// decodeByHeader decodes the record as the message type named by one of its headers, when the cluster has a
+// proto directory. A directory that does not compile is ignored, as most records are not protobuf.
+func (d *ProtobufDecoders) decodeByHeader(headers []Header, value []byte) (DesData, bool, error) {
+	// protobuf never starts with a 0 byte (it is no valid tag), that is the magic byte of the schema registry
+	if d.byHeader == nil || len(value) == 0 || value[0] == 0 || len(headers) == 0 {
+		return DesData{}, false, nil
+	}
+	schema, err := d.byHeader.compiledSchema(d.compile, d.protoc)
+	if err != nil {
+		return DesData{}, false, nil
+	}
+	for _, h := range headers {
+		if i := sort.SearchStrings(schema.MessageTypes, string(h.Value)); i < len(schema.MessageTypes) && schema.MessageTypes[i] == string(h.Value) {
+			data, err := schema.Decode(string(h.Value), value)
+			return data, true, err
+		}
+	}
+	return DesData{}, false, nil
+}
+
+func (d *ProtobufDecoders) decodeWithTopicRules(topic string, headers []Header, value []byte) (data DesData, handled bool, err error) {
 	d.mu.RLock()
 	t := d.topics[topic]
 	d.mu.RUnlock()
