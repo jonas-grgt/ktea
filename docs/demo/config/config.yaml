@@ -1,4 +1,4 @@
-# the local dev cluster started with `make up`, no credentials
+# the local dev cluster started with `make docker-up`, no credentials
 clusters:
     - name: local
       color: '#00FF00'
