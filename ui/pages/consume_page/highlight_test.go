@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -102,4 +103,17 @@ func TestHeaderMatchShownInMatchColumn(t *testing.T) {
 
 	assert.Contains(t, view, "Match")
 	assert.Contains(t, view, "trace-id: abc")
+}
+
+func TestOpeningARecordPassesTheSearch(t *testing.T) {
+	filter := &kadmin.Filter{Term: "failed"}
+	m := pageWithRecords(t, filter, kadmin.ConsumerRecord{
+		Key: "k", Offset: 1, Timestamp: time.Now(), Payload: serdes.DesData{Value: `{"s":"FAILED"}`},
+	})
+	m.View(tests.NewKontext(), tests.Renderer)
+
+	msgs := tests.ExecuteBatchCmd(m.Update(tests.Key(tea.KeyEnter)))
+
+	require.Len(t, msgs, 1)
+	assert.Same(t, filter, msgs[0].(tabs.ToRecordDetailsPageCalledMsg).Details.Filter)
 }
