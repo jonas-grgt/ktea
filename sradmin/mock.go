@@ -7,6 +7,7 @@ import (
 
 type MockSrAdmin struct {
 	GetSchemaByIdFunc           func(id int) tea.Msg
+	GetSchemaByGuidFunc         func(guid string) tea.Msg
 	hardDeleteSubjectCallbackFn func(string) tea.Msg
 	softDeleteSubjectCallbackFn func(string) tea.Msg
 }
@@ -54,6 +55,13 @@ func (m *MockSrAdmin) ListGlobalCompatibility() tea.Msg {
 func (m *MockSrAdmin) GetSchemaById(id int) tea.Msg {
 	if m.GetSchemaByIdFunc != nil {
 		return m.GetSchemaByIdFunc(id)
+	}
+	return nil
+}
+
+func (m *MockSrAdmin) GetSchemaByGuid(guid string) tea.Msg {
+	if m.GetSchemaByGuidFunc != nil {
+		return m.GetSchemaByGuidFunc(guid)
 	}
 	return nil
 }

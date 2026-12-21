@@ -28,14 +28,8 @@ type registrySchema struct {
 	err  error
 }
 
-// decodeRegistryProtobuf decodes a record in the Confluent wire format of protobuf, that is the
-// payload after the magic byte and the schema id: the message indexes, then the message.
-func decodeRegistryProtobuf(schema sradmin.Schema, payload []byte) (DesData, error) {
-	indexes, message, err := readMessageIndexes(payload)
-	if err != nil {
-		return DesData{}, err
-	}
-
+// decodeRegistryProtobuf decodes the message at the path of message indexes in the schema.
+func decodeRegistryProtobuf(schema sradmin.Schema, indexes []int, message []byte) (DesData, error) {
 	file, err := compileRegistrySchema(schema)
 	if err != nil {
 		return DesData{}, err
