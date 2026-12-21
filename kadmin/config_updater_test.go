@@ -4,6 +4,7 @@ import (
 	kgo "github.com/segmentio/kafka-go"
 	"github.com/stretchr/testify/assert"
 	"testing"
+	"time"
 )
 
 func TestUpdateTopicConfig(t *testing.T) {
@@ -18,24 +19,26 @@ func TestUpdateTopicConfig(t *testing.T) {
 			},
 		})
 
-		// when
-		ka.UpdateConfig(TopicConfigToUpdate{
-			topic,
-			"delete.retention.ms",
-			"172800000"},
-		)
+		// when and then
+		// the broker may not know the new topic yet, so the whole update is retried
+		assert.EventuallyWithT(t, func(c *assert.CollectT) {
+			updated := ka.UpdateConfig(TopicConfigToUpdate{
+				topic,
+				"delete.retention.ms",
+				"172800000"},
+			)
+			if !assert.IsType(c, TopicConfigUpdatedMsg{}, updated) {
+				return
+			}
 
-		// then
-		msg := ka.ListConfigs(topic).(TopicConfigListingStartedMsg)
-		var configs map[string]string
-		select {
-		case c := <-msg.Configs:
-			configs = c
-		case e := <-msg.Err:
-			assert.Fail(t, "Failed to list configs", e)
-			return
-		}
-		assert.Equal(t, "172800000", configs["delete.retention.ms"])
+			msg := ka.ListConfigs(topic).(TopicConfigListingStartedMsg)
+			select {
+			case configs := <-msg.Configs:
+				assert.Equal(c, "172800000", configs["delete.retention.ms"])
+			case e := <-msg.Err:
+				assert.Fail(c, "Failed to list configs", e.Error())
+			}
+		}, 10*time.Second, 100*time.Millisecond)
 
 		// clean up
 		ka.DeleteTopic(topic)
