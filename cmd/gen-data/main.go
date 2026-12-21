@@ -160,7 +160,7 @@ func main() {
 
 	for _, pd := range plainTopics {
 		wg.Go(func() {
-			generatePlain(ka, pd, messages, 1000)
+			generatePlain(ka, sa, pd, messages, 1000)
 		})
 	}
 
@@ -208,7 +208,7 @@ func generateData(ka kadmin.Kadmin, gd generationData, sa sradmin.Client, count 
 	// registering a schema that exists is a no-op, so a cluster that was filled before a new
 	// version was added gets it as well
 	for _, s := range gd.schema {
-		registerSchema(sa, gd.subject, s)
+		registerSchema(sa, gd.subject, s, sradmin.SchemaTypeAvro)
 	}
 
 	schemaInfo := getLatestSchema(sa, gd.subject)
@@ -304,10 +304,11 @@ func getLatestSchema(sa sradmin.Client, subject string) sradmin.Schema {
 	return schemaInfo
 }
 
-func registerSchema(srAdmin sradmin.Client, subject string, schema string) {
+func registerSchema(srAdmin sradmin.Client, subject string, schema string, schemaType string) {
 	msg := srAdmin.CreateSchema(sradmin.SubjectCreationDetails{
 		Subject: subject,
 		Schema:  schema,
+		Type:    schemaType,
 	}).(sradmin.SchemaCreationStartedMsg)
 
 	switch msg := msg.AwaitCompletion().(type) {

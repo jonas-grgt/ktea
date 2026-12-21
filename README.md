@@ -124,6 +124,10 @@ The display settings (`recordsPreview`, `hideShortcuts`, `disableMouse`, `hideLo
 
 ### Protobuf decoding
 
+Records serialized with the Confluent protobuf serializer (the schema id and message index in front of the message)
+are decoded with the schema from the Schema Registry, like Avro records: nothing needs to be set up.
+The schemas of imports are fetched from their references.
+
 Records serialized as raw protobuf (without schema registry framing) can be decoded using your `.proto` files.
 This requires [`protoc`](https://protobuf.dev/installation/) to be installed.
 
@@ -145,6 +149,10 @@ Without `.proto` files, choose *Without schema* in the first step (no `protoc` n
 integers (bools, enums and `sint` look the same), fixed32/fixed64 as unsigned integers and length-delimited fields
 as nested message, string or hex bytes. Such rules are stored as `raw: true` and can use a discriminator header too.
 
+To not set up a decoder for every topic, set `protoDir` on the cluster: records of topics without a decoder, with a
+header whose value is the full name of a message in that directory (e.g. `eventType: acme.orders.v1.OrderCreated`),
+are decoded as that message. A directory that does not compile is ignored.
+
 The decoders are stored per cluster in `config.yaml` and can be edited by hand as well (restart ktea afterwards):
 
 ```yaml
@@ -152,6 +160,7 @@ clusters:
     - name: local
       protobuf:
           protoc: protoc                 # optional, defaults to protoc from the PATH
+          protoDir: ~/src/protos         # optional, decodes records by the message type in a header
           topics:
               - topic: orders
                 protoDir: ~/src/protos
@@ -537,7 +546,7 @@ tells how its records are serialized:
 |----------|-------------------------------------------------------------------------------------------|
 | `.avro`  | Avro, the schemas are registered in the Schema Registry on `localhost:8081`               |
 | `.json`  | JSON text (`make create-resources` adds `dev.reporting.sale.json` and `dev.reporting.country.json`) |
-| `.proto` | Raw protobuf without schema registry framing, the `eventType` header holds the message type |
+| `.proto` | Protobuf, the `eventType` header holds the message type. The schemas of `dev.finance.payment.proto` and `dev.order.shipment.proto` are registered in the Schema Registry and their records have its framing, so ktea decodes them as is. `dev.product.stock.proto` is raw protobuf: it needs a decoder |
 
 The `.proto` files of the protobuf topics are in `docker/proto`, `make gen-data` compiles them itself. ktea needs `protoc` (`brew install protobuf`) to decode them by name.
 To decode these topics in ktea, open a record, press `d` and choose `docker/proto` and the message type
