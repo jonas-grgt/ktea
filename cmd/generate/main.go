@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/IBM/sarama"
@@ -35,8 +36,8 @@ type generationData struct {
 
 func main() {
 	genData := []generationData{
-		{topic{"dev.finance.invoice", false},
-			"dev.finance.invoice-io.jonasg.ktea.invoice.InvoiceCreated",
+		{topic{"dev.finance.invoice.avro", false},
+			"dev.finance.invoice.avro-io.jonasg.ktea.invoice.InvoiceCreated",
 			[]string{`
 			{
 				"type": "record",
@@ -70,149 +71,8 @@ func main() {
 		},
 
 		{
-			topic{"dev.finance.payment", false},
-			"dev.finance.payment-io.jonasg.ktea.payment.PaymentProcessed",
-			[]string{`
-	{
-		"type": "record",
-		"name": "PaymentProcessed",
-		"namespace": "io.jonasg.ktea.payment",
-		"doc": "Schema for the PaymentProcessed event.",
-		"fields": [
-			{"name": "id", "type": "string", "doc": "Unique identifier for the payment."},
-			{"name": "invoiceId", "type": "string", "doc": "Unique identifier for the associated invoice."},
-			{"name": "amount", "type": "bytes", "logicalType": "decimal", "precision": 4, "scale": 2, "doc": "Amount of the payment."},
-			{"name": "currency", "type": "string", "doc": "Currency of the payment amount."},
-			{"name": "paymentDate", "type": "string", "doc": "Date when the payment was made, in ISO 8601 format."},
-			{"name": "status", "type": "string", "doc": "Current status of the payment (e.g., 'Completed', 'Failed')."},
-			{"name": "method", "type": "string", "doc": "Payment method used (e.g., 'Credit Card', 'Bank Transfer')."}
-		]
-	}
-	`},
-			func(id string) (string, interface{}) {
-				return id, map[string]interface{}{
-					"id":          id,
-					"invoiceId":   uuid.New().String(),
-					"amount":      big.NewRat(500, 100),
-					"currency":    "USD",
-					"paymentDate": time.Now().Format(time.RFC3339),
-					"status":      "Completed",
-					"method":      "Credit Card",
-				}
-			},
-		},
-
-		{
-			topic{"dev.order.checkout", false},
-			"dev.order.checkout-io.jonasg.ktea.order.CheckoutInitiated",
-			[]string{`
-	{
-		"type": "record",
-		"name": "CheckoutInitiated",
-		"namespace": "io.jonasg.ktea.order",
-		"doc": "Schema for the CheckoutInitiated event.",
-		"fields": [
-			{"name": "id", "type": "string", "doc": "Unique identifier for the checkout."},
-			{"name": "cartId", "type": "string", "doc": "Unique identifier for the cart."},
-			{"name": "totalAmount", "type": "bytes", "logicalType": "decimal", "precision": 10, "scale": 2, "doc": "Total amount for the checkout."},
-			{"name": "currency", "type": "string", "doc": "Currency of the total amount."},
-			{"name": "checkoutDate", "type": "string", "doc": "Date when the checkout was initiated, in ISO 8601 format."}
-		]
-	}
-	`},
-			func(id string) (string, interface{}) {
-				return id, map[string]interface{}{
-					"id":           id,
-					"cartId":       uuid.New().String(),
-					"totalAmount":  big.NewRat(1500, 100),
-					"currency":     "USD",
-					"checkoutDate": time.Now().Format(time.RFC3339),
-				}
-			},
-		},
-		{
-			topic{"dev.order.shipment", false},
-			"dev.order.shipment-io.jonasg.ktea.order.ShipmentCreated",
-			[]string{`
-	{
-		"type": "record",
-		"name": "ShipmentCreated",
-		"namespace": "io.jonasg.ktea.order",
-		"doc": "Schema for the ShipmentCreated event.",
-		"fields": [
-			{"name": "id", "type": "string", "doc": "Unique identifier for the shipment."},
-			{"name": "orderId", "type": "string", "doc": "Unique identifier for the order."},
-			{"name": "shipmentDate", "type": "string", "doc": "Date when the shipment was created, in ISO 8601 format."},
-			{"name": "carrier", "type": "string", "doc": "Carrier responsible for the shipment."},
-			{"name": "trackingNumber", "type": "string", "doc": "Tracking number for the shipment."}
-		]
-	}
-	`},
-			func(id string) (string, interface{}) {
-				return id, map[string]interface{}{
-					"id":             id,
-					"orderId":        uuid.New().String(),
-					"shipmentDate":   time.Now().Format(time.RFC3339),
-					"carrier":        "FedEx",
-					"trackingNumber": "123456789",
-				}
-			},
-		},
-		{
-			topic{"dev.product.stock", false},
-			"dev.product.stock-io.jonasg.ktea.product.StockUpdated",
-			[]string{`
-	{
-		"type": "record",
-		"name": "StockUpdated",
-		"namespace": "io.jonasg.ktea.product",
-		"doc": "Schema for the StockUpdated event.",
-		"fields": [
-			{"name": "id", "type": "string", "doc": "Unique identifier for the stock update."},
-			{"name": "productId", "type": "string", "doc": "Unique identifier for the product."},
-			{"name": "quantity", "type": "int", "doc": "Quantity of the product in stock."},
-			{"name": "updateDate", "type": "string", "doc": "Date when the stock was updated, in ISO 8601 format."}
-		]
-	}
-	`},
-			func(id string) (string, interface{}) {
-				return id, map[string]interface{}{
-					"id":         id,
-					"productId":  uuid.New().String(),
-					"quantity":   100,
-					"updateDate": time.Now().Format(time.RFC3339),
-				}
-			},
-		},
-		{
-			topic{"dev.product.category", false},
-			"dev.product.category-io.jonasg.ktea.product.CategoryAssigned",
-			[]string{`
-	{
-		"type": "record",
-		"name": "CategoryAssigned",
-		"namespace": "io.jonasg.ktea.product",
-		"doc": "Schema for the CategoryAssigned event.",
-		"fields": [
-			{"name": "id", "type": "string", "doc": "Unique identifier for the category assignment."},
-			{"name": "productId", "type": "string", "doc": "Unique identifier for the product."},
-			{"name": "category", "type": "string", "doc": "Category assigned to the product."},
-			{"name": "assignmentDate", "type": "string", "doc": "Date when the category was assigned, in ISO 8601 format."}
-		]
-	}
-	`},
-			func(id string) (string, interface{}) {
-				return id, map[string]interface{}{
-					"id":             id,
-					"productId":      uuid.New().String(),
-					"category":       "Electronics",
-					"assignmentDate": time.Now().Format(time.RFC3339),
-				}
-			},
-		},
-		{
-			topic{"dev.product.price", false},
-			"dev.product.price-io.jonasg.ktea.product.PriceUpdated",
+			topic{"dev.product.price.avro", false},
+			"dev.product.price.avro-io.jonasg.ktea.product.PriceUpdated",
 			[]string{`
 	{
 		"type": "record",
@@ -239,8 +99,8 @@ func main() {
 			},
 		},
 		{
-			topic{"dev.customer.profile", true},
-			"dev.customer.profile-io.jonasg.ktea.customer.ProfileUpdated",
+			topic{"dev.customer.profile.avro", true},
+			"dev.customer.profile.avro-io.jonasg.ktea.customer.ProfileUpdated",
 			[]string{`
 	{
 		"type": "record",
@@ -266,35 +126,8 @@ func main() {
 			},
 		},
 		{
-			topic{"dev.customer.action", false},
-			"dev.customer.action-io.jonasg.ktea.customer.ActionLogged",
-			[]string{
-				`
-	{
-		"type": "record",
-		"name": "ActionLogged",
-		"namespace": "io.jonasg.ktea.customer",
-		"doc": "Schema for the ActionLogged event.",
-		"fields": [
-			{"name": "id", "type": "string", "doc": "Unique identifier for the action log."},
-			{"name": "customerId", "type": "string", "doc": "Unique identifier for the customer."},
-			{"name": "action", "type": "string", "doc": "Description of the action performed by the customer."},
-			{"name": "actionDate", "type": "string", "doc": "Date when the action was performed, in ISO 8601 format."}
-		]
-	}
-	`},
-			func(id string) (string, interface{}) {
-				return id, map[string]interface{}{
-					"id":         id,
-					"customerId": uuid.New().String(),
-					"action":     "Logged in to the system.",
-					"actionDate": time.Now().Format(time.RFC3339),
-				}
-			},
-		},
-		{
-			topic{"dev.customer.feedback", false},
-			"dev.customer.feedback-io.jonasg.ktea.customer.FeedbackReceived",
+			topic{"dev.customer.feedback.avro", false},
+			"dev.customer.feedback.avro-io.jonasg.ktea.customer.FeedbackReceived",
 			[]string{`
 	{
 		"type": "record",
@@ -314,12 +147,20 @@ func main() {
 	}
 
 	ka, sa := getAdmins()
+	// compiled first, so a missing protoc stops the run before any record is published
+	schema := loadProtoSchema()
 
 	wg := sync.WaitGroup{}
 
 	for _, gd := range genData {
 		wg.Go(func() {
 			generateData(ka, gd, sa, 1000)
+		})
+	}
+
+	for _, pd := range plainTopics {
+		wg.Go(func() {
+			generatePlain(ka, pd, schema, 1000)
 		})
 	}
 
@@ -352,7 +193,7 @@ func main() {
 			if ctx.Err() != nil {
 				break
 			}
-			if err := group.Consume(ctx, []string{"dev.finance.invoice", "dev.finance.payment"}, groupHandler); err != nil {
+			if err := group.Consume(ctx, []string{"dev.finance.invoice.avro", "dev.finance.payment.proto"}, groupHandler); err != nil {
 				fmt.Printf("Error from consumer: %v", err)
 				cancel()
 			}
@@ -362,9 +203,7 @@ func main() {
 }
 
 func generateData(ka kadmin.Kadmin, gd generationData, sa sradmin.Client, count int) {
-	if !topicExists(ka, gd.topic.name) {
-		createTopic(ka, gd.topic)
-	}
+	ensureTopic(ka, gd.topic)
 
 	// registering a schema that exists is a no-op, so a cluster that was filled before a new
 	// version was added gets it as well
@@ -388,8 +227,9 @@ func generateData(ka kadmin.Kadmin, gd generationData, sa sradmin.Client, count 
 }
 
 type handler struct {
-	count  int
-	limit  int
+	// count is shared by the claims of all partitions, which are consumed concurrently
+	count  atomic.Int64
+	limit  int64
 	cancel context.CancelFunc
 }
 
@@ -403,10 +243,10 @@ func (h *handler) Cleanup(_ sarama.ConsumerGroupSession) error {
 
 func (h *handler) ConsumeClaim(s sarama.ConsumerGroupSession, claim sarama.ConsumerGroupClaim) error {
 	for msg := range claim.Messages() {
-		h.count++
-		fmt.Println(fmt.Sprintf("Consumed message number %d", h.count))
+		count := h.count.Add(1)
+		fmt.Println(fmt.Sprintf("Consumed message number %d", count))
 		s.MarkMessage(msg, "")
-		if h.count >= h.limit {
+		if count >= h.limit {
 			h.cancel()
 			return nil
 		}
@@ -504,6 +344,12 @@ func getAdmins() (kadmin.Kadmin, sradmin.Client) {
 	})
 
 	return ka, sa
+}
+
+func ensureTopic(ka kadmin.Kadmin, topic topic) {
+	if !topicExists(ka, topic.name) {
+		createTopic(ka, topic)
+	}
 }
 
 func createTopic(ka kadmin.Kadmin, topic topic) {
