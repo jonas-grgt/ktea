@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates the demo GIF of the README with VHS (https://github.com/charmbracelet/vhs).
 #
-# Needs the dev cluster with generated data: make docker-up && make generate
+# Needs the dev cluster with generated data: make docker-up && make seed
 # Uses vhs from the PATH, or from nixpkgs when nix is available.
 set -euo pipefail
 

@@ -7,7 +7,7 @@ SSL_STACK     := $(COMPOSE) -p ktea-ssl -f docker/docker-compose-ssl.yml
 SCRAM_STACK   := $(COMPOSE) -p ktea-scram -f docker/docker-compose-scram.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help docker-up docker-up-ssl docker-up-scram docker-down clean seed logs generate run run-debug demo
+.PHONY: help docker-up docker-up-ssl docker-up-scram docker-down clean create-resources gen-data seed logs run run-debug demo
 
 help: ## List the goals
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -37,16 +37,18 @@ clean: ## Stop all clusters and delete their data
 	$(SSL_STACK) down -v
 	$(SCRAM_STACK) down -v
 
-seed: ## Create topics, consumer groups and offsets on the default cluster
+create-resources: ## Create topics, consumer groups and offsets on the default cluster
 	$(DEFAULT_STACK) --profile kafka-init run --rm kafka-init
+
+gen-data: ## Produce Avro, JSON and protobuf test records to the running cluster
+	go run ./cmd/gen-data
+
+seed: create-resources gen-data ## Create the resources and produce the test records
 
 logs: ## Follow the logs of the running cluster
 	@stack=$$($(COMPOSE) ls -q | grep -E '^ktea-(dev|ssl|scram)$$' | head -1); \
 	if [ -z "$$stack" ]; then echo "no cluster running"; exit 1; fi; \
 	$(COMPOSE) -p $$stack logs -f
-
-generate: ## Produce test records to the running cluster
-	go run ./cmd/generate
 
 run: ## Run ktea with the dev tag (simulated slow network)
 	go run -tags dev ./cmd/ktea
@@ -54,5 +56,5 @@ run: ## Run ktea with the dev tag (simulated slow network)
 run-debug: ## Run ktea with the dev tag and --debug (writes debug.log)
 	go run -tags dev ./cmd/ktea --debug
 
-demo: ## Regenerate the README demo GIF with VHS (needs make docker-up && make generate)
+demo: ## Regenerate the README demo GIF with VHS (needs make docker-up && make seed)
 	./docs/demo/demo.sh
