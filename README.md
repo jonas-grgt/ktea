@@ -528,9 +528,19 @@ The [example configuration](#configuration) connects to the `docker-up-ssl` clus
 #### Generate data
 
 After the local cluster is up and running, you can generate some data to work with,
-using `make generate` (`go run ./cmd/generate`). It produces records to `localhost:9092` and registers
-their schemas in the Schema Registry on `localhost:8081`.
-Most records of `dev.customer.feedback` have a payload of several hundred lines, with the words
+using `make generate` (`go run ./cmd/generate`). It produces records to `localhost:9092`. The suffix of a topic
+tells how its records are serialized:
+
+| Suffix   | Records                                                                                   |
+|----------|-------------------------------------------------------------------------------------------|
+| `.avro`  | Avro, the schemas are registered in the Schema Registry on `localhost:8081`               |
+| `.json`  | JSON text (`make seed` creates `dev.reporting.sale.json` and `dev.reporting.country.json`) |
+| `.proto` | Raw protobuf without schema registry framing, the `eventType` header holds the message type |
+
+The `.proto` files of the protobuf topics are in `docker/proto`, `make generate` needs `protoc` to compile them.
+To decode these topics in ktea, open a record, press `d` and choose `docker/proto` and the message type
+(`io.jonasg.ktea.payment.PaymentProcessed` for `dev.finance.payment.proto` and so on), or choose *Without schema*.
+Most records of `dev.customer.feedback.avro` have a payload of several hundred lines, with the words
 `FAILED payment`, `refund requested`, `delivery delayed` and `escalated to manager` scattered over it,
 to try out scrolling and search highlighting. Run it again against a cluster filled earlier to get the new
 schema version, the new records are added to the existing ones.

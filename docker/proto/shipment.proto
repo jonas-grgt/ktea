@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package io.jonasg.ktea.order;
+
+// ShipmentCreated is published to dev.order.shipment.proto, without schema registry framing.
+message ShipmentCreated {
+  string id = 1;
+  string order_id = 2;
+  string shipment_date = 3;
+  string carrier = 4;
+  string tracking_number = 5;
+}

@@ -9,7 +9,7 @@ import (
 )
 
 // feedbackSchemaV2 adds a long list of comments to FeedbackReceived, so the payloads of
-// dev.customer.feedback span many pages in the record details. Both fields have defaults,
+// dev.customer.feedback.avro span many pages in the record details. Both fields have defaults,
 // so it is a backward compatible evolution of the first version.
 const feedbackSchemaV2 = `
 {

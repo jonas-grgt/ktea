@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package io.jonasg.ktea.payment;
+
+import "google/protobuf/timestamp.proto";
+
+// PaymentProcessed is published to dev.finance.payment.proto, without schema registry framing.
+message PaymentProcessed {
+  string id = 1;
+  string invoice_id = 2;
+  // amount is a decimal, e.g. "5.00"
+  string amount = 3;
+  string currency = 4;
+  google.protobuf.Timestamp payment_date = 5;
+  string status = 6;
+  string method = 7;
+}

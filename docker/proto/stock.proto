@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package io.jonasg.ktea.product;
+
+// StockUpdated is published to dev.product.stock.proto, without schema registry framing.
+message StockUpdated {
+  string id = 1;
+  string product_id = 2;
+  int32 quantity = 3;
+  string update_date = 4;
+}
