@@ -307,15 +307,8 @@ func main() {
 			{"name": "feedbackDate", "type": "string", "doc": "Date when the feedback was provided, in ISO 8601 format."}
 		]
 	}
-	`},
-			func(id string) (string, interface{}) {
-				return id, map[string]interface{}{
-					"id":           id,
-					"customerId":   uuid.New().String(),
-					"feedback":     "Great service!",
-					"feedbackDate": time.Now().Format(time.RFC3339),
-				}
-			},
+	`, feedbackSchemaV2},
+			newFeedbackEvent,
 		},
 	}
 
@@ -362,10 +355,10 @@ func generateData(ka kadmin.Kadmin, gd generationData, sa sradmin.Client, count 
 		createTopic(ka, gd.topic)
 	}
 
-	if !subjectExists(sa, gd.subject) {
-		for _, s := range gd.schema {
-			registerSchema(sa, gd.subject, s)
-		}
+	// registering a schema that exists is a no-op, so a cluster that was filled before a new
+	// version was added gets it as well
+	for _, s := range gd.schema {
+		registerSchema(sa, gd.subject, s)
 	}
 
 	schemaInfo := getLatestSchema(sa, gd.subject)
@@ -539,21 +532,6 @@ func topicExists(ka kadmin.Kadmin, expectedTopic string) bool {
 		}
 	case kadmin.TopicListedErrorMsg:
 		panic(fmt.Sprintf("Failed to list topics: %v", msg.Err))
-	}
-	return false
-}
-
-func subjectExists(srAdmin sradmin.Client, subject string) bool {
-	msg := srAdmin.ListSubjects().(sradmin.SubjectListingStartedMsg)
-	switch msg := msg.AwaitCompletion().(type) {
-	case sradmin.SubjectsListedMsg:
-		for _, s := range msg.Subjects {
-			if s.Name == subject {
-				return true
-			}
-		}
-	case sradmin.SubjectListingErrorMsg:
-		panic(fmt.Sprintf("Failed to list subjects: %v", msg.Err))
 	}
 	return false
 }
