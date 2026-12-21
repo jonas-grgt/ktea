@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/linkedin/goavro/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -152,4 +153,92 @@ func TestReadMessageIndexes(t *testing.T) {
 
 	_, _, err = readMessageIndexes(nil)
 	assert.Error(t, err)
+}
+
+func TestDeserializeWithSchemaIDHeader(t *testing.T) {
+	const guid = "291b3d2b-1661-8a1b-d24e-b3588b134858"
+	guidBytes := []byte{0x29, 0x1b, 0x3d, 0x2b, 0x16, 0x61, 0x8a, 0x1b, 0xd2, 0x4e, 0xb3, 0x58, 0x8b, 0x13, 0x48, 0x58}
+	protoSchema := registrySchemaOf(t, registryProto, map[string]string{"money.proto": moneyProto})
+
+	avroSchema := `{"type":"record","name":"Sale","fields":[{"name":"id","type":"string"}]}`
+	codec, err := goavro.NewCodec(avroSchema)
+	require.NoError(t, err)
+	avroValue, err := codec.BinaryFromNative(nil, map[string]any{"id": "s-1"})
+	require.NoError(t, err)
+
+	deserializer := func(schema sradmin.Schema) Deserializer {
+		sra := sradmin.NewMock()
+		sra.GetSchemaByGuidFunc = func(g string) tea.Msg {
+			assert.Equal(t, guid, g)
+			return sradmin.SchemaByIdReceived{Schema: schema}
+		}
+		sra.GetSchemaByIdFunc = func(id int) tea.Msg {
+			assert.Equal(t, 7, id)
+			return sradmin.SchemaByIdReceived{Schema: schema}
+		}
+		return NewAvroDeserializer(sra)
+	}
+	header := func(value []byte) []Header { return []Header{{Key: "__value_schema_id", Value: value}} }
+
+	t.Run("decodes an avro value without magic byte with the schema of the GUID", func(t *testing.T) {
+		schema := sradmin.Schema{Id: guid, Value: avroSchema, Type: sradmin.SchemaTypeAvro}
+
+		data, err := deserializer(schema).DeserializeRecord(header(append([]byte{1}, guidBytes...)), avroValue)
+
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"id": "s-1"}`, data.Value)
+		assert.Equal(t, avroSchema, data.Schema)
+	})
+
+	t.Run("decodes a value with the schema id of the header", func(t *testing.T) {
+		schema := sradmin.Schema{Id: "7", Value: avroSchema, Type: sradmin.SchemaTypeAvro}
+
+		data, err := deserializer(schema).DeserializeRecord(header([]byte{0, 0, 0, 0, 7}), avroValue)
+
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"id": "s-1"}`, data.Value)
+	})
+
+	t.Run("decodes protobuf, the message indexes are in the header", func(t *testing.T) {
+		file, err := compileRegistrySchema(protoSchema)
+		require.NoError(t, err)
+		md := file.Messages().ByName("Shipment")
+		msg := dynamicpb.NewMessage(md)
+		parcel := msg.Mutable(md.Fields().ByName("parcel")).Message()
+		parcel.Set(parcel.Descriptor().Fields().ByName("tracking"), protoreflect.ValueOfString("t-1"))
+		body, err := proto.Marshal(msg)
+		require.NoError(t, err)
+
+		data, err := deserializer(protoSchema).DeserializeRecord(header(append(append([]byte{1}, guidBytes...), 2, 2)), body)
+
+		require.NoError(t, err)
+		assert.Equal(t, "acme.Shipment", data.MessageType)
+	})
+
+	t.Run("decodes the first protobuf message when the header has no message indexes", func(t *testing.T) {
+		file, err := compileRegistrySchema(protoSchema)
+		require.NoError(t, err)
+		msg := dynamicpb.NewMessage(file.Messages().ByName("Order"))
+		msg.Set(msg.Descriptor().Fields().ByName("id"), protoreflect.ValueOfString("o-1"))
+		body, err := proto.Marshal(msg)
+		require.NoError(t, err)
+
+		data, err := deserializer(protoSchema).DeserializeRecord(header(append([]byte{1}, guidBytes...)), body)
+
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"id": "o-1"}`, data.Value)
+	})
+
+	t.Run("rejects an invalid header", func(t *testing.T) {
+		_, err := deserializer(protoSchema).DeserializeRecord(header([]byte{1, 2, 3}), []byte{1})
+
+		assert.ErrorContains(t, err, "invalid __value_schema_id header")
+	})
+
+	t.Run("ignores the header of records of other topics without it", func(t *testing.T) {
+		data, err := deserializer(protoSchema).DeserializeRecord([]Header{{Key: "other", Value: []byte("x")}}, []byte("plain"))
+
+		require.NoError(t, err)
+		assert.Equal(t, "plain", data.Value)
+	})
 }

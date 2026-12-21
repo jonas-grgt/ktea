@@ -1,7 +1,10 @@
 package sradmin
 
 import (
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
 	"strconv"
 
 	tea "charm.land/bubbletea/v2"
@@ -10,6 +13,9 @@ import (
 
 type SchemaFetcher interface {
 	GetSchemaById(id int) tea.Msg
+	// GetSchemaByGuid fetches a schema by its GUID, which is what the schema id header holds
+	// instead of an id. It returns the same messages as GetSchemaById.
+	GetSchemaByGuid(guid string) tea.Msg
 }
 
 type GettingSchemaByIdMsg struct {
@@ -92,4 +98,59 @@ func (s *DefaultSrClient) fetchImports(references []srclient.Reference, imports 
 		}
 	}
 	return nil
+}
+
+func (s *DefaultSrClient) GetSchemaByGuid(guid string) tea.Msg {
+	schemaChan := make(chan Schema)
+	errChan := make(chan error)
+
+	go func() {
+		schema, err := s.doGetSchemaByGuid(guid)
+		if err != nil {
+			errChan <- err
+			return
+		}
+		schemaChan <- schema
+	}()
+	return GettingSchemaByIdMsg{
+		SchemaChan: schemaChan,
+		ErrChan:    errChan,
+	}
+}
+
+// guidSchema is the response of GET /schemas/guids/{guid}.
+type guidSchema struct {
+	Guid       string               `json:"guid"`
+	SchemaType string               `json:"schemaType"`
+	Schema     string               `json:"schema"`
+	References []srclient.Reference `json:"references"`
+}
+
+func (s *DefaultSrClient) doGetSchemaByGuid(guid string) (Schema, error) {
+	maybeIntroduceLatency()
+	resp, err := s.httpClient.Get(s.url + "/schemas/guids/" + url.PathEscape(guid))
+	if err != nil {
+		return Schema{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return Schema{}, fmt.Errorf("unable to fetch schema with guid %s: %s", guid, resp.Status)
+	}
+
+	var body guidSchema
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return Schema{}, fmt.Errorf("unable to read schema with guid %s: %w", guid, err)
+	}
+	schema := Schema{Id: guid, Value: body.Schema, Type: body.SchemaType}
+	// the registry leaves out the type of Avro schemas
+	if schema.Type == "" {
+		schema.Type = SchemaTypeAvro
+	}
+	if schema.Type == SchemaTypeProtobuf {
+		schema.Imports = map[string]string{}
+		if err := s.fetchImports(body.References, schema.Imports); err != nil {
+			return Schema{}, err
+		}
+	}
+	return schema, nil
 }

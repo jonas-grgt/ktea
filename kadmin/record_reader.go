@@ -720,7 +720,7 @@ func (ka *SaramaKafkaAdmin) deserialize(
 		return data, true, err
 	}
 	deserializer := serdes.NewAvroDeserializer(ka.sra)
-	data, err = deserializer.Deserialize(value)
+	data, err = deserializer.DeserializeRecord(serdesHeaders(headers), value)
 	return data, false, err
 }
 

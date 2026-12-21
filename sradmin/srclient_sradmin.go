@@ -10,11 +10,15 @@ import (
 	"ktea/config"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 )
 
 type DefaultSrClient struct {
-	client      *srclient.SchemaRegistryClient
+	client *srclient.SchemaRegistryClient
+	// httpClient and url are for the endpoints srclient does not support
+	httpClient  *http.Client
+	url         string
 	subjects    []Subject
 	mu          sync.RWMutex
 	schemaCache map[int]Schema
@@ -149,6 +153,8 @@ func (r roundTripperWithAuth) RoundTrip(req *http.Request) (*http.Response, erro
 func New(registryConfig *config.SchemaRegistryConfig) *DefaultSrClient {
 	client := createHttpClient(registryConfig)
 	return &DefaultSrClient{
-		client: srclient.NewSchemaRegistryClient(registryConfig.Url, srclient.WithClient(client)),
+		client:     srclient.NewSchemaRegistryClient(registryConfig.Url, srclient.WithClient(client)),
+		httpClient: client,
+		url:        strings.TrimSuffix(registryConfig.Url, "/"),
 	}
 }
