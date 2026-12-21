@@ -455,23 +455,27 @@ committed offsets etc. All clusters bind port 9092, so only one runs at a time: 
 
 | Goal            | Compose file                     | What runs                                                                                                                                                  |
 |-----------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `make up`       | `docker/docker-compose.yml`       | broker on `localhost:9092`, Schema Registry on `:8081`, Kafka Connect on `:8083` (basic auth `admin` / `secret`) and `:8084` (no auth) with datagen connectors |
-| `make up-ssl`   | `docker/docker-compose-ssl.yml`   | a cluster only: PLAINTEXT on `9092`, SSL on `9093`, SASL_SSL on `9094` (users in `docker/cert/server-jaas.conf`), CA in `docker/cert/ca.crt`             |
-| `make up-scram` | `docker/docker-compose-scram.yml` | Redpanda with SASL/SCRAM-SHA-256 (`admin` / `adminadmin`) and its Schema Registry on `:8081`                                                               |
+| `make docker-up` | `docker/docker-compose.yml`       | broker on `localhost:9092`, Schema Registry on `:8081`, Kafka Connect on `:8083` (basic auth `admin` / `secret`) and `:8084` (no auth) with datagen connectors |
+| `make docker-up-ssl` | `docker/docker-compose-ssl.yml`   | a cluster only: PLAINTEXT on `9092`, SSL on `9093`, SASL_SSL on `9094` (users in `docker/cert/server-jaas.conf`), CA in `docker/cert/ca.crt`             |
+| `make docker-up-scram` | `docker/docker-compose-scram.yml` | Redpanda with SASL/SCRAM-SHA-256 (`admin` / `adminadmin`) and its Schema Registry on `:8081`                                                               |
 
 Other goals:
 
 - `make seed` creates topics, consumer groups and offsets on the default cluster
 - `make logs` follows the logs of the running cluster
-- `make down` stops all clusters, `make clean` also deletes their data
+- `make docker-down` stops all clusters, `make clean` also deletes their data
 
-The [example configuration](#configuration) connects to the `up-ssl` cluster on port 9093 with the dev CA.
+The [example configuration](#configuration) connects to the `docker-up-ssl` cluster on port 9093 with the dev CA.
 
 #### Generate data
 
 After the local cluster is up and running, you can generate some data to work with,
 using `make generate` (`go run ./cmd/generate`). It produces records to `localhost:9092` and registers
 their schemas in the Schema Registry on `localhost:8081`.
+Most records of `dev.customer.feedback` have a payload of several hundred lines, with the words
+`FAILED payment`, `refund requested`, `delivery delayed` and `escalated to manager` scattered over it,
+to try out scrolling and search highlighting. Run it again against a cluster filled earlier to get the new
+schema version, the new records are added to the existing ones.
 
 ### Run ktea against a dev cluster
 
@@ -494,4 +498,4 @@ go test -count=1 ./... -p 1
 ### Regenerate the demo
 
 The demo GIF above is generated with [VHS](https://github.com/charmbracelet/vhs). With the dev cluster up and
-filled (`make up && make generate`), run `make demo`. See [docs/demo](docs/demo/README.md) for details.
+filled (`make docker-up && make generate`), run `make demo`. See [docs/demo](docs/demo/README.md) for details.
