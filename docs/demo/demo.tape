@@ -1,4 +1,4 @@
-# The demo GIF of the README, a short tour: topics, records with preview, a record,
+# The demo GIF of the README, a short tour: topics, key search with preview, a record,
 # the lag of a consumer group and a schema. Rendered by demo.sh (make demo).
 Output docs/demo/demo.gif
 
@@ -20,17 +20,29 @@ Wait+Screen@30s /dev\.finance\.invoice/
 Show
 Sleep 1.5s
 
-# the records of a topic, the preview follows the selection
+# narrow the topic list to one match, then search by record key
 Type@80ms "/"
 Sleep 300ms
-Type@80ms "payment"
-Sleep 600ms
+Type@80ms "pa"
+Wait+Screen@10s /Total Topics:\s+1\//
+Sleep 500ms
 Enter
-Sleep 600ms
+Sleep 400ms
+Ctrl+F
+Wait+Screen@10s /More Options|Key or Value/
+Sleep 500ms
+Tab
+Wait+Screen@10s /Key filter/
+Down
+Tab
+Wait+Screen@10s /Key term/
+Type "a"
+Sleep 800ms
 Enter
-# keys are taken once all records are read: the default limit of 500, at times
-# one more is read (fixed by kfee 053ca2e, not ported yet)
-Wait+Screen@30s /Records:\s+50[01]/
+
+# the preview follows the selection in the filtered results
+Wait+Screen@30s /Preview · Protobuf/
+Wait+Screen@30s /Hide Preview/
 Sleep 1s
 Down@400ms 3
 Sleep 1.5s
@@ -49,8 +61,9 @@ Wait+Screen@20s /generator/
 Sleep 800ms
 Type@80ms "/"
 Sleep 300ms
-Type@80ms "generator"
-Sleep 600ms
+Type@80ms "ge"
+Wait+Screen@10s /Total Consumer Groups:\s+1\//
+Sleep 500ms
 Enter
 Sleep 500ms
 Enter
@@ -65,10 +78,11 @@ Wait+Screen@20s /PaymentProcessed/
 Sleep 800ms
 Type@80ms "/"
 Sleep 300ms
-Type@80ms "PaymentProcessed"
-Sleep 600ms
+Type@80ms "pa"
+Wait+Screen@10s /Total Subjects:\s+1\//
+Sleep 500ms
 Enter
 Sleep 500ms
 Enter
-Wait+Screen@20s /"namespace"/
+Wait+Screen@20s /message PaymentProcessed/
 Sleep 3s

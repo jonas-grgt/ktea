@@ -1,4 +1,7 @@
 # the local dev cluster started with `make docker-up`, no credentials
+recordsPreview:
+    hidden: false
+    position: right
 clusters:
     - name: local
       color: '#00FF00'
