@@ -443,9 +443,6 @@ func (m *searchModal) View(windowWidth int) string {
 	active := m.activeTab()
 	for i, t := range m.tabs {
 		name := t.name
-		if hint := keymap.Hint(searchTabKeys[i]); hint != "" {
-			name = hint + " " + name
-		}
 		if m.isChanged(t.name) {
 			name += changedMarker
 		}
@@ -455,10 +452,11 @@ func (m *searchModal) View(windowWidth int) string {
 		} else {
 			label = styles.Help.Footer.Render(" " + name + " ")
 		}
-		label = mouse.Mark(tabZoneID(i), label)
-		// wrap between labels, so a name is not split from its key
+		key := styles.Help.Footer.Render(keymap.Hint(searchTabKeys[i]))
+		label = mouse.Mark(tabZoneID(i), lg.JoinVertical(lg.Center, label, key))
+		// wrap between labels, so each stays clickable as a whole
 		if last := len(header) - 1; last >= 0 && lg.Width(header[last])+1+lg.Width(label) <= width {
-			header[last] += " " + label
+			header[last] = lg.JoinHorizontal(lg.Top, header[last], " ", label)
 		} else {
 			header = append(header, label)
 		}
@@ -541,7 +539,10 @@ func (m *searchModal) Shortcuts() []statusbar.Shortcut {
 	}
 	if m.expanded {
 		// shift+tab is handled by huh, only tab can be configured
-		shortcuts = append(shortcuts, statusbar.Shortcut{Name: "Next/Prev Field", Keybinding: keymap.Hint(searchNextField) + "/S-tab"})
+		shortcuts = append(shortcuts,
+			statusbar.Shortcut{Name: "Next/Prev Field", Keybinding: keymap.Hint(searchNextField) + "/S-tab"},
+			// the range follows the order of the tabs, each key is shown below its tab
+			statusbar.Shortcut{Name: "Go to Tab", Keybinding: keymap.Hint(searchTabKeys[0]) + "-" + keymap.Hint(searchTabKeys[len(searchTabKeys)-1])})
 	}
 	return shortcuts
 }

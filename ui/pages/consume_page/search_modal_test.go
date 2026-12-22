@@ -4,6 +4,8 @@ import (
 	"ktea/kadmin"
 	"ktea/tests"
 	"ktea/ui"
+	"ktea/ui/mouse"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -110,7 +112,7 @@ func TestSearchModalTabs(t *testing.T) {
 
 	press(tests.Key(tea.KeyTab))
 	assert.Equal(t, "Key", m.tabs[m.activeTab()].name)
-	assert.Contains(t, ansi.Strip(m.View(100)), "[F3 Key]")
+	assert.Contains(t, ansi.Strip(m.View(100)), "[Key]")
 
 	press(tests.Key(tea.KeyTab))
 	press(tests.Key(tea.KeyTab))
@@ -155,6 +157,16 @@ func TestSearchModalJumpToTab(t *testing.T) {
 		}
 	})
 
+	t.Run("each key is shown below its tab, which can be clicked too", func(t *testing.T) {
+		m := newModal(true)
+		lines := strings.Split(ansi.Strip(mouse.Strip(m.View(100))), "\n")
+		names := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "Partitions") })
+		assert.Regexp(t, "F2 .*F3 .*F4 .*F5 .*F6 .*F7 .*F8", lines[names+1])
+
+		click(t, m, "F7")
+		focused(m, 5)
+	})
+
 	t.Run("by key expands a collapsed modal", func(t *testing.T) {
 		m := newModal(false)
 		feed(m, tests.Key(tea.KeyF2))
@@ -167,13 +179,13 @@ func TestSearchModalJumpToTab(t *testing.T) {
 
 	t.Run("by click, typing goes into the clicked tab", func(t *testing.T) {
 		m := newModal(true)
-		click(t, m, "F8 Limit")
+		click(t, m, "Limit")
 		focused(m, 6)
 
-		click(t, m, "F3 Key")
+		click(t, m, "Key   Value")
 		focused(m, 1)
 
-		click(t, m, "F5 Header")
+		click(t, m, "Header")
 		feed(m, tests.Key(tea.KeyTab))
 		feed(m, tea.KeyPressMsg{Code: 'x', Text: "x"})
 		assert.Equal(t, "x", m.values.headerTerm)
