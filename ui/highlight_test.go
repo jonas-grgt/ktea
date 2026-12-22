@@ -6,8 +6,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 
-	"ktea/kadmin"
-	"ktea/styles"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/styles"
 )
 
 func TestHighlightSpans(t *testing.T) {

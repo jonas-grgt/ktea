@@ -2,9 +2,9 @@ package main
 
 import (
 	"errors"
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/kontext"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/kontext"
 	"testing"
 
 	"github.com/stretchr/testify/assert"

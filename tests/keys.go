@@ -2,8 +2,8 @@ package tests
 
 import (
 	"fmt"
-	"ktea/ui"
-	"ktea/ui/pages"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/pages"
 	"unicode"
 
 	tea "charm.land/bubbletea/v2"

@@ -2,10 +2,10 @@ package consume_page
 
 import (
 	"fmt"
-	"ktea/kadmin"
-	"ktea/serdes"
-	"ktea/tests"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"testing"
 	"time"
 

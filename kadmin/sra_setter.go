@@ -1,8 +1,8 @@
 package kadmin
 
 import (
-	"ktea/serdes"
-	"ktea/sradmin"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/sradmin"
 )
 
 type SraSetter interface {

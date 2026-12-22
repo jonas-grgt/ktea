@@ -1,11 +1,11 @@
 package kcon_page
 
 import (
-	"ktea/kcadmin"
-	"ktea/keymap"
-	"ktea/tests"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/kcadmin"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"testing"
 
 	"github.com/stretchr/testify/assert"

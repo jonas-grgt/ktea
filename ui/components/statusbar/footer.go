@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	lg "charm.land/lipgloss/v2"
-	"ktea/styles"
+	"github.com/jonas-grgt/ktea/styles"
 )
 
 const footerSeparator = "  "

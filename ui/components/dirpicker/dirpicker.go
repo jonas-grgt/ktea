@@ -13,7 +13,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"ktea/styles"
+	"github.com/jonas-grgt/ktea/styles"
 )
 
 const (

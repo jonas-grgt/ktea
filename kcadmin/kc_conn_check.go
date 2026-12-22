@@ -2,7 +2,7 @@ package kcadmin
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"ktea/config"
+	"github.com/jonas-grgt/ktea/config"
 	"net/http"
 )
 

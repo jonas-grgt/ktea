@@ -9,9 +9,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 
-	"ktea/tests"
-	"ktea/ui"
-	"ktea/ui/mouse"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/mouse"
 )
 
 func TestOverlay(t *testing.T) {

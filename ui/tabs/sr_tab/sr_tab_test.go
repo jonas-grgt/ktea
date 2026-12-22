@@ -9,9 +9,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 
-	"ktea/sradmin"
-	"ktea/tests"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/sradmin"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 )
 
 func TestSubjectListingReachesSubjectsPageWhileAnotherPageIsActive(t *testing.T) {

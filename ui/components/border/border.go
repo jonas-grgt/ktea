@@ -3,8 +3,8 @@ package border
 import (
 	"charm.land/lipgloss/v2"
 	"fmt"
+	"github.com/jonas-grgt/ktea/styles"
 	"image/color"
-	"ktea/styles"
 	"strings"
 )
 

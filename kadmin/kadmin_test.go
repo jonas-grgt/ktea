@@ -3,8 +3,8 @@ package kadmin
 import (
 	"context"
 	"fmt"
-	"ktea/config"
-	"ktea/styles"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/styles"
 	"log"
 	"net"
 	"os"

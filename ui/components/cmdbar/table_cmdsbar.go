@@ -1,10 +1,10 @@
 package cmdbar
 
 import (
-	"ktea/keymap"
-	"ktea/kontext"
-	"ktea/ui"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 
 	tea "charm.land/bubbletea/v2"
 )

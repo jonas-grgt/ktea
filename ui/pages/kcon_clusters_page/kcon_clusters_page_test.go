@@ -2,10 +2,10 @@ package kcon_clusters_page
 
 import (
 	"github.com/charmbracelet/x/ansi"
-	"ktea/config"
-	"ktea/styles"
-	"ktea/tests"
-	"ktea/ui/pages/kcon_page"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/pages/kcon_page"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"

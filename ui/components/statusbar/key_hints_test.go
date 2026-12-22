@@ -1,8 +1,8 @@
 package statusbar_test
 
 import (
-	"ktea/keymap"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"testing"
 
 	"github.com/stretchr/testify/assert"

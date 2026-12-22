@@ -75,6 +75,16 @@ scoop install ktea
 
 Archives are also available on the [release page](https://github.com/jonas-grgt/ktea/releases).
 
+#### Go
+
+With Go 1.26.7 or newer:
+
+```sh
+go install github.com/jonas-grgt/ktea/cmd/ktea@latest
+```
+
+This puts `ktea` in `$(go env GOPATH)/bin`, or in `GOBIN` when that is set.
+
 #### From source
 
 See [Build from source](#build-from-source).

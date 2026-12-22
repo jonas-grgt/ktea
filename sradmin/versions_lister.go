@@ -1,7 +1,7 @@
 package sradmin
 
 import (
-	"ktea/async"
+	"github.com/jonas-grgt/ktea/async"
 	"strconv"
 	"sync"
 

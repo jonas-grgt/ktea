@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"ktea/serdes"
-	"ktea/sradmin"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/sradmin"
 )
 
 func TestEncodeWithSchemaIDInHeader(t *testing.T) {

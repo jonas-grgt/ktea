@@ -9,10 +9,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/serdes"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 )
 
 // A record taller than the window must not push the footer out of the window.

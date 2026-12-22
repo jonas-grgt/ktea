@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"ktea/keymap"
-	"ktea/tests"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/tests"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"

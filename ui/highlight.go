@@ -5,8 +5,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"ktea/kadmin"
-	"ktea/styles"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/styles"
 )
 
 const sgrReset = "\x1b[m"

@@ -1,8 +1,8 @@
 package consume_page
 
 import (
-	"ktea/kadmin"
-	"ktea/ui"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/ui"
 	"strings"
 	"unicode/utf8"
 

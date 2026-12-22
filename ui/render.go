@@ -2,7 +2,7 @@ package ui
 
 import (
 	"charm.land/lipgloss/v2"
-	"ktea/kontext"
+	"github.com/jonas-grgt/ktea/kontext"
 )
 
 type Renderer struct {

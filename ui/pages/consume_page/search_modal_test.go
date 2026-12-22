@@ -1,10 +1,10 @@
 package consume_page
 
 import (
-	"ktea/kadmin"
-	"ktea/tests"
-	"ktea/ui"
-	"ktea/ui/mouse"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/mouse"
 	"slices"
 	"strings"
 	"testing"

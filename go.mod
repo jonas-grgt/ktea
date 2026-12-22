@@ -1,4 +1,4 @@
-module ktea
+module github.com/jonas-grgt/ktea
 
 go 1.26.7
 

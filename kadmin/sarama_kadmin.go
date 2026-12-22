@@ -7,9 +7,9 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
-	"ktea/config"
-	"ktea/serdes"
-	"ktea/sradmin"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/sradmin"
 	"os"
 	"time"
 

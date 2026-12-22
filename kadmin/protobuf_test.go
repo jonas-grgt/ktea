@@ -2,8 +2,8 @@ package kadmin
 
 import (
 	"context"
-	"ktea/config"
-	"ktea/serdes"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/serdes"
 	"os"
 	"os/exec"
 	"path/filepath"

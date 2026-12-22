@@ -1,7 +1,7 @@
 package tabs
 
 import (
-	"ktea/ui"
+	"github.com/jonas-grgt/ktea/ui"
 )
 
 type TabController interface {

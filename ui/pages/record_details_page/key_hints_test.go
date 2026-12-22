@@ -1,15 +1,15 @@
 package record_details_page
 
 import (
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/keymap"
-	"ktea/kontext"
-	"ktea/serdes"
-	"ktea/tests"
-	"ktea/ui/clipper"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/clipper"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"testing"
 
 	"github.com/stretchr/testify/assert"

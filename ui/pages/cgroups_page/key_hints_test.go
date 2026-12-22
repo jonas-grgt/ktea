@@ -1,9 +1,9 @@
 package cgroups_page
 
 import (
-	"ktea/keymap"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"testing"
 
 	"github.com/stretchr/testify/assert"

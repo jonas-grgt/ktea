@@ -3,10 +3,10 @@ package help
 
 import (
 	"fmt"
-	"ktea/keymap"
-	"ktea/styles"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/components/tab"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/components/tab"
 	"strings"
 
 	lg "charm.land/lipgloss/v2"

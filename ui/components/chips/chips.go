@@ -4,11 +4,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"fmt"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/ui"
 	"image/color"
-	"ktea/keymap"
-	"ktea/kontext"
-	"ktea/styles"
-	"ktea/ui"
 	"strings"
 )
 

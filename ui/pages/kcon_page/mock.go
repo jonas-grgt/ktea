@@ -2,7 +2,7 @@ package kcon_page
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"ktea/config"
+	"github.com/jonas-grgt/ktea/config"
 )
 
 type LoadKConPageMockCalled struct {

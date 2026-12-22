@@ -1,12 +1,12 @@
 package consume_page
 
 import (
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/styles"
-	"ktea/transformation"
-	"ktea/ui"
-	"ktea/ui/components/border"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/transformation"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/border"
 	"strings"
 
 	"charm.land/bubbles/v2/spinner"

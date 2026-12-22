@@ -3,13 +3,13 @@ package cgroups_tab
 import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"ktea/kadmin"
-	"ktea/kontext"
-	"ktea/ui"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/pages"
-	"ktea/ui/pages/cgroups_page"
-	"ktea/ui/pages/cgroups_topics_page"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/pages"
+	"github.com/jonas-grgt/ktea/ui/pages/cgroups_page"
+	"github.com/jonas-grgt/ktea/ui/pages/cgroups_topics_page"
 )
 
 type Model struct {

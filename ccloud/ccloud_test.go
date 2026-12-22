@@ -2,7 +2,7 @@ package ccloud
 
 import (
 	"errors"
-	"ktea/config"
+	"github.com/jonas-grgt/ktea/config"
 	"strings"
 	"testing"
 	"time"

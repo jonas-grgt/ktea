@@ -1,10 +1,10 @@
 package topics_page
 
 import (
-	"ktea/kadmin"
-	"ktea/keymap"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"testing"
 
 	"github.com/stretchr/testify/assert"

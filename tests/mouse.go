@@ -11,7 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/require"
 
-	"ktea/ui/mouse"
+	"github.com/jonas-grgt/ktea/ui/mouse"
 )
 
 var screens atomic.Int64

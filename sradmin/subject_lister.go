@@ -2,7 +2,7 @@ package sradmin
 
 import (
 	"fmt"
-	"ktea/async"
+	"github.com/jonas-grgt/ktea/async"
 	"slices"
 	"sync"
 

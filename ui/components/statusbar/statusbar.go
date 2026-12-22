@@ -3,11 +3,11 @@ package statusbar
 import (
 	lg "charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/ui"
 	"image/color"
-	"ktea/keymap"
-	"ktea/kontext"
-	"ktea/styles"
-	"ktea/ui"
 )
 
 type Model struct {

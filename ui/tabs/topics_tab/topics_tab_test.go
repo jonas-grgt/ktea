@@ -1,15 +1,15 @@
 package topics_tab
 
 import (
-	"ktea/kadmin"
-	"ktea/kontext"
-	"ktea/serdes"
-	"ktea/styles"
-	"ktea/tests"
-	"ktea/ui"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/pages/publish_page"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/pages/publish_page"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"testing"
 	"time"
 

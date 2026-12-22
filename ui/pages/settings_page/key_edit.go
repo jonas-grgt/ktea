@@ -1,9 +1,9 @@
 package settings_page
 
 import (
-	"ktea/keymap"
-	"ktea/styles"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"slices"
 	"strings"
 

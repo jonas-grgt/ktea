@@ -3,14 +3,14 @@ package kcon_tab
 import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"ktea/config"
-	"ktea/kcadmin"
-	"ktea/kontext"
-	"ktea/ui"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/pages"
-	"ktea/ui/pages/kcon_clusters_page"
-	"ktea/ui/pages/kcon_page"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kcadmin"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/pages"
+	"github.com/jonas-grgt/ktea/ui/pages/kcon_clusters_page"
+	"github.com/jonas-grgt/ktea/ui/pages/kcon_page"
 	"net/http"
 )
 

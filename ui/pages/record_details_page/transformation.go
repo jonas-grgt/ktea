@@ -2,11 +2,11 @@ package record_details_page
 
 import (
 	"errors"
-	"ktea/config"
-	"ktea/keymap"
-	"ktea/transformation"
-	"ktea/ui"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/transformation"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"strings"
 	"time"
 

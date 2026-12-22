@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/ui/pages/clusters_page"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/ui/pages/clusters_page"
 )
 
 // listingKadmin starts listings whose outcome the test delivers.

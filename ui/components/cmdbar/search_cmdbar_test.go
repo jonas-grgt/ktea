@@ -2,8 +2,8 @@ package cmdbar
 
 import (
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jonas-grgt/ktea/tests"
 	"github.com/stretchr/testify/assert"
-	"ktea/tests"
 	"testing"
 )
 

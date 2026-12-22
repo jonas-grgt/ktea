@@ -2,11 +2,11 @@ package create_cluster_page
 
 import (
 	"github.com/charmbracelet/x/ansi"
-	"ktea/config"
-	"ktea/kcadmin"
-	"ktea/tests"
-	"ktea/ui/components/cmdbar"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kcadmin"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/components/cmdbar"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"

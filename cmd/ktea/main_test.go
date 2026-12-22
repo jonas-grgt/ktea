@@ -2,10 +2,10 @@ package main
 
 import (
 	"github.com/charmbracelet/x/ansi"
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/keymap"
-	"ktea/kontext"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/kontext"
 	"os"
 	"path/filepath"
 	"testing"

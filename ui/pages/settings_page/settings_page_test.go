@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"ktea/config"
-	"ktea/styles"
-	"ktea/tests"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/tests"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"

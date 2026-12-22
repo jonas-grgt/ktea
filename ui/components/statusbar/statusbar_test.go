@@ -2,11 +2,11 @@ package statusbar_test
 
 import (
 	"github.com/charmbracelet/x/ansi"
-	"ktea/config"
-	"ktea/keymap"
-	"ktea/styles"
-	"ktea/tests"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"os"
 	"path/filepath"
 	"testing"

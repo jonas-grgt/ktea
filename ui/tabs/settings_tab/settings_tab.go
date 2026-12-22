@@ -1,12 +1,12 @@
 package settings_tab
 
 import (
-	"ktea/config"
-	"ktea/kontext"
-	"ktea/ui"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/pages"
-	"ktea/ui/pages/settings_page"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/pages"
+	"github.com/jonas-grgt/ktea/ui/pages/settings_page"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"

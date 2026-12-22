@@ -2,12 +2,12 @@ package record_details_page
 
 import (
 	"fmt"
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/serdes"
-	"ktea/styles"
-	"ktea/ui/components/dirpicker"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/ui/components/dirpicker"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"os"
 	"regexp"
 

@@ -3,9 +3,9 @@ package loading_tab
 import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"ktea/kontext"
-	"ktea/ui"
-	"ktea/ui/components/notifier"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/notifier"
 )
 
 type Model struct {

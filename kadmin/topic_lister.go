@@ -2,8 +2,8 @@ package kadmin
 
 import (
 	"errors"
+	"github.com/jonas-grgt/ktea/async"
 	"io"
-	"ktea/async"
 	"net"
 	"syscall"
 

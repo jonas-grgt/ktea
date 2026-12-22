@@ -6,10 +6,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"ktea/kadmin"
-	"ktea/tests"
-	ktable "ktea/ui/components/table"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/tests"
+	ktable "github.com/jonas-grgt/ktea/ui/components/table"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 )
 
 func TestDoubleClickConsumesTheTopic(t *testing.T) {

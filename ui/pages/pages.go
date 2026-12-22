@@ -1,8 +1,8 @@
 package pages
 
 import (
-	"ktea/ui"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 )
 
 type Page interface {

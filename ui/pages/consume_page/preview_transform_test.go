@@ -3,9 +3,9 @@ package consume_page
 import (
 	"testing"
 
-	"ktea/kadmin"
-	"ktea/serdes"
-	"ktea/transformation"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/transformation"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"

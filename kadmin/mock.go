@@ -2,9 +2,9 @@ package kadmin
 
 import (
 	"context"
-	"ktea/config"
-	"ktea/serdes"
-	"ktea/sradmin"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/sradmin"
 
 	tea "charm.land/bubbletea/v2"
 )

@@ -3,9 +3,9 @@ package settings_tab
 import (
 	"testing"
 
-	"ktea/config"
-	"ktea/tests"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"

@@ -1,9 +1,9 @@
 package consume_page
 
 import (
-	"ktea/kadmin"
-	"ktea/keymap"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"

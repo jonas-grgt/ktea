@@ -2,7 +2,7 @@ package ui
 
 import (
 	"charm.land/huh/v2"
-	"ktea/styles"
+	"github.com/jonas-grgt/ktea/styles"
 )
 
 // RenderForm renders f, keeping it visible after submission.

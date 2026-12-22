@@ -6,8 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"encoding/json"
-	"ktea/serdes"
-	"ktea/sradmin"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/sradmin"
 	"strings"
 	"testing"
 

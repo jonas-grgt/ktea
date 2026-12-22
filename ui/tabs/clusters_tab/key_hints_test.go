@@ -2,12 +2,12 @@ package clusters_tab
 
 import (
 	"github.com/charmbracelet/x/ansi"
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/keymap"
-	"ktea/sradmin"
-	"ktea/tests"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/sradmin"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"testing"
 
 	"github.com/stretchr/testify/assert"

@@ -1,7 +1,7 @@
 package kadmin
 
 import (
-	"ktea/config"
+	"github.com/jonas-grgt/ktea/config"
 
 	tea "charm.land/bubbletea/v2"
 )

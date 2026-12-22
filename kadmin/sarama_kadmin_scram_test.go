@@ -2,8 +2,8 @@ package kadmin
 
 import (
 	"context"
-	"ktea/config"
-	"ktea/styles"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/styles"
 	"testing"
 
 	"github.com/testcontainers/testcontainers-go/modules/redpanda"

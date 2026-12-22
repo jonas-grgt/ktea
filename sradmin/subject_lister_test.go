@@ -3,8 +3,8 @@ package sradmin
 import (
 	tea "charm.land/bubbletea/v2"
 	"fmt"
+	"github.com/jonas-grgt/ktea/config"
 	"github.com/stretchr/testify/assert"
-	"ktea/config"
 	"sort"
 	"testing"
 )

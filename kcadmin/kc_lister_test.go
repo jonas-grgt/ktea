@@ -1,9 +1,9 @@
 package kcadmin
 
 import (
+	"github.com/jonas-grgt/ktea/config"
 	"github.com/stretchr/testify/assert"
 	"io"
-	"ktea/config"
 	"net/http"
 	"strings"
 	"testing"

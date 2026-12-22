@@ -4,9 +4,9 @@ import (
 	"bytes"
 	tea "charm.land/bubbletea/v2"
 	"encoding/binary"
+	"github.com/jonas-grgt/ktea/sradmin"
 	"github.com/linkedin/goavro/v2"
 	"github.com/stretchr/testify/assert"
-	"ktea/sradmin"
 	"testing"
 )
 

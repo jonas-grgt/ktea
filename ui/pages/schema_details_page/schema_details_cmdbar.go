@@ -2,12 +2,12 @@ package schema_details_page
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"ktea/keymap"
-	"ktea/kontext"
-	"ktea/sradmin"
-	"ktea/ui"
-	"ktea/ui/components/cmdbar"
-	"ktea/ui/components/notifier"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/sradmin"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/cmdbar"
+	"github.com/jonas-grgt/ktea/ui/components/notifier"
 	"strconv"
 )
 
