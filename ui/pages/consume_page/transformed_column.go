@@ -22,13 +22,13 @@ func (m *Model) withTransformed(rows []table.Row, cursor, matchWidth, width int)
 				cell = snippet
 			}
 		}
-		// the row without match cell ends with the offset
-		display := append(table.Row{}, row[:4]...)
+		// the row without match cell ends with the size
+		display := append(table.Row{}, row[:5]...)
 		display = append(display, cell)
 		if matchWidth > 0 {
 			match := ""
-			if len(row) > 4 {
-				match = row[4]
+			if len(row) > 5 {
+				match = row[5]
 			}
 			display = append(display, match)
 		}

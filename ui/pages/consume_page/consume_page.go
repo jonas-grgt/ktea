@@ -26,6 +26,7 @@ import (
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/dustin/go-humanize"
 )
 
 // Actions of the records list for transformed values.
@@ -125,24 +126,24 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		// the match column shows where a value matched, it is left out when too narrow
 		keyCol, tsCol, PCol, oCol, matchCol := 0, 0, 0, 0, 0
 		if m.showMatchColumn() {
-			keyCol = int(float64(tableW) * 0.3)
+			keyCol = int(float64(tableW) * 0.22)
 			tsCol = max(int(float64(tableW)*0.17), 19)
-			PCol = max(int(float64(tableW)*0.08), 12)
+			PCol = max(int(float64(tableW)*0.08), 11)
 			oCol = max(int(float64(tableW)*0.08), 10)
-			matchCol = tableW - keyCol - tsCol - PCol - oCol - 12
+			matchCol = tableW - keyCol - tsCol - PCol - oCol - sizeColumnWidth - 14
 		}
 		if matchCol < minMatchColumnWidth {
 			matchCol = 0
-			keyCol = int(float64(tableW) * 0.4)
 			// fits "2006-01-02 15:04:05"
 			tsCol = max(int(float64(tableW)*0.2), 19)
-			PCol = int(float64(tableW) * 0.2)
-			oCol = tableW - keyCol - tsCol - PCol - 10
+			PCol = max(int(float64(tableW)*0.12), 11)
+			oCol = max(int(float64(tableW)*0.12), 10)
+			keyCol = max(tableW-tsCol-PCol-oCol-sizeColumnWidth-12, 10)
 		}
 		trCol := 0
 		if m.config.TransformedColumn {
 			keyCol, tsCol, PCol, oCol = max(int(float64(tableW)*0.2), 10), 19, 11, 10
-			rest := tableW - keyCol - tsCol - PCol - oCol - 12
+			rest := tableW - keyCol - tsCol - PCol - oCol - sizeColumnWidth - 14
 			matchCol = 0
 			if m.showMatchColumn() && rest/2 >= minMatchColumnWidth {
 				matchCol = rest / 2
@@ -155,6 +156,7 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Timestamp"), Width: tsCol},
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Partition"), Width: PCol},
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Offset"), Width: oCol},
+			{Title: m.cmdBar.sortByCBar.PrefixSortIcon(sizeColumnTitle), Width: sizeColumnWidth},
 		}
 		if trCol > 0 {
 			columns = append(columns, table.Column{Title: transformedColumnTitle, Width: trCol})
@@ -377,6 +379,12 @@ func (m *Model) previewedRecord() *kadmin.ConsumerRecord {
 	return m.selectedRecord()
 }
 
+const (
+	sizeColumnTitle = "Size (B)"
+	// sizeColumnWidth fits the title with sort icon and sizes up to "99,999,999"
+	sizeColumnWidth = 10
+)
+
 // minMatchColumnWidth is the width from which the match column is shown.
 const minMatchColumnWidth = 12
 
@@ -476,12 +484,14 @@ func (m *Model) createRows() []table.Row {
 			rec.Timestamp.Format("2006-01-02 15:04:05"),
 			strconv.FormatInt(rec.Partition, 10),
 			strconv.FormatInt(rec.Offset, 10),
+			humanize.Comma(int64(rec.Size())),
 		}
 		rows = append(rows, row)
 		m.recordIdx[rowKey{partition: row[2], offset: row[3]}] = i
 	}
 
 	sort.SliceStable(rows, func(i, j int) bool {
+		asc := m.cmdBar.sortByCBar.SortedBy().Direction == cmdbar.Asc
 		var col int
 		switch m.cmdBar.sortByCBar.SortedBy().Label {
 		case "Key":
@@ -492,11 +502,19 @@ func (m *Model) createRows() []table.Row {
 			col = 2
 		case "Offset":
 			col = 3
+		case sizeColumnTitle:
+			// compared as numbers, the formatted sizes don't sort as text
+			a := m.records[m.recordIdx[rowKey{partition: rows[i][2], offset: rows[i][3]}]].Size()
+			b := m.records[m.recordIdx[rowKey{partition: rows[j][2], offset: rows[j][3]}]].Size()
+			if asc {
+				return a < b
+			}
+			return a > b
 		default:
 			panic(fmt.Sprintf("unexpected sort label: %s", m.cmdBar.sortByCBar.SortedBy().Label))
 		}
 
-		if m.cmdBar.sortByCBar.SortedBy().Direction == cmdbar.Asc {
+		if asc {
 			return rows[i][col] < rows[j][col]
 		}
 		return rows[i][col] > rows[j][col]

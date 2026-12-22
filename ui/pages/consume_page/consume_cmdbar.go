@@ -142,6 +142,10 @@ func NewConsumptionCmdbar() *ConsumptionCmdBar {
 				Label:     "Offset",
 				Direction: cmdbar.Desc,
 			},
+			{
+				Label:     sizeColumnTitle,
+				Direction: cmdbar.Desc,
+			},
 		},
 		cmdbar.WithInitialSortColumn("Timestamp", cmdbar.Desc),
 	)

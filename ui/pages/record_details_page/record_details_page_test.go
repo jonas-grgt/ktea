@@ -879,3 +879,9 @@ func TestMatchShortcutComesBeforeTheRecordNavigation(t *testing.T) {
 	assert.Less(t, slices.Index(names, "Next/Prev Match"), slices.Index(names, "Next Record"))
 	assert.GreaterOrEqual(t, slices.Index(names, "Next/Prev Match"), 0)
 }
+
+func TestMetaInfoShowsSizeInBytes(t *testing.T) {
+	record := &kadmin.ConsumerRecord{Key: "key", RawValue: make([]byte, 1_500)}
+
+	assert.Contains(t, metaInfo(record, record.Key), "size: 1,503 bytes")
+}
