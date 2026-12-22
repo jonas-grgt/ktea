@@ -547,157 +547,172 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 	// done once the limit is reached, so partitions without further matches stop reading too
 	scanCtx, stopScan := context.WithCancel(ctx)
 
+	// the oldest record of each partition orders the partitions when reading further
+	oldest := newOldestTimes()
+
+	// readWindow reads one window of a partition, until its end or the limit of returned records
+	readWindow := func(partition int, window readingOffsets) {
+		log.Debug("Reading offsets determined",
+			"topic", rd.TopicName,
+			"partition", partition,
+			"start", window.start,
+			"end", window.end,
+		)
+
+		consumer, err := client.ConsumePartition(
+			rd.TopicName,
+			int32(partition),
+			window.start,
+		)
+		if err != nil {
+			sendErr(ctx, startedMsg.Err, err)
+			cancelFunc()
+			return
+		}
+		// Closing waits for the in-flight fetch, which the broker holds for
+		// Consumer.MaxWaitTime when there is no new data, so close in the background.
+		defer func() {
+			consumer.AsyncClose()
+			go func() {
+				for range consumer.Messages() {
+				}
+			}()
+			go func() {
+				for range consumer.Errors() {
+				}
+			}()
+		}()
+
+		msgChan := consumer.Messages()
+		live := rd.StartPoint == Live
+
+		// When the last delivered record could not be probed, the end offset might
+		// never be delivered (e.g. transaction control markers), so when no message
+		// arrives for a while, we verify if the end has been reached.
+		idle := time.NewTimer(idleConsumptionTimeout)
+		defer idle.Stop()
+		if offsets[partition].probed {
+			idle.Stop()
+		}
+
+		for {
+			select {
+			case err := <-consumer.Errors():
+				sendErr(ctx, startedMsg.Err, err)
+				stopScan()
+				return
+			case <-scanCtx.Done():
+				return
+			case <-idle.C:
+				hwm := consumer.HighWaterMarkOffset()
+				if !live && hwm > 0 && hwm-1 <= window.end {
+					log.Debug("No more records available",
+						"topic", rd.TopicName,
+						"partition", partition,
+						"end", window.end,
+						"highWaterMark", hwm,
+					)
+					return
+				}
+				idle.Reset(idleConsumptionTimeout)
+			case msg := <-msgChan:
+				if !offsets[partition].probed {
+					if !idle.Stop() {
+						select {
+						case <-idle.C:
+						default:
+						}
+					}
+					idle.Reset(idleConsumptionTimeout)
+				}
+
+				// compaction and transaction markers leave gaps, a record beyond the window
+				// belongs to a window that is read on its own
+				if !live && msg.Offset > window.end {
+					return
+				}
+				reachedEnd := !live && msg.Offset >= window.end
+				startedMsg.Scanned.Add(1)
+				oldest.observe(partition, msg.Timestamp)
+
+				var headers []Header
+				for _, h := range msg.Headers {
+					headers = append(headers, Header{
+						string(h.Key),
+						HeaderValue{h.Value},
+					})
+				}
+
+				var (
+					desData  serdes.DesData
+					protobuf bool
+				)
+				key := string(msg.Key)
+				desData, protobuf, err = ka.deserialize(msg.Topic, headers, msg.Value)
+
+				if rd.Filter != nil && err == nil {
+					if !rd.Filter.Matches(key, desData.Value, headers) {
+						if reachedEnd {
+							return
+						}
+						continue
+					}
+				}
+
+				consumerRecord := ConsumerRecord{
+					Key:       key,
+					Payload:   desData,
+					RawValue:  msg.Value,
+					Err:       err,
+					Partition: int64(msg.Partition),
+					Offset:    msg.Offset,
+					Headers:   headers,
+					Timestamp: msg.Timestamp,
+					protobuf:  protobuf,
+				}
+
+				// partitions are read concurrently, only the record reaching the limit is still sent
+				if count := msgCount.Add(1); count >= rd.limit() {
+					if count == rd.limit() {
+						select {
+						case startedMsg.ConsumerRecord <- consumerRecord:
+						case <-ctx.Done():
+						}
+					}
+					stopScan()
+					return
+				}
+
+				select {
+				case startedMsg.ConsumerRecord <- consumerRecord:
+				case <-ctx.Done():
+					return
+				}
+
+				if reachedEnd {
+					return
+				}
+			}
+		}
+	}
+
+	// windows are the offsets covered so far by each partition
+	windows := make(map[int]readingOffsets)
+
 	for _, p := range rd.PartitionToRead {
 		// if there is no data in the partition, we don't need to read it unless live consumption is requested
 		partition := p
 		// no records since the start point, reading offset -1 would wait for new ones
-		if rd.Limit == Unlimited && offsets[partition].start < 0 {
+		if rd.StartPoint != Live && offsets[partition].start < 0 {
 			continue
 		}
 		if offsets[partition].end != offsets[partition].start || rd.StartPoint == Live {
 
 			emptyTopic = false
 
-			wg.Go(func() {
-				readingOffsets := ka.determineReadingOffsets(rd, offsets[partition])
-				log.Debug("Reading offsets determined",
-					"topic", rd.TopicName,
-					"partition", partition,
-					"start", readingOffsets.start,
-					"end", readingOffsets.end,
-				)
-
-				consumer, err := client.ConsumePartition(
-					rd.TopicName,
-					int32(partition),
-					readingOffsets.start,
-				)
-				if err != nil {
-					sendErr(ctx, startedMsg.Err, err)
-					cancelFunc()
-					return
-				}
-				// Closing waits for the in-flight fetch, which the broker holds for
-				// Consumer.MaxWaitTime when there is no new data, so close in the background.
-				defer func() {
-					consumer.AsyncClose()
-					go func() {
-						for range consumer.Messages() {
-						}
-					}()
-					go func() {
-						for range consumer.Errors() {
-						}
-					}()
-				}()
-
-				msgChan := consumer.Messages()
-				live := rd.StartPoint == Live
-
-				// When the last delivered record could not be probed, the end offset might
-				// never be delivered (e.g. transaction control markers), so when no message
-				// arrives for a while, we verify if the end has been reached.
-				idle := time.NewTimer(idleConsumptionTimeout)
-				defer idle.Stop()
-				if offsets[partition].probed {
-					idle.Stop()
-				}
-
-				for {
-					select {
-					case err := <-consumer.Errors():
-						sendErr(ctx, startedMsg.Err, err)
-						return
-					case <-scanCtx.Done():
-						return
-					case <-idle.C:
-						hwm := consumer.HighWaterMarkOffset()
-						if !live && hwm > 0 && hwm-1 <= readingOffsets.end {
-							log.Debug("No more records available",
-								"topic", rd.TopicName,
-								"partition", partition,
-								"end", readingOffsets.end,
-								"highWaterMark", hwm,
-							)
-							return
-						}
-						idle.Reset(idleConsumptionTimeout)
-					case msg := <-msgChan:
-						if !offsets[partition].probed {
-							if !idle.Stop() {
-								select {
-								case <-idle.C:
-								default:
-								}
-							}
-							idle.Reset(idleConsumptionTimeout)
-						}
-
-						reachedEnd := !live && msg.Offset >= readingOffsets.end
-						if live || msg.Offset <= readingOffsets.end {
-							startedMsg.Scanned.Add(1)
-						}
-
-						var headers []Header
-						for _, h := range msg.Headers {
-							headers = append(headers, Header{
-								string(h.Key),
-								HeaderValue{h.Value},
-							})
-						}
-
-						var (
-							desData  serdes.DesData
-							protobuf bool
-						)
-						key := string(msg.Key)
-						desData, protobuf, err = ka.deserialize(msg.Topic, headers, msg.Value)
-
-						if rd.Filter != nil && err == nil {
-							if !rd.Filter.Matches(key, desData.Value, headers) {
-								if reachedEnd {
-									return
-								}
-								continue
-							}
-						}
-
-						consumerRecord := ConsumerRecord{
-							Key:       key,
-							Payload:   desData,
-							RawValue:  msg.Value,
-							Err:       err,
-							Partition: int64(msg.Partition),
-							Offset:    msg.Offset,
-							Headers:   headers,
-							Timestamp: msg.Timestamp,
-							protobuf:  protobuf,
-						}
-
-						// partitions are read concurrently, only the record reaching the limit is still sent
-						if count := msgCount.Add(1); count >= rd.limit() {
-							if count == rd.limit() {
-								select {
-								case startedMsg.ConsumerRecord <- consumerRecord:
-								case <-ctx.Done():
-								}
-							}
-							stopScan()
-							return
-						}
-
-						select {
-						case startedMsg.ConsumerRecord <- consumerRecord:
-						case <-ctx.Done():
-							return
-						}
-
-						if reachedEnd {
-							return
-						}
-					}
-				}
-			})
+			window := ka.determineReadingOffsets(rd, offsets[partition])
+			windows[partition] = window
+			wg.Go(func() { readWindow(partition, window) })
 		}
 	}
 
@@ -712,8 +727,47 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 		return
 	}
 
+	// extendWindows reads further back (forward for Beginning) until as many records as the limit
+	// have been scanned or no offsets are left. Each round divides the missing records over the
+	// partitions that have more offsets, those with the youngest oldest record first. A round reads
+	// no more offsets than are missing, so the limit is not exceeded.
+	extendWindows := func() {
+		backward := rd.StartPoint != Beginning
+		for scanCtx.Err() == nil {
+			deficit := rd.limit() - startedMsg.Scanned.Load()
+			if deficit <= 0 {
+				return
+			}
+			candidates := extensionCandidates(rd.PartitionToRead, windows, offsets, backward)
+			if len(candidates) == 0 {
+				return
+			}
+			candidates = rankForExtension(candidates, oldest.snapshot())
+			base, remainder := deficit/int64(len(candidates)), deficit%int64(len(candidates))
+
+			var round sync.WaitGroup
+			for i, partition := range candidates {
+				size := base
+				if int64(i) < remainder {
+					size++
+				}
+				ext, covered, ok := nextWindow(windows[partition], offsets[partition], backward, size)
+				if !ok {
+					continue
+				}
+				windows[partition] = covered
+				round.Go(func() { readWindow(partition, ext) })
+			}
+			round.Wait()
+		}
+	}
+
 	go func() {
 		wg.Wait()
+		// Live has no end and Unlimited reads everything at once
+		if rd.StartPoint != Live && rd.Limit != Unlimited {
+			extendWindows()
+		}
 		stopScan()
 		time.Sleep(50 * time.Millisecond)
 		startedMsg.shutdown()

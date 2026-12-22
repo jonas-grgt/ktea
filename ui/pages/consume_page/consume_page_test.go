@@ -11,6 +11,7 @@ import (
 	"ktea/ui/components/statusbar"
 	"ktea/ui/tabs"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -160,27 +161,30 @@ func TestConsumptionPage(t *testing.T) {
 			tabs.NewMockTopicsTabNavigator(),
 		)
 
-		m.Update(&kadmin.ReadingStartedMsg{})
+		// the topic holds fewer records than the limit
+		scanned := &atomic.Int64{}
+		scanned.Store(320)
+		m.Update(&kadmin.ReadingStartedMsg{Scanned: scanned})
 		m.Update(kadmin.ConsumptionEndedMsg{})
 
 		render := ansi.Strip(m.View(tests.NewKontext(), tests.Renderer))
 
 		assert.Contains(t, render, "No records found for the given criteria")
-		assert.Contains(t, render, "Searched the 500 most recent records")
+		assert.Contains(t, render, "Scanned the 320 most recent records")
 	})
 
 	t.Run("Describe where the search started", func(t *testing.T) {
 		since := time.Date(2026, 12, 1, 8, 30, 0, 0, time.Local)
 		for sp, expected := range map[kadmin.StartPoint]string{
-			kadmin.Beginning:                    "Searched the first 100 records, starting from the oldest offset",
-			kadmin.MostRecent:                   "Searched the 100 most recent records",
-			kadmin.Today:                        "Searched the 100 most recent records since today",
-			kadmin.Yesterday:                    "Searched the 100 most recent records since yesterday",
-			kadmin.Last7Days:                    "Searched the 100 most recent records since a week ago",
+			kadmin.Beginning:                    "Scanned 100 records, starting from the oldest offset",
+			kadmin.MostRecent:                   "Scanned the 100 most recent records",
+			kadmin.Today:                        "Scanned the 100 most recent records since today",
+			kadmin.Yesterday:                    "Scanned the 100 most recent records since yesterday",
+			kadmin.Last7Days:                    "Scanned the 100 most recent records since a week ago",
 			kadmin.Live:                         "Searched the records published while consuming live",
-			kadmin.StartPoint(since.UnixMilli()): "Searched the 100 most recent records since 2026-12-01 08:30:00",
+			kadmin.StartPoint(since.UnixMilli()): "Scanned the 100 most recent records since 2026-12-01 08:30:00",
 		} {
-			assert.Equal(t, expected, searchedRange(kadmin.ReadDetails{StartPoint: sp, Limit: 100}, 0))
+			assert.Equal(t, expected, searchedRange(kadmin.ReadDetails{StartPoint: sp, Limit: 100}, 100))
 		}
 	})
 

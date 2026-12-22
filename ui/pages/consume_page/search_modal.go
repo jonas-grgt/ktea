@@ -173,12 +173,14 @@ func (m *searchModal) buildForm() {
 			searchTab{name: "Limit", fields: []huh.Field{
 				huh.NewSelect[int]().
 					Value(&v.limit).
-					Title("Limit").
+					Title("Records to scan").
+					// one line: huh hides the input when the description wraps
+					Description("Not the number of matches").
 					Options(
 						huh.NewOption("50", 50),
 						huh.NewOption("500", 500),
 						huh.NewOption("5000", 5000),
-						huh.NewOption(fmt.Sprintf("Unlimited (read to the end, keep %d matches)", kadmin.MaxMatches), kadmin.Unlimited)),
+						huh.NewOption(fmt.Sprintf("Unlimited (to the end, max %d matches)", kadmin.MaxMatches), kadmin.Unlimited)),
 			}},
 		)
 	}

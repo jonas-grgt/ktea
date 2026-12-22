@@ -553,21 +553,21 @@ func searchedRange(details kadmin.ReadDetails, scanned int64) string {
 	}
 	switch details.StartPoint {
 	case kadmin.Beginning:
-		return fmt.Sprintf("Searched the first %d records, starting from the oldest offset", details.Limit)
+		return fmt.Sprintf("Scanned %d records, starting from the oldest offset", scanned)
 	case kadmin.MostRecent:
-		return fmt.Sprintf("Searched the %d most recent records", details.Limit)
+		return fmt.Sprintf("Scanned the %d most recent records", scanned)
 	case kadmin.Live:
 		return "Searched the records published while consuming live"
 	case kadmin.Today:
-		return fmt.Sprintf("Searched the %d most recent records since today", details.Limit)
+		return fmt.Sprintf("Scanned the %d most recent records since today", scanned)
 	case kadmin.Yesterday:
-		return fmt.Sprintf("Searched the %d most recent records since yesterday", details.Limit)
+		return fmt.Sprintf("Scanned the %d most recent records since yesterday", scanned)
 	case kadmin.Last7Days:
-		return fmt.Sprintf("Searched the %d most recent records since a week ago", details.Limit)
+		return fmt.Sprintf("Scanned the %d most recent records since a week ago", scanned)
 	}
 	// any other start point is a timestamp in milliseconds
-	return fmt.Sprintf("Searched the %d most recent records since %s",
-		details.Limit, time.UnixMilli(int64(details.StartPoint)).Format("2006-01-02 15:04:05"))
+	return fmt.Sprintf("Scanned the %d most recent records since %s",
+		scanned, time.UnixMilli(int64(details.StartPoint)).Format("2006-01-02 15:04:05"))
 }
 
 func (m *Model) Title() string {
@@ -607,12 +607,12 @@ func New(
 		border.WithInnerPaddingTop(),
 		border.WithTitleFn(func() string {
 			count := fmt.Sprintf(" %d", len(m.rows))
-			unlimited := m.readDetails.Limit == kadmin.Unlimited
-			if unlimited && len(m.rows) >= kadmin.MaxMatches {
+			if m.readDetails.Limit == kadmin.Unlimited && len(m.rows) >= kadmin.MaxMatches {
 				count += " (max)"
 			}
 			title := border.KeyValueTitle("Records", count, true)
-			if unlimited {
+			// shows that the limit is on the records scanned, not on the records listed
+			if m.scanned != nil {
 				title += border.KeyValueTitle("Scanned", fmt.Sprintf(" %d", m.scannedCount()), true)
 			}
 			// without the preview the copy status is shown here
