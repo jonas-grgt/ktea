@@ -75,6 +75,15 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
+// ReadInBackground passes the records being read to the records page while another tab is viewed.
+// Unlike Update it leaves the statusbar alone, which then belongs to that tab.
+func (m *Model) ReadInBackground(msg tea.Msg) tea.Cmd {
+	if m.consumptionPage == nil {
+		return nil
+	}
+	return m.consumptionPage.Update(msg)
+}
+
 func (m *Model) ToTopicsPage(refresh bool) tea.Cmd {
 	m.active = m.topicsPage
 	if refresh {

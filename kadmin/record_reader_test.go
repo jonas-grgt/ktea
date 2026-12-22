@@ -1017,6 +1017,65 @@ func TestReadRecordsLimitAcrossPartitions(t *testing.T) {
 	}
 }
 
+func TestReadRecordsUnlimited(t *testing.T) {
+	topic := topicName()
+	msg := ka.CreateTopic(TopicCreationDetails{Name: topic, NumPartitions: 2, ReplicationFactor: 1}).(TopicCreationStartedMsg)
+	if _, ok := msg.AwaitCompletion().(TopicCreatedMsg); !ok {
+		t.Fatal("Unable to create topic")
+	}
+	defer ka.DeleteTopic(topic)
+
+	// 100 records per partition, the last one of partition 0 is the only needle
+	for i := 0; i < 200; i++ {
+		partition := i % 2
+		value := "hay"
+		if i == 198 {
+			value = "needle"
+		}
+		psm := ka.PublishRecord(&ProducerRecord{
+			Topic:     topic,
+			Key:       strconv.Itoa(i),
+			Value:     []byte(value),
+			Partition: &partition,
+		})
+		select {
+		case err := <-psm.Err:
+			t.Fatal("Unable to publish", err)
+		case <-psm.Published:
+		}
+	}
+
+	read := func(limit int) (keys []string, scanned int64) {
+		rsm := ka.ReadRecords(context.Background(), ReadDetails{
+			TopicName:       topic,
+			PartitionToRead: []int{0, 1},
+			StartPoint:      Beginning,
+			Limit:           limit,
+			Filter:          &Filter{Term: "needle"},
+		}).(*ReadingStartedMsg)
+		timeout := time.After(20 * time.Second)
+		for {
+			select {
+			case r, ok := <-rsm.ConsumerRecord:
+				if !ok {
+					return keys, rsm.Scanned.Load()
+				}
+				keys = append(keys, r.Key)
+			case <-timeout:
+				t.Fatal("timed out reading records")
+			}
+		}
+	}
+
+	keys, scanned := read(50)
+	assert.Empty(t, keys, "a limited read stops before the needle")
+	assert.EqualValues(t, 50, scanned)
+
+	keys, scanned = read(Unlimited)
+	assert.Equal(t, []string{"198"}, keys)
+	assert.EqualValues(t, 200, scanned)
+}
+
 func TestDetermineStartingOffset(t *testing.T) {
 	var tests = []determineStartingOffsetTest{
 		{
