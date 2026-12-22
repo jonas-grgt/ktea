@@ -28,6 +28,8 @@ type TopicPartitionOffset struct {
 type OffsetListingStartedMsg struct {
 	Err     chan error
 	Offsets chan []TopicPartitionOffset
+	// Group receives the state of the group before the offsets are sent, nil when it is not looked up.
+	Group chan GroupDescription
 	// ReqID is set by the page that requested the listing, and copied into its result.
 	ReqID async.ReqID
 }
@@ -35,7 +37,12 @@ type OffsetListingStartedMsg struct {
 func (msg *OffsetListingStartedMsg) AwaitCompletion() tea.Msg {
 	select {
 	case offsets := <-msg.Offsets:
-		return OffsetListedMsg{Offsets: offsets, ReqID: msg.ReqID}
+		listed := OffsetListedMsg{Offsets: offsets, ReqID: msg.ReqID}
+		select {
+		case listed.Group = <-msg.Group:
+		default:
+		}
+		return listed
 	case err := <-msg.Err:
 		return OffsetListingErrorMsg{Err: err, ReqID: msg.ReqID}
 	}
@@ -43,6 +50,7 @@ func (msg *OffsetListingStartedMsg) AwaitCompletion() tea.Msg {
 
 type OffsetListedMsg struct {
 	Offsets []TopicPartitionOffset
+	Group   GroupDescription
 	ReqID   async.ReqID
 }
 
@@ -56,15 +64,23 @@ func (ka *SaramaKafkaAdmin) ListOffsets(group string) tea.Msg {
 	errChan := make(chan error, 1)
 	offsets := make(chan []TopicPartitionOffset, 1)
 
-	go ka.doListOffsets(group, offsets, errChan)
+	groupChan := make(chan GroupDescription, 1)
+
+	go ka.doListOffsets(group, groupChan, offsets, errChan)
 
 	return OffsetListingStartedMsg{
 		Err:     errChan,
 		Offsets: offsets,
+		Group:   groupChan,
 	}
 }
 
-func (ka *SaramaKafkaAdmin) doListOffsets(group string, offsetsChan chan []TopicPartitionOffset, errChan chan error) {
+func (ka *SaramaKafkaAdmin) doListOffsets(
+	group string,
+	groupChan chan GroupDescription,
+	offsetsChan chan []TopicPartitionOffset,
+	errChan chan error,
+) {
 	MaybeIntroduceLatency()
 	listResult, err := ka.admin.ListConsumerGroupOffsets(group, nil)
 	if err != nil {
@@ -110,5 +126,7 @@ func (ka *SaramaKafkaAdmin) doListOffsets(group string, offsetsChan chan []Topic
 
 	wg.Wait()
 
+	// shown next to the offsets, a failure does not fail the listing
+	groupChan <- ka.describeGroup(group)
 	offsetsChan <- topicPartitionOffsets
 }

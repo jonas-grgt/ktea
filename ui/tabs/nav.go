@@ -48,6 +48,9 @@ type CGroupsTabNavigator interface {
 	ToCGroupsPage() tea.Cmd
 
 	ToCGroupTopicsPage(group string) tea.Cmd
+
+	// ToCGroupResetPage opens the reset of the group's offsets, topic is preselected when not "".
+	ToCGroupResetPage(group, topic string) tea.Cmd
 }
 
 type SrTabNavigator interface {

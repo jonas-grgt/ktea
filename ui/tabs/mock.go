@@ -125,6 +125,17 @@ type ToSchemaDetailsPageCalledMsg struct {
 	Subject sradmin.Subject
 }
 
+type ToCGroupResetPageCalledMsg struct {
+	Group string
+	Topic string
+}
+
+func (m *MockCGroupsTabNavigator) ToCGroupResetPage(group, topic string) tea.Cmd {
+	return func() tea.Msg {
+		return ToCGroupResetPageCalledMsg{Group: group, Topic: topic}
+	}
+}
+
 func (m *MockSrTabNavigator) ToSubjectsPage(refresh bool) tea.Cmd {
 	return func() tea.Msg {
 		return ToSubjectsPageCalledMsg{Refresh: refresh}

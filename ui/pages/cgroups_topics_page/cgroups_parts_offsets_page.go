@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"charm.land/log/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
@@ -32,6 +33,7 @@ var (
 	actionBack        = keymap.Define("cgroup_offsets.back", "cgroup_offsets", "esc")
 	actionRefresh     = keymap.Define("cgroup_offsets.refresh", "cgroup_offsets", "f5")
 	actionSwitchTable = keymap.Define("cgroup_offsets.switch_table", "cgroup_offsets", "tab")
+	actionReset       = keymap.Define("cgroup_offsets.reset", "cgroup_offsets", "ctrl+r")
 )
 
 type tableFocus int
@@ -69,17 +71,21 @@ type Model struct {
 	offsets           []kadmin.TopicPartitionOffset
 	state             state
 	navigator         tabs.CGroupsTabNavigator
+	// group is the state of the group, the zero value until it is listed
+	group kadmin.GroupDescription
 }
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 
 	if m.state == stateNoOffsets {
-		return styles.
+		header := m.groupView(ktx, renderer)
+		return ui.JoinVertical(lg.Left, header, styles.
 			CenterText(ktx.WindowWidth, ktx.AvailableHeight).
-			Render("👀 No Committed Offsets Found")
+			Render("👀 No Committed Offsets Found"))
 	}
 
 	cmdBarView := m.cmdBar.View(ktx, renderer)
+	header := m.groupView(ktx, renderer)
 
 	halfWidth := int(float64(ktx.WindowWidth / 2))
 	m.topicsTable.SetHeight(ktx.AvailableTableHeight())
@@ -88,6 +94,10 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 		{Title: "Topic Name", Width: int(float64(halfWidth - 2))},
 	})
 	m.topicsTable.SetRows(m.topicsRows)
+	// highlight the topic the partitions are shown of, the cursor is lost while there are no rows
+	if m.topicsTable.Cursor() < 0 && len(m.topicsRows) > 0 {
+		m.topicsTable.GotoTop()
+	}
 
 	partitionColumnWidth := int(float64(halfWidth-4) * 0.22)
 	offsetColumnWidth := int(float64(halfWidth-4) * 0.24)
@@ -120,6 +130,7 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 
 	return ui.JoinVertical(lg.Left,
 		cmdBarView,
+		header,
 		lg.JoinHorizontal(
 			lg.Top,
 			[]string{
@@ -128,6 +139,21 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 			}...,
 		),
 	)
+}
+
+// groupView is the line with the state of the group and whether it has members.
+func (m *Model) groupView(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
+	var line string
+	switch {
+	case m.group.Err != nil:
+		line = "Group state unknown: " + strings.ReplaceAll(m.group.Err.Error(), "\n", " ")
+	case m.group.State == "":
+		return ""
+	default:
+		line = fmt.Sprintf("Group state: %s · Members: %d", m.group.State, len(m.group.Members))
+	}
+	line = ansi.Truncate(line, max(ktx.WindowWidth-2, 0), "…")
+	return renderer.Render(" " + styles.FG(styles.Current.Accent).Render(line))
 }
 
 type partOffset struct {
@@ -184,6 +210,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			if !m.cmdBar.IsFocussed() {
 				return m.navigator.ToCGroupsPage()
 			}
+		case keymap.Matches(msg, actionReset):
+			if !m.cmdBar.IsFocussed() {
+				return m.navigator.ToCGroupResetPage(m.groupName, m.highlightedTopic())
+			}
 		case keymap.Matches(msg, actionRefresh):
 			m.state = stateOffsetsLoading
 			return m.listOffsets()
@@ -200,6 +230,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	case kadmin.OffsetListingStartedMsg:
 		cmds = append(cmds, msg.AwaitCompletion)
 	case kadmin.OffsetListedMsg:
+		m.group = msg.Group
 		if msg.Offsets == nil {
 			m.state = stateNoOffsets
 		} else {
@@ -261,7 +292,10 @@ func (m *Model) recreateOffsetRows() {
 	}
 
 	selectedTopic := m.selectedRow()
-	if selectedTopic != "" {
+	if selectedTopic == "" {
+		// the search matches no topic
+		m.offsetRows, m.totalLag = []table.Row{}, 0
+	} else {
 		totalLag := int64(0)
 		m.offsetRows = []table.Row{}
 		for _, partOffset := range m.topicByPartOffset[selectedTopic] {
@@ -317,10 +351,26 @@ func (m *Model) recreateTopicRows() {
 
 func (m *Model) selectedRow() string {
 	row := m.topicsTable.SelectedRow()
-	if row == nil {
+	if row != nil {
+		return row[0]
+	}
+	if len(m.topicsRows) == 0 {
+		return ""
+	}
+	return m.topicsRows[0][0]
+}
+
+// highlightedTopic is the topic under the cursor, "" when no topic is shown.
+func (m *Model) highlightedTopic() string {
+	if len(m.topicsRows) == 0 {
+		return ""
+	}
+	// the table can still hold the rows from before a search
+	topic := m.selectedRow()
+	if !slices.ContainsFunc(m.topicsRows, func(row table.Row) bool { return row[0] == topic }) {
 		return m.topicsRows[0][0]
 	}
-	return row[0]
+	return topic
 }
 
 func (m *Model) Shortcuts() []statusbar.Shortcut {
@@ -328,6 +378,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{Name: "Go Back", Keybinding: keymap.Hint(actionBack)},
 		{Name: "Search", Keybinding: keymap.Hint(actionSearch)},
 		{Name: "Refresh", Keybinding: keymap.Hint(actionRefresh)},
+		{Name: "Reset Offsets", Keybinding: keymap.Hint(actionReset)},
 	}
 }
 

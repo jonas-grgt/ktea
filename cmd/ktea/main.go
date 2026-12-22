@@ -255,6 +255,16 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		kadmin.ConsumerGroupListingStartedMsg,
 		kadmin.ConsumerGroupListingErrorMsg:
 		return m, m.cgroupsTabCtrl.Update(msg)
+	// a reset of offsets continues while another tab is viewed
+	case kadmin.GroupInspectionStartedMsg,
+		kadmin.GroupInspectedMsg,
+		kadmin.ResetPlanStartedMsg,
+		kadmin.ResetPlannedMsg,
+		kadmin.ResetApplyStartedMsg,
+		kadmin.ResetAppliedMsg:
+		if m.cgroupsTabCtrl != nil {
+			return m, m.cgroupsTabCtrl.Update(msg)
+		}
 	case sradmin.SubjectsListedMsg,
 		sradmin.SubjectListingErrorMsg,
 		sradmin.GlobalCompatibilityListingStartedMsg,
@@ -477,7 +487,7 @@ func (m *Model) boostrapUI(cluster *config.Cluster) tea.Cmd {
 		m.recreateTabs(cluster)
 		m.topicsTabCtrl, cmd = topics_tab.New(m.ktx, m.ka, m.statusbar)
 		cmds = append(cmds, cmd)
-		m.cgroupsTabCtrl, cmd = cgroups_tab.New(m.ka, m.ka, m.ka, m.statusbar)
+		m.cgroupsTabCtrl, cmd = cgroups_tab.New(m.ka, m.ka, m.ka, m.ka, m.statusbar)
 		cmds = append(cmds, cmd)
 		m.clustersTabCtrl, cmd = clusters_tab.New(m.ktx, kadmin.CheckKafkaConnectivity, sradmin.CheckSchemaRegistryConn, m.statusbar)
 		cmds = append(cmds, cmd)
