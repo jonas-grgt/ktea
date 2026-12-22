@@ -60,3 +60,6 @@ run-debug: ## Run ktea with the dev tag and --debug (writes debug.log)
 
 demo: ## Regenerate the README demo GIF with VHS (needs make docker-up && make seed)
 	./docs/demo/demo.sh
+
+demo-jq: ## Regenerate the transformations demo GIF with VHS (needs make docker-up && make seed)
+	./docs/demo/demo.sh demo-jq

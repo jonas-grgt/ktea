@@ -16,6 +16,7 @@ nixpkgs when [nix](https://nixos.org) is installed.
 | File | Purpose |
 |------|---------|
 | `demo.tape` | the tour: topics, record key search with preview, record details, consumer lag and a schema |
+| `demo-jq.tape` | transformations: defining a jq filter and browsing the records with the preview (`make demo-jq`) |
 | `config/` | the ktea configuration used for the demo |
 
 The offsets and counts depend on the generated data, so they change slightly with every run.
