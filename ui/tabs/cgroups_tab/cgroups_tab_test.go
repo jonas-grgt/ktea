@@ -5,6 +5,7 @@ import (
 	"github.com/jonas-grgt/ktea/config"
 	"github.com/jonas-grgt/ktea/kadmin"
 	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"strings"
 	"testing"
@@ -34,7 +35,7 @@ func (m *MockConsumerGroupDeleter) DeleteCGroup(name string) tea.Msg {
 
 func TestGroupsTab(t *testing.T) {
 	t.Run("List consumer groups", func(t *testing.T) {
-		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, statusbar.New())
+		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, kadmin.NewMockKadmin(), statusbar.New())
 
 		groupsTab.Update(kadmin.ConsumerGroupsListedMsg{
 			ConsumerGroups: []*kadmin.ConsumerGroup{
@@ -118,7 +119,7 @@ func TestGroupListingReachesGroupsPageWhileOffsetsPageIsActive(t *testing.T) {
 	ktx := tests.NewKontext()
 
 	t.Run("listed groups", func(t *testing.T) {
-		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, statusbar.New())
+		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, kadmin.NewMockKadmin(), statusbar.New())
 		groupsTab.ToCGroupTopicsPage("some-group")
 
 		groupsTab.Update(kadmin.ConsumerGroupsListedMsg{ConsumerGroups: []*kadmin.ConsumerGroup{{Name: "Group1"}}})
@@ -130,7 +131,7 @@ func TestGroupListingReachesGroupsPageWhileOffsetsPageIsActive(t *testing.T) {
 	})
 
 	t.Run("listing error", func(t *testing.T) {
-		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, statusbar.New())
+		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, kadmin.NewMockKadmin(), statusbar.New())
 		groupsTab.ToCGroupTopicsPage("some-group")
 
 		groupsTab.Update(kadmin.ConsumerGroupListingErrorMsg{Err: errors.New("cluster unreachable")})
@@ -152,7 +153,7 @@ func (startingOffsetLister) ListOffsets(string) tea.Msg {
 // Open the offsets of group A, go back while they load and open group B: A's result must not show under B.
 func TestOffsetsOfAnotherGroupAreIgnored(t *testing.T) {
 	ktx := tests.NewKontext()
-	groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, startingOffsetLister{}, statusbar.New())
+	groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, startingOffsetLister{}, kadmin.NewMockKadmin(), statusbar.New())
 
 	startedA := groupsTab.ToCGroupTopicsPage("group-a")().(kadmin.OffsetListingStartedMsg)
 	groupsTab.Update(startedA)
@@ -172,4 +173,36 @@ func TestOffsetsOfAnotherGroupAreIgnored(t *testing.T) {
 	startedB.Offsets <- []kadmin.TopicPartitionOffset{{Topic: "topic-of-b"}}
 	groupsTab.Update(startedB.AwaitCompletion())
 	assert.Contains(t, ansi.Strip(groupsTab.View(ktx, tests.Renderer)), "topic-of-b")
+}
+
+type inspectingResetter struct {
+	kadmin.Kadmin
+	result chan kadmin.GroupInspectedMsg
+}
+
+func (r inspectingResetter) InspectGroup(string) tea.Msg {
+	return kadmin.GroupInspectionStartedMsg{Result: r.result}
+}
+
+// The result of the reset page arrives while another tab is on screen, main routes it to this tab.
+func TestResetResultsReachTheResetPage(t *testing.T) {
+	ktx := tests.NewKontext()
+	ktx.AvailableHeight = 30
+	resetter := inspectingResetter{kadmin.NewMockKadmin(), make(chan kadmin.GroupInspectedMsg, 1)}
+	bar := statusbar.New()
+	groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, resetter, bar)
+	var started tea.Msg
+	for _, msg := range tests.ExecuteBatchCmd(groupsTab.ToCGroupResetPage("grp", "")) {
+		if _, ok := msg.(kadmin.GroupInspectionStartedMsg); ok {
+			started = msg
+		}
+	}
+	// sets the status bar, as the key that opens the page does
+	groupsTab.Update(ui.RegainedFocusMsg{})
+	await := groupsTab.Update(started)
+
+	resetter.result <- kadmin.GroupInspectedMsg{Group: kadmin.GroupDescription{State: kadmin.GroupStateStable}}
+	groupsTab.Update(await())
+
+	assert.Contains(t, ansi.Strip(groupsTab.View(ktx, tests.Renderer)), "Reset blocked")
 }

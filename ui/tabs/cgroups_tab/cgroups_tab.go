@@ -6,9 +6,11 @@ import (
 	"github.com/jonas-grgt/ktea/kadmin"
 	"github.com/jonas-grgt/ktea/kontext"
 	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/clipper"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"github.com/jonas-grgt/ktea/ui/pages"
 	"github.com/jonas-grgt/ktea/ui/pages/cgroups_page"
+	"github.com/jonas-grgt/ktea/ui/pages/cgroups_reset_page"
 	"github.com/jonas-grgt/ktea/ui/pages/cgroups_topics_page"
 )
 
@@ -16,7 +18,10 @@ type Model struct {
 	active       pages.Page
 	statusbar    *statusbar.Model
 	offsetLister kadmin.OffsetLister
-	cgroupsPage  *cgroups_page.Model
+	resetter     kadmin.OffsetResetter
+	// resetPage is the last opened reset page, it gets its results also while it is not on screen
+	resetPage   *cgroups_reset_page.Model
+	cgroupsPage *cgroups_page.Model
 }
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -33,6 +38,14 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	case kadmin.ConsumerGroupListingStartedMsg, kadmin.ConsumerGroupsListedMsg, kadmin.ConsumerGroupListingErrorMsg:
 		m.statusbar.SetProvider(m.active)
 		return m.cgroupsPage.Update(msg)
+	case kadmin.GroupInspectionStartedMsg, kadmin.GroupInspectedMsg,
+		kadmin.ResetPlanStartedMsg, kadmin.ResetPlannedMsg,
+		kadmin.ResetApplyStartedMsg, kadmin.ResetAppliedMsg:
+		// the status bar is shared between the tabs, it is left to the one on screen
+		if m.resetPage == nil {
+			return nil
+		}
+		return m.resetPage.Update(msg)
 	}
 
 	cmd := m.active.Update(msg)
@@ -54,16 +67,25 @@ func (m *Model) ToCGroupTopicsPage(group string) tea.Cmd {
 	return cmd
 }
 
+func (m *Model) ToCGroupResetPage(group, topic string) tea.Cmd {
+	page, cmd := cgroups_reset_page.New(m.resetter, group, topic, clipper.New(), m)
+	m.resetPage = page
+	m.active = page
+	return cmd
+}
+
 func New(
 	cgroupLister kadmin.CGroupLister,
 	cgroupDeleter kadmin.CGroupDeleter,
 	consumerGroupOffsetLister kadmin.OffsetLister,
+	offsetResetter kadmin.OffsetResetter,
 	statusbar *statusbar.Model,
 ) (*Model, tea.Cmd) {
 	m := &Model{}
 	cgroupsPage, cmd := cgroups_page.New(cgroupLister, cgroupDeleter, m)
 
 	m.offsetLister = consumerGroupOffsetLister
+	m.resetter = offsetResetter
 	m.cgroupsPage = cgroupsPage
 	m.active = cgroupsPage
 	m.statusbar = statusbar

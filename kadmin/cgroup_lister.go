@@ -12,6 +12,8 @@ type CGroupLister interface {
 type ConsumerGroup struct {
 	Name    string
 	Members []GroupMember
+	// State is "" when the group could not be described
+	State string
 }
 
 type ConsumerGroupListingStartedMsg struct {
@@ -74,15 +76,11 @@ func (ka *SaramaKafkaAdmin) doListConsumerGroups(groupsChan chan []*ConsumerGrou
 
 		for _, groupDescription := range describeConsumerGroupResponse {
 			group := groupByName[groupDescription.GroupId]
-			var groupMembers []GroupMember
-			for _, m := range groupDescription.Members {
-				member := GroupMember{}
-				member.MemberId = m.MemberId
-				member.ClientId = m.ClientId
-				member.ClientHost = m.ClientHost
-				groupMembers = append(groupMembers, member)
+			description := toGroupDescription(groupDescription)
+			group.Members = description.Members
+			if description.Err == nil {
+				group.State = description.State
 			}
-			group.Members = groupMembers
 		}
 		groupsChan <- consumerGroups
 	}

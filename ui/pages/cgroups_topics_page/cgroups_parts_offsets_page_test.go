@@ -1,6 +1,7 @@
 package cgroups_topics_page
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"fmt"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/jonas-grgt/ktea/kadmin"
@@ -229,4 +230,49 @@ func TestCgroupPartsOffsetsPageShowsListingError(t *testing.T) {
 	assert.Contains(t, render, "coordinator not available")
 	assert.NotContains(t, render, "Loading Offsets")
 	assert.NotEqual(t, stateOffsetsLoading, model.state)
+}
+
+func TestResetEntry(t *testing.T) {
+	listed := func() *Model {
+		model, _ := New(kadmin.NewMockKadmin(), "test-group", tabs.NewMockCGroupsTabNavigator())
+		model.Update(kadmin.OffsetListedMsg{
+			Group: kadmin.GroupDescription{State: kadmin.GroupStateEmpty},
+			Offsets: []kadmin.TopicPartitionOffset{
+				{Topic: "topic-a", Offset: 1},
+				{Topic: "topic-b", Offset: 2},
+			},
+		})
+		model.View(tests.NewKontext(), tests.Renderer)
+		return model
+	}
+
+	t.Run("shows the state and members of the group", func(t *testing.T) {
+		view := ansi.Strip(listed().View(tests.NewKontext(), tests.Renderer))
+
+		assert.Contains(t, view, "Group state: Empty · Members: 0")
+	})
+
+	t.Run("opens the reset with the highlighted topic", func(t *testing.T) {
+		model := listed()
+		model.Update(tests.Key(tea.KeyDown))
+
+		cmd := model.Update(tests.Ctrl('r'))
+
+		assert.Equal(t, tabs.ToCGroupResetPageCalledMsg{Group: "test-group", Topic: "topic-b"}, cmd())
+	})
+
+	t.Run("a search matching no topic", func(t *testing.T) {
+		model := listed()
+		model.Update(tests.Key('/'))
+		for _, r := range "zzz" {
+			model.Update(tests.Key(r))
+			model.View(tests.NewKontext(), tests.Renderer)
+		}
+		model.Update(tests.Key(tea.KeyEnter))
+		model.View(tests.NewKontext(), tests.Renderer)
+
+		cmd := model.Update(tests.Ctrl('r'))
+
+		assert.Equal(t, tabs.ToCGroupResetPageCalledMsg{Group: "test-group"}, cmd())
+	})
 }

@@ -15,7 +15,7 @@ If you're a **k9s** user, you'll love **ktea**!
 - *Multi-Cluster Support*: Seamlessly connect to multiple Kafka clusters and switch between them with ease.
 - *Topic Management*: List, create, delete, and modify topics, including partition and offset details.
 - *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
-- *Consumer Group Insights*: Monitor consumer groups, view their members, and track offsets.
+- *Consumer Group Insights*: Monitor consumer groups, view their members, track and reset offsets.
 - *Schema Registry Integration*: Browse, view, and register schemas effortlessly.
 - *Kafka Connect Integration*: Browse, view, and update Kafka Connect clusters.
 
@@ -28,6 +28,7 @@ If you're a **k9s** user, you'll love **ktea**!
   - [Connecting to clusters](#connecting-to-clusters)
   - [Navigation and key bindings](#navigation-and-key-bindings)
   - [Record preview](#record-preview)
+  - [Resetting consumer group offsets](#resetting-consumer-group-offsets)
   - [Producing records](#producing-records)
   - [Record details](#record-details)
   - [Display settings](#display-settings)
@@ -370,6 +371,29 @@ Transformations are saved in `~/.local/share/ktea/transformations/<cluster>/<top
 
 Protobuf records decoded with the Schema Registry or by a message type named in a header, and Avro records that name
 their schema by GUID in a header, cannot be transformed.
+
+### Resetting consumer group offsets
+
+On the offsets of a consumer group (**Consumer Groups**, `enter` on a group) press `C-r`. The highlighted topic is
+preselected. A wizard walks through it:
+
+1. **Check group.** Only an `Empty` consumer group can be reset. A group with members is blocked and its members are
+   listed: stop its consumers and press `F5`. Static members stay until their session times out. Dead and unknown
+   groups are blocked too, which includes groups using the new consumer protocol (KIP-848).
+2. **Topics.** All topics the group has committed offsets for, or a selection of them.
+3. **Target.** Earliest, latest, a timestamp (RFC3339), a duration ago (`15m`, `24h`, `7d`), a shift by ±N offsets,
+   or, with one topic selected, a specific offset.
+4. **Preview.** The current and new offset of every partition, and how many offsets are re-read or skipped. Targets
+   are kept within the offsets the partition has. Partitions without a committed offset get one, except with a shift.
+   `c` copies the current offsets to the clipboard.
+5. **Confirm.** When offsets get skipped you have to type the group name.
+
+Nothing is committed when the group became active or offsets moved since the preview. Afterwards every partition is
+reported as applied, failed or unknown. Resetting needs the `Read` permission on the group and its topics.
+
+> [!NOTE]
+> Applications that keep their own checkpoints, such as Flink or Spark, or that use manual `assign()`, may ignore or
+> overwrite the reset.
 
 ### Producing records
 

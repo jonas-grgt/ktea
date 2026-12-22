@@ -57,6 +57,18 @@ func (m MockKadmin) DeleteCGroup(name string) tea.Msg {
 	return nil
 }
 
+func (m MockKadmin) InspectGroup(group string) tea.Msg {
+	return nil
+}
+
+func (m MockKadmin) PlanOffsetReset(group string, topics []string, strategy ResetStrategy) tea.Msg {
+	return nil
+}
+
+func (m MockKadmin) ApplyOffsetReset(plan ResetPlan) tea.Msg {
+	return nil
+}
+
 func (m MockKadmin) UpdateConfig(t TopicConfigToUpdate) tea.Msg {
 	return nil
 }

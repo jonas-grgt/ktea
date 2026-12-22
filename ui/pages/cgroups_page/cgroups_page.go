@@ -2,6 +2,7 @@ package cgroups_page
 
 import (
 	"charm.land/log/v2"
+	"cmp"
 	"fmt"
 	"github.com/jonas-grgt/ktea/async"
 	"github.com/jonas-grgt/ktea/kadmin"
@@ -30,6 +31,12 @@ import (
 var (
 	actionView    = keymap.Define("cgroups.view", "cgroups", "enter")
 	actionRefresh = keymap.Define("cgroups.refresh", "cgroups", "f5")
+)
+
+const (
+	membersWidth = 9
+	// fits CompletingRebalance, the longest state
+	stateWidth = 19
 )
 
 type state int
@@ -64,8 +71,9 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	views = append(views, cmdBarView)
 
 	m.table.SetColumns([]table.Column{
-		{m.columnTitle("Consumer Group"), int(float64(ktx.WindowWidth-5) * 0.7)},
-		{m.columnTitle("Members"), int(float64(ktx.WindowWidth-5) * 0.3)},
+		{m.columnTitle("Consumer Group"), max(ktx.WindowWidth-8-membersWidth-stateWidth, 0)},
+		{m.columnTitle("Members"), membersWidth},
+		{"State", stateWidth},
 	})
 	m.table.SetRows(m.rows)
 	m.table.SetWidth(ktx.WindowWidth - 2)
@@ -245,6 +253,7 @@ func (m *Model) appendGroupToRows(rows []table.Row, group *kadmin.ConsumerGroup)
 		table.Row{
 			group.Name,
 			strconv.Itoa(len(group.Members)),
+			cmp.Or(group.State, "Unknown"),
 		},
 	)
 	return rows

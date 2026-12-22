@@ -23,6 +23,7 @@ type Kadmin interface {
 	OffsetLister
 	CGroupLister
 	CGroupDeleter
+	OffsetResetter
 	ConfigUpdater
 	TopicConfigLister
 	SraSetter
@@ -58,6 +59,8 @@ type GroupMember struct {
 	MemberId   string
 	ClientId   string
 	ClientHost string
+	// InstanceId is the group.instance.id of a static member, "" for others
+	InstanceId string
 }
 
 type KAdminErrorMsg struct {

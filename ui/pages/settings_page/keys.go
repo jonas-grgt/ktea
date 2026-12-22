@@ -37,6 +37,7 @@ var sections = []struct{ scope, name string }{
 	{"transform", "Transformation"},
 	{"cgroups", "Consumer Groups"},
 	{"cgroup_offsets", "Consumer Group Offsets"},
+	{"cgroup_reset", "Reset Consumer Group Offsets"},
 	{"subjects", "Schema Registry"},
 	{"schema_details", "Schema Details"},
 	{"create_schema", "Create Schema"},
