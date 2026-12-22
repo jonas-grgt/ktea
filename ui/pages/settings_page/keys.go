@@ -34,6 +34,7 @@ var sections = []struct{ scope, name string }{
 	{"records", "Records"},
 	{"search", "Search Records"},
 	{"details", "Record Details"},
+	{"transform", "Transformation"},
 	{"cgroups", "Consumer Groups"},
 	{"cgroup_offsets", "Consumer Group Offsets"},
 	{"subjects", "Schema Registry"},

@@ -347,6 +347,7 @@ func (d *ProtobufDecoders) decodeWithTopicRules(topic string, headers []Header, 
 
 	if rule.Raw {
 		data, err = DecodeRaw(value)
+		data.RuleID = rule.ID
 		return data, true, err
 	}
 
@@ -355,6 +356,7 @@ func (d *ProtobufDecoders) decodeWithTopicRules(topic string, headers []Header, 
 		return DesData{}, true, err
 	}
 	data, err = schema.Decode(rule.MessageType, value)
+	data.RuleID = rule.ID
 	return data, true, err
 }
 

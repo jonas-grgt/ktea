@@ -15,7 +15,9 @@ import (
 )
 
 type DefaultSrClient struct {
-	client *srclient.SchemaRegistryClient
+	subjectsMu   sync.Mutex
+	subjectsByID map[int][]string
+	client       *srclient.SchemaRegistryClient
 	// httpClient and url are for the endpoints srclient does not support
 	httpClient  *http.Client
 	url         string
@@ -33,6 +35,8 @@ type Client interface {
 	GlobalCompatibilityLister
 	LatestSchemaBySubjectFetcher
 	SchemaDeleter
+	// SubjectsOfSchema returns the subjects using the schema with the ID, queried once per session.
+	SubjectsOfSchema(id int) ([]string, error)
 }
 
 type ConnCheckSucceededMsg struct{}
