@@ -60,7 +60,20 @@ Archives and `deb`, `rpm`, `apk` and Arch Linux packages are available on the
 
 #### Windows
 
-Binaries are available on the [release page](https://github.com/jonas-grgt/ktea/releases).
+With [WinGet](https://learn.microsoft.com/windows/package-manager/winget/):
+
+```powershell
+winget install jonas-grgt.ktea
+```
+
+With [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add ktea https://github.com/jonas-grgt/ktea-scoop
+scoop install ktea
+```
+
+Archives are also available on the [release page](https://github.com/jonas-grgt/ktea/releases).
 
 #### From source
 
