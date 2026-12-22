@@ -3,6 +3,8 @@ package consume_page
 import (
 	"ktea/kadmin"
 	"ktea/tests"
+	"ktea/ui"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,7 +110,7 @@ func TestSearchModalTabs(t *testing.T) {
 
 	press(tests.Key(tea.KeyTab))
 	assert.Equal(t, "Key", m.tabs[m.activeTab()].name)
-	assert.Contains(t, ansi.Strip(m.View(100)), "[Key]")
+	assert.Contains(t, ansi.Strip(m.View(100)), "[F3 Key]")
 
 	press(tests.Key(tea.KeyTab))
 	press(tests.Key(tea.KeyTab))
@@ -116,6 +118,84 @@ func TestSearchModalTabs(t *testing.T) {
 
 	press(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
 	assert.Equal(t, "Key", m.tabs[m.activeTab()].name)
+}
+
+// feed passes msg to the modal, and the messages that follow from it until settled.
+func feed(m *searchModal, msg tea.Msg) {
+	msgs := []tea.Msg{msg}
+	for len(msgs) > 0 {
+		var next []tea.Msg
+		for _, msg := range msgs {
+			next = append(next, runQuick(m.Update(msg))...)
+		}
+		msgs = next
+	}
+}
+
+func TestSearchModalJumpToTab(t *testing.T) {
+	topic := &kadmin.ListedTopic{Name: "topic1", PartitionCount: 3}
+	newModal := func(expanded bool) *searchModal {
+		return newSearchModal(topic, kadmin.NewDefaultReadDetails(topic), expanded)
+	}
+	click := func(t *testing.T, m *searchModal, header string) {
+		screen := tests.Screen(t, ui.Overlay(strings.Repeat(strings.Repeat(".", 100)+"\n", 49), m.View(100), 100, 50))
+		feed(m, tests.Click(t, screen, header))
+	}
+	focused := func(m *searchModal, tab int) {
+		t.Helper()
+		assert.Equal(t, m.tabs[tab].name, m.tabs[m.activeTab()].name)
+		assert.Same(t, m.tabs[tab].fields[0], m.form.GetFocusedField())
+	}
+
+	t.Run("by key", func(t *testing.T) {
+		m := newModal(true)
+		for _, i := range []int{6, 0, 4, 2, 5, 1, 3} {
+			feed(m, tests.Key(tea.KeyF2+rune(i)))
+			focused(m, i)
+		}
+	})
+
+	t.Run("by key expands a collapsed modal", func(t *testing.T) {
+		m := newModal(false)
+		feed(m, tests.Key(tea.KeyF2))
+		assert.False(t, m.expanded)
+
+		feed(m, tests.Key(tea.KeyF7))
+		assert.True(t, m.expanded)
+		focused(m, 5)
+	})
+
+	t.Run("by click, typing goes into the clicked tab", func(t *testing.T) {
+		m := newModal(true)
+		click(t, m, "F8 Limit")
+		focused(m, 6)
+
+		click(t, m, "F3 Key")
+		focused(m, 1)
+
+		click(t, m, "F5 Header")
+		feed(m, tests.Key(tea.KeyTab))
+		feed(m, tea.KeyPressMsg{Code: 'x', Text: "x"})
+		assert.Equal(t, "x", m.values.headerTerm)
+	})
+
+	t.Run("walking back into start arrives at its first field", func(t *testing.T) {
+		m := newModal(true)
+		m.values.startFrom = relativeDate
+		feed(m, tests.Key(tea.KeyF8))
+		feed(m, tests.Key(tea.KeyF6))
+		focused(m, 4)
+	})
+
+	t.Run("an invalid date is not left", func(t *testing.T) {
+		m := newModal(true)
+		m.values.startFrom = absoluteDate
+
+		feed(m, tests.Key(tea.KeyF8))
+
+		assert.Same(t, m.tabs[4].fields[2], m.form.GetFocusedField())
+		assert.Contains(t, ansi.Strip(m.View(100)), "invalid date time format")
+	})
 }
 
 // runQuick executes cmd, dropping commands that wait, such as cursor blinks.

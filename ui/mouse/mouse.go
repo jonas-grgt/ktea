@@ -4,6 +4,8 @@
 package mouse
 
 import (
+	"regexp"
+
 	tea "charm.land/bubbletea/v2"
 	zone "github.com/lrstanley/bubblezone/v2"
 )
@@ -15,6 +17,14 @@ func init() {
 // Mark wraps s in zero-width marks, so Scan can find where s is drawn on the screen.
 func Mark(id, s string) string {
 	return zone.Mark(id, s)
+}
+
+// marks matches the zero-width sequences that Mark adds.
+var marks = regexp.MustCompile("\x1b\\[[0-9]+z")
+
+// Strip removes the marks from s, so nothing in it can be clicked.
+func Strip(s string) string {
+	return marks.ReplaceAllString(s, "")
 }
 
 // Scan records the position of the marks in the screen s and returns s without them.

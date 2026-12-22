@@ -224,11 +224,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	// still reach the page so a running consumption keeps going
 	if m.search != nil {
 		switch msg.(type) {
-		case tea.KeyPressMsg:
+		case tea.KeyPressMsg, tea.MouseMsg:
+			// the modal is drawn over the records, which do not get the mouse
 			return m.search.Update(msg)
-		case tea.MouseMsg:
-			// the modal is drawn over the records
-			return nil
 		}
 		cmds = append(cmds, m.search.Update(msg))
 	}
