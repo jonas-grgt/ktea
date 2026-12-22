@@ -177,7 +177,8 @@ func (m *searchModal) buildForm() {
 					Options(
 						huh.NewOption("50", 50),
 						huh.NewOption("500", 500),
-						huh.NewOption("5000", 5000)),
+						huh.NewOption("5000", 5000),
+						huh.NewOption(fmt.Sprintf("Unlimited (read to the end, keep %d matches)", kadmin.MaxMatches), kadmin.Unlimited)),
 			}},
 		)
 	}
@@ -300,6 +301,10 @@ func (m *searchModal) readDetails() (kadmin.ReadDetails, error) {
 	sp, err := m.startPoint()
 	if err != nil {
 		return kadmin.ReadDetails{}, err
+	}
+
+	if v.limit == kadmin.Unlimited && (sp == kadmin.MostRecent || sp == kadmin.Live) {
+		return kadmin.ReadDetails{}, fmt.Errorf("unlimited reads forward, start from Beginning or a date")
 	}
 
 	partitions := v.partitions

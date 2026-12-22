@@ -148,6 +148,8 @@ type ReadingStartedMsg struct {
 	NoRecordsFound chan bool
 	Err            chan error
 	CancelFunc     context.CancelFunc
+	// Scanned counts the records read so far, matching or not
+	Scanned *atomic.Int64
 }
 
 func (m *ReadingStartedMsg) AwaitRecord() tea.Msg {
@@ -306,8 +308,12 @@ type ReadDetails struct {
 	Filter          *Filter
 }
 
-// limit is the maximum number of records to read, DefaultLimit when no limit is set.
+// limit is the maximum number of records to return, DefaultLimit when no limit is set.
+// Unless the limit is Unlimited, it also bounds the number of records read.
 func (rd ReadDetails) limit() int64 {
+	if rd.Limit == Unlimited {
+		return MaxMatches
+	}
 	if rd.Limit <= 0 {
 		return DefaultLimit
 	}
@@ -316,6 +322,14 @@ func (rd ReadDetails) limit() int64 {
 
 // DefaultLimit is the number of records read by default.
 const DefaultLimit = 500
+
+const (
+	// Unlimited as limit reads forward from the start point to the end of the partitions,
+	// keeping only the matching records, at most MaxMatches of them.
+	Unlimited = -1
+	// MaxMatches bounds the records kept in memory by an Unlimited read.
+	MaxMatches = 5000
+)
 
 type HeaderValue struct {
 	data []byte
@@ -478,6 +492,7 @@ func (ka *SaramaKafkaAdmin) ReadRecords(ctx context.Context, rd ReadDetails) tea
 		EmptyTopic:     make(chan bool, 1),
 		NoRecordsFound: make(chan bool, 1),
 		CancelFunc:     cancelFunc,
+		Scanned:        &atomic.Int64{},
 	}
 
 	go ka.doReadRecords(ctx, rd, startedMsg, cancelFunc)
@@ -529,9 +544,16 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 		"partition", rd.PartitionToRead,
 		"offsets", offsets)
 
+	// done once the limit is reached, so partitions without further matches stop reading too
+	scanCtx, stopScan := context.WithCancel(ctx)
+
 	for _, p := range rd.PartitionToRead {
 		// if there is no data in the partition, we don't need to read it unless live consumption is requested
 		partition := p
+		// no records since the start point, reading offset -1 would wait for new ones
+		if rd.Limit == Unlimited && offsets[partition].start < 0 {
+			continue
+		}
 		if offsets[partition].end != offsets[partition].start || rd.StartPoint == Live {
 
 			emptyTopic = false
@@ -586,7 +608,7 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 					case err := <-consumer.Errors():
 						sendErr(ctx, startedMsg.Err, err)
 						return
-					case <-ctx.Done():
+					case <-scanCtx.Done():
 						return
 					case <-idle.C:
 						hwm := consumer.HighWaterMarkOffset()
@@ -612,6 +634,9 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 						}
 
 						reachedEnd := !live && msg.Offset >= readingOffsets.end
+						if live || msg.Offset <= readingOffsets.end {
+							startedMsg.Scanned.Add(1)
+						}
 
 						var headers []Header
 						for _, h := range msg.Headers {
@@ -657,6 +682,7 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 								case <-ctx.Done():
 								}
 							}
+							stopScan()
 							return
 						}
 
@@ -678,6 +704,7 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 	if emptyTopic {
 		// checked before cancelling, which cancels ctx too
 		cancelled := ctx.Err() != nil
+		stopScan()
 		cancelFunc()
 		if !cancelled {
 			startedMsg.EmptyTopic <- true
@@ -687,6 +714,7 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 
 	go func() {
 		wg.Wait()
+		stopScan()
 		time.Sleep(50 * time.Millisecond)
 		startedMsg.shutdown()
 	}()
@@ -738,6 +766,13 @@ func (ka *SaramaKafkaAdmin) determineReadingOffsets(
 		return readingOffsets{
 			start: offsets.end,
 			end:   -1,
+		}
+	}
+
+	if rd.Limit == Unlimited {
+		return readingOffsets{
+			start: offsets.start,
+			end:   offsets.newest(),
 		}
 	}
 

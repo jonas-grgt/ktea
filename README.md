@@ -319,6 +319,13 @@ recordsPreview:
     position: bottom  # right (default) or bottom
 ```
 
+### Searching a whole topic
+
+The records page reads at most as many records as the limit (50, 500 or 5000) and searches within those.
+With the limit **Unlimited** (in the advanced search), it reads forward to the end of the selected partitions and
+keeps only the matching records, at most 5000. It starts from the beginning or from a date, not from the most
+recent record. The number of records scanned is shown while it reads, and `F2` stops it.
+
 ### Producing records
 
 `C-p` opens the form to produce a record to a topic, on the topics page, on the records page of a topic and on

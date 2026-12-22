@@ -19,6 +19,7 @@ import (
 	"ktea/ui/tabs"
 	"sort"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"charm.land/bubbles/v2/table"
@@ -49,7 +50,9 @@ type Model struct {
 	// readStarted is false while the page waits for a search to be submitted
 	readStarted bool
 	// source identifies the current consumption, see isStale
-	source  chan kadmin.ConsumerRecord
+	source chan kadmin.ConsumerRecord
+	// scanned counts the records read by the current consumption
+	scanned *atomic.Int64
 	goToTop bool
 	// selected is the record selected by the user, nil until the cursor is moved
 	selected *rowKey
@@ -94,7 +97,7 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	} else if m.noRecordsFound {
 		m.previewVisible = false
 		views = append(views, styles.CenterText(ktx.WindowWidth, ktx.AvailableHeight).
-			Render("👀 No records found for the given criteria\n\n"+searchedRange(m.readDetails)))
+			Render("👀 No records found for the given criteria\n\n"+searchedRange(m.readDetails, m.scannedCount())))
 	} else {
 		m.preview.filter = m.readDetails.Filter
 		// preview the selected record on the right or at the bottom when there is enough space
@@ -285,6 +288,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		m.consuming = false
 	case *kadmin.ReadingStartedMsg:
 		m.source = msg.Source()
+		m.scanned = msg.Scanned
 		m.consuming = true
 		cmds = append(cmds, msg.AwaitRecord)
 	case kadmin.ConsumptionEndedMsg:
@@ -523,8 +527,30 @@ func (m *Model) withCopyShortcut(shortcuts []statusbar.Shortcut) []statusbar.Sho
 	return append(shortcuts[:1:1], append(extra, shortcuts[1:]...)...)
 }
 
+func (m *Model) scannedCount() int64 {
+	if m.scanned == nil {
+		return 0
+	}
+	return m.scanned.Load()
+}
+
 // searchedRange describes which records a search read, so it is clear where it started.
-func searchedRange(details kadmin.ReadDetails) string {
+func searchedRange(details kadmin.ReadDetails, scanned int64) string {
+	if details.Limit == kadmin.Unlimited {
+		from := "starting from the oldest offset"
+		switch details.StartPoint {
+		case kadmin.Beginning:
+		case kadmin.Today:
+			from = "since today"
+		case kadmin.Yesterday:
+			from = "since yesterday"
+		case kadmin.Last7Days:
+			from = "since a week ago"
+		default:
+			from = "since " + time.UnixMilli(int64(details.StartPoint)).Format("2006-01-02 15:04:05")
+		}
+		return fmt.Sprintf("Scanned %d records, %s", scanned, from)
+	}
 	switch details.StartPoint {
 	case kadmin.Beginning:
 		return fmt.Sprintf("Searched the first %d records, starting from the oldest offset", details.Limit)
@@ -580,7 +606,15 @@ func New(
 	m.border = border.New(
 		border.WithInnerPaddingTop(),
 		border.WithTitleFn(func() string {
-			title := border.KeyValueTitle("Records", fmt.Sprintf(" %d", len(m.rows)), true)
+			count := fmt.Sprintf(" %d", len(m.rows))
+			unlimited := m.readDetails.Limit == kadmin.Unlimited
+			if unlimited && len(m.rows) >= kadmin.MaxMatches {
+				count += " (max)"
+			}
+			title := border.KeyValueTitle("Records", count, true)
+			if unlimited {
+				title += border.KeyValueTitle("Scanned", fmt.Sprintf(" %d", m.scannedCount()), true)
+			}
 			// without the preview the copy status is shown here
 			if !m.previewVisible {
 				title += m.preview.copyStatusOf(m.selectedRecord())
@@ -605,6 +639,7 @@ func (m *Model) startReading(details kadmin.ReadDetails) tea.Cmd {
 	m.readStarted = true
 	m.decodedVersion = m.protoDecoders.Version()
 	m.source = nil
+	m.scanned = nil
 	m.selected = nil
 	m.records = nil
 	m.rows = nil

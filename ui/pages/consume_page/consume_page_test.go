@@ -180,7 +180,7 @@ func TestConsumptionPage(t *testing.T) {
 			kadmin.Live:                         "Searched the records published while consuming live",
 			kadmin.StartPoint(since.UnixMilli()): "Searched the 100 most recent records since 2026-12-01 08:30:00",
 		} {
-			assert.Equal(t, expected, searchedRange(kadmin.ReadDetails{StartPoint: sp, Limit: 100}))
+			assert.Equal(t, expected, searchedRange(kadmin.ReadDetails{StartPoint: sp, Limit: 100}, 0))
 		}
 	})
 

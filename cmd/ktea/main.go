@@ -241,6 +241,15 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.topicsTabCtrl != nil {
 			return m, m.topicsTabCtrl.Update(msg)
 		}
+	// reading records continues while another tab is viewed
+	case kadmin.ConsumerRecordReceived,
+		kadmin.ConsumptionEndedMsg,
+		kadmin.EmptyTopicMsg,
+		kadmin.NoRecordsFound,
+		kadmin.ReadingErrorMsg:
+		if m.topicsTabCtrl != nil && m.tabCtrl != m.topicsTabCtrl {
+			return m, m.topicsTabCtrl.ReadInBackground(msg)
+		}
 	case kadmin.ConsumerGroupsListedMsg,
 		kadmin.ConsumerGroupListingStartedMsg,
 		kadmin.ConsumerGroupListingErrorMsg:
