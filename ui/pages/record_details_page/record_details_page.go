@@ -26,6 +26,7 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/dustin/go-humanize"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -532,7 +533,8 @@ func (m *Model) MarkMatches(filter *kadmin.Filter) {
 
 // metaInfo describes the record, key is its key as it is shown.
 func metaInfo(record *kadmin.ConsumerRecord, key string) string {
-	info := fmt.Sprintf("key: %s\ntimestamp: %s", key, record.Timestamp.Format(time.UnixDate))
+	info := fmt.Sprintf("key: %s\ntimestamp: %s\nsize: %s bytes",
+		key, record.Timestamp.Format(time.UnixDate), humanize.Comma(int64(record.Size())))
 	switch record.Payload.MessageType {
 	case "":
 	case serdes.RawMessageType:
