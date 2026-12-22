@@ -6,6 +6,8 @@ import (
 	"ktea/keymap"
 	"ktea/styles"
 	"ktea/ui/components/statusbar"
+	"ktea/ui/mouse"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +35,18 @@ var (
 	searchSubmit      = keymap.Define("search.submit", "search", "enter")
 	searchNextField   = keymap.Define("search.next_field", "search", "tab")
 )
+
+// searchTabKeys jump to a tab of the search modal, in the order of the tabs. All but the first
+// expand a collapsed modal.
+var searchTabKeys = []keymap.Action{
+	keymap.Define("search.tab_key_or_value", "search", "f2"),
+	keymap.Define("search.tab_key", "search", "f3"),
+	keymap.Define("search.tab_value", "search", "f4"),
+	keymap.Define("search.tab_header", "search", "f5"),
+	keymap.Define("search.tab_start", "search", "f6"),
+	keymap.Define("search.tab_partitions", "search", "f7"),
+	keymap.Define("search.tab_limit", "search", "f8"),
+}
 
 // searchValues holds what the user entered; the huh fields write into it.
 type searchValues struct {
@@ -238,6 +252,11 @@ type searchSubmittedMsg struct {
 type searchClosedMsg struct{}
 
 func (m *searchModal) Update(msg tea.Msg) tea.Cmd {
+	// the form does not take the mouse, only the tab headers are clickable
+	if click, ok := msg.(tea.MouseMsg); ok {
+		return m.clicked(click)
+	}
+
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		m.err = ""
 		switch {
@@ -260,6 +279,12 @@ func (m *searchModal) Update(msg tea.Msg) tea.Cmd {
 				return nil
 			}
 		}
+
+		for i, action := range searchTabKeys {
+			if keymap.Matches(key, action) {
+				return m.selectTab(i)
+			}
+		}
 	}
 
 	form, cmd := m.form.Update(msg)
@@ -267,6 +292,52 @@ func (m *searchModal) Update(msg tea.Msg) tea.Cmd {
 		m.form = f
 	}
 	return cmd
+}
+
+// clicked goes to the tab whose header is left clicked.
+func (m *searchModal) clicked(msg tea.MouseMsg) tea.Cmd {
+	if click, ok := msg.(tea.MouseClickMsg); !ok || click.Button != tea.MouseLeft {
+		return nil
+	}
+	for i := range m.tabs {
+		if mouse.In(tabZoneID(i), msg) {
+			m.err = ""
+			return m.selectTab(i)
+		}
+	}
+	return nil
+}
+
+// selectTab moves the focus to the i-th tab. Like tab and shift+tab it does not leave a field that is invalid.
+func (m *searchModal) selectTab(i int) tea.Cmd {
+	if i >= len(m.tabs) {
+		m.expanded = true
+		m.buildForm()
+	}
+
+	var cmds []tea.Cmd
+	// huh cannot jump, so walk the groups. The start tab has a group per field, walking back into it
+	// arrives at a date, continue to its first field.
+	for active := m.activeTab(); active != i ||
+		(m.tabs[i].name == "Start" && m.form.GetFocusedField() != m.tabs[i].fields[0]); active = m.activeTab() {
+		field := m.form.GetFocusedField()
+		cmds = append(cmds, field.Blur())
+		if active < i {
+			cmds = append(cmds, m.form.NextGroup())
+		} else {
+			cmds = append(cmds, m.form.PrevGroup())
+		}
+		if m.form.GetFocusedField() == field {
+			cmds = append(cmds, field.Focus())
+			break
+		}
+	}
+	return tea.Batch(cmds...)
+}
+
+// tabZoneID identifies the mouse mark of the header of the i-th tab.
+func tabZoneID(i int) string {
+	return "search-tab-" + strconv.Itoa(i)
 }
 
 func (m *searchModal) isLastField() bool {
@@ -372,13 +443,24 @@ func (m *searchModal) View(windowWidth int) string {
 	active := m.activeTab()
 	for i, t := range m.tabs {
 		name := t.name
+		if hint := keymap.Hint(searchTabKeys[i]); hint != "" {
+			name = hint + " " + name
+		}
 		if m.isChanged(t.name) {
 			name += changedMarker
 		}
+		var label string
 		if i == active {
-			header = append(header, styles.Help.Key.Render("["+name+"]"))
+			label = styles.Help.Key.Render("[" + name + "]")
 		} else {
-			header = append(header, styles.Help.Footer.Render(" "+name+" "))
+			label = styles.Help.Footer.Render(" " + name + " ")
+		}
+		label = mouse.Mark(tabZoneID(i), label)
+		// wrap between labels, so a name is not split from its key
+		if last := len(header) - 1; last >= 0 && lg.Width(header[last])+1+lg.Width(label) <= width {
+			header[last] += " " + label
+		} else {
+			header = append(header, label)
 		}
 	}
 
@@ -393,7 +475,7 @@ func (m *searchModal) View(windowWidth int) string {
 	parts := []string{
 		styles.Help.Title.Render("Search " + m.topic.Name),
 		"",
-		lg.NewStyle().Width(width).Render(strings.Join(header, " ")),
+		lg.NewStyle().Width(width).Render(strings.Join(header, "\n")),
 		"",
 		m.form.View(),
 	}
