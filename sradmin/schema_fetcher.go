@@ -154,3 +154,23 @@ func (s *DefaultSrClient) doGetSchemaByGuid(guid string) (Schema, error) {
 	}
 	return schema, nil
 }
+
+// SubjectsOfSchema asks the registry once per ID. A failure is remembered as no subjects, so a
+// registry that cannot answer is not asked again for every record.
+func (s *DefaultSrClient) SubjectsOfSchema(id int) ([]string, error) {
+	s.subjectsMu.Lock()
+	defer s.subjectsMu.Unlock()
+	if subjects, ok := s.subjectsByID[id]; ok {
+		return subjects, nil
+	}
+	pairs, err := s.client.GetSubjectVersionsById(id)
+	var subjects []string
+	for _, pair := range pairs {
+		subjects = append(subjects, pair.Subject)
+	}
+	if s.subjectsByID == nil {
+		s.subjectsByID = map[int][]string{}
+	}
+	s.subjectsByID[id] = subjects
+	return subjects, err
+}

@@ -11,6 +11,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/dustin/go-humanize v1.1.0
 	github.com/google/uuid v1.6.0
+	github.com/itchyny/gojq v0.12.20
 	github.com/linkedin/goavro/v2 v2.15.0
 	github.com/lrstanley/bubblezone/v2 v2.0.1
 	github.com/moby/moby/api v1.57.1
@@ -41,6 +42,7 @@ require (
 	github.com/docker/compose/v5 v5.2.0 // indirect
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/in-toto/attestation v1.2.0 // indirect
+	github.com/itchyny/timefmt-go v0.1.9 // indirect
 	github.com/mdelapenya/tlscert v0.2.0 // indirect
 	github.com/moby/moby/client v0.6.2 // indirect
 	github.com/onsi/gomega v1.38.2 // indirect

@@ -9,6 +9,7 @@ import (
 	"ktea/kontext"
 	"ktea/serdes"
 	"ktea/styles"
+	"ktea/transformation"
 	"ktea/ui"
 	"ktea/ui/clipper"
 	"ktea/ui/components/border"
@@ -25,6 +26,12 @@ import (
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+)
+
+// Actions of the records list for transformed values.
+var (
+	recordsToggleOriginal    = keymap.Define("records.toggle_original", "records", "t")
+	recordsTransformedColumn = keymap.Define("records.transformed_column", "records", "T")
 )
 
 type Model struct {
@@ -65,6 +72,14 @@ type Model struct {
 	// configuration the records were decoded with
 	protoDecoders  *serdes.ProtobufDecoders
 	decodedVersion uint64
+	// transformed caches the cells of the transformed column, for one version of the transformations
+	transformed        map[rowKey]string
+	transformedVersion uint64
+}
+
+// SetTransformer applies the transformations saved for the topic to the records.
+func (m *Model) SetTransformer(transformer *transformation.Transformer, topic string) {
+	m.preview.transformer, m.preview.topic = transformer, topic
 }
 
 // isStale reports whether msg belongs to a consumption that has been replaced
@@ -124,14 +139,32 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 			PCol = int(float64(tableW) * 0.2)
 			oCol = tableW - keyCol - tsCol - PCol - 10
 		}
+		trCol := 0
+		if m.config.TransformedColumn {
+			keyCol, tsCol, PCol, oCol = max(int(float64(tableW)*0.2), 10), 19, 11, 10
+			rest := tableW - keyCol - tsCol - PCol - oCol - 12
+			matchCol = 0
+			if m.showMatchColumn() && rest/2 >= minMatchColumnWidth {
+				matchCol = rest / 2
+				rest -= matchCol + 2
+			}
+			trCol = max(rest, minMatchColumnWidth)
+		}
 		columns := []table.Column{
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Key"), Width: keyCol},
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Timestamp"), Width: tsCol},
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Partition"), Width: PCol},
 			{Title: m.cmdBar.sortByCBar.PrefixSortIcon("Offset"), Width: oCol},
 		}
+		if trCol > 0 {
+			columns = append(columns, table.Column{Title: transformedColumnTitle, Width: trCol})
+		}
 		if matchCol > 0 {
 			columns = append(columns, table.Column{Title: matchColumnTitle, Width: matchCol})
+		}
+		// the table renders its rows when the columns change, rows of a removed column don't fit
+		if len(columns) < len(m.table.Columns()) {
+			m.table.SetRows(m.rows)
 		}
 		m.table.SetColumns(columns)
 		m.table.SetRows(m.rows)
@@ -150,7 +183,7 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 			}
 		}
 		// what matched the search is marked, the selected row after the cursor is known
-		m.table.SetRows(m.displayRows(m.table.Cursor(), matchCol))
+		m.table.SetRows(m.displayRows(m.table.Cursor(), matchCol, trCol))
 		m.table.SetWidth(tableW - 2)
 		m.table.SetHeight(ktx.AvailableTableHeight() - previewH)
 
@@ -259,9 +292,16 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			settings.Hidden = false
 			m.config.SetRecordsPreview(settings)
 			return nil
+		} else if keymap.Matches(msg, recordsToggleOriginal) && m.canChangePreview() {
+			record := m.selectedRecord()
+			m.preview.toggleOriginal(record)
+			return m.preview.request(record)
+		} else if keymap.Matches(msg, recordsTransformedColumn) && m.canChangePreview() {
+			m.config.SetTransformedColumn(!m.config.TransformedColumn)
+			return nil
 		} else if keymap.Matches(msg, keymap.RecordsCopy) && m.canCopy() {
 			record := m.selectedRecord()
-			m.preview.copied(record, m.clipWriter.Write(copyablePayload(record)))
+			m.preview.copied(record, m.clipWriter.Write(m.preview.copyable(record)))
 			return nil
 		} else if keymap.Matches(msg, keymap.RecordsEndConsume) {
 			m.cancelConsumption()
@@ -394,6 +434,7 @@ func (m *Model) redecodeIfDecodersChanged() {
 		records[i] = r.RedecodeProtobuf(m.protoDecoders, m.readDetails.TopicName)
 	}
 	m.records = records
+	m.transformed = nil
 }
 
 func (m *Model) recordForRow(row table.Row) kadmin.ConsumerRecord {
@@ -521,6 +562,22 @@ func (m *Model) withCopyShortcut(shortcuts []statusbar.Shortcut) []statusbar.Sho
 			statusbar.Shortcut{Name: toggle, Keybinding: keymap.Hint(keymap.RecordsTogglePreview)},
 			statusbar.Shortcut{Name: position, Keybinding: keymap.Hint(keymap.RecordsMovePreview)})
 	}
+	if m.canChangePreview() {
+		if m.preview.hasTransformation(m.selectedRecord()) {
+			name := "Show Original"
+			if m.preview.showOriginal {
+				name = "Show Transformed"
+			}
+			extra = append(extra, statusbar.Shortcut{Name: name, Keybinding: keymap.Hint(recordsToggleOriginal)})
+		}
+		column := "Show Transformed Column"
+		if m.config.TransformedColumn {
+			column = "Hide Transformed Column"
+		}
+		if m.config.TransformedColumn || m.preview.hasTransformation(m.selectedRecord()) {
+			extra = append(extra, statusbar.Shortcut{Name: column, Keybinding: keymap.Hint(recordsTransformedColumn)})
+		}
+	}
 	if len(extra) == 0 {
 		return shortcuts
 	}
@@ -644,6 +701,7 @@ func (m *Model) startReading(details kadmin.ReadDetails) tea.Cmd {
 	m.records = nil
 	m.rows = nil
 	m.cells = nil
+	m.transformed = nil
 	m.noRecordsAvailable = false
 	m.noRecordsFound = false
 	m.goToTop = true

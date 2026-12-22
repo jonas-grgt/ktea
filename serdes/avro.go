@@ -23,6 +23,11 @@ type DesData struct {
 	Schema string
 	// MessageType is the fully qualified protobuf message type, empty for other formats.
 	MessageType string
+	// RuleID identifies what decoded the value: the ID of the protobuf rule, or the subject of the
+	// Avro schema. Transformations are kept per RuleID, empty when there is nothing to keep them by.
+	RuleID string
+	// SchemaID is the schema registry ID of an Avro value in the wire format, zero otherwise.
+	SchemaID int
 }
 
 var ErrNoSchemaRegistry = errors.New("no schema registry configured")
@@ -67,7 +72,11 @@ func (d *GoAvroDeserializer) DeserializeRecord(headers []Header, data []byte) (D
 		}
 		return decodeRegistryProtobuf(schema, indexes, message)
 	}
-	return decodeAvro(schema, data[5:])
+	decoded, err := decodeAvro(schema, data[5:])
+	if err == nil {
+		decoded.SchemaID = schemaId
+	}
+	return decoded, err
 }
 
 func (d *GoAvroDeserializer) deserializeWithSchemaIDHeader(header, value []byte) (DesData, error) {

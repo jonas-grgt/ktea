@@ -26,7 +26,15 @@ type matchCells struct {
 
 // displayRows returns the rows to draw: the key cell has what matched marked and,
 // when the match column is shown, a cell with the value match is added.
-func (m *Model) displayRows(cursor, matchWidth int) []table.Row {
+func (m *Model) displayRows(cursor, matchWidth, transformedWidth int) []table.Row {
+	if transformedWidth > 0 {
+		return m.withTransformed(m.matchRows(cursor, matchWidth), cursor, matchWidth, transformedWidth)
+	}
+	return m.matchRows(cursor, matchWidth)
+}
+
+// matchRows are the rows with what matched the search marked.
+func (m *Model) matchRows(cursor, matchWidth int) []table.Row {
 	filter := m.readDetails.Filter
 	withMatch := matchWidth > 0
 	if filter == nil || (!withMatch && filter.Term == "" && filter.KeySearchTerm == "") {

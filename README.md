@@ -328,6 +328,24 @@ With the limit **Unlimited** (in the advanced search), it reads forward to the e
 keeps only the matching records, at most 5000. It starts from the beginning or from a date, not from the most
 recent record. The number of records scanned is shown while it reads, and `F2` stops it.
 
+### Transformations
+
+A transformation turns the decoded value of a record into a different JSON value with a
+[jq](https://jqlang.org/manual/) filter, e.g. to pick out the fields you need. No `jq` binary is needed. It applies to
+all records decoded by the same protobuf rule, or with an Avro schema of the same subject.
+
+- On the details of a record, `e` opens the editor. The result for the shown record is displayed while you type,
+  `ctrl+s` saves and `esc` cancels. Save `.` to remove the transformation.
+- `t` switches between the transformed and the original value, on the records page and on the record details.
+- `T` on the records page adds or removes a column with the transformed value of each record.
+- Search matches the original and the transformed value.
+
+Transformations are saved in `~/.local/share/ktea/transformations/<cluster>/<topic>.json`
+(under `$XDG_DATA_HOME` when set), which keeps the last 10 filters of each; the last one applies.
+
+Protobuf records decoded with the Schema Registry or by a message type named in a header, and Avro records that name
+their schema by GUID in a header, cannot be transformed.
+
 ### Producing records
 
 `C-p` opens the form to produce a record to a topic, on the topics page, on the records page of a topic and on

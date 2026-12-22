@@ -134,6 +134,9 @@ func (m *Model) ToConsumePage(msg tabs.ConsumePageDetails) tea.Cmd {
 		msg.OpenSearch,
 		m,
 	)
+	if page, ok := m.active.(*consume_page.Model); ok {
+		page.SetTransformer(m.ktx.Transformer(), msg.ReadDetails.TopicName)
+	}
 	m.consumptionPage = m.active
 	return cmd
 }

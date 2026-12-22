@@ -82,6 +82,14 @@ type Config struct {
 	DisableMouse bool `yaml:"disableMouse,omitempty"`
 	// HideLogo hides the ASCII logo at the top of the screen, the zero value shows it
 	HideLogo bool `yaml:"hideLogo,omitempty"`
+	// TransformedColumn lists the transformed value of each record in the records table
+	TransformedColumn bool `yaml:"transformedColumn,omitempty"`
+}
+
+// SetTransformedColumn saves whether the records table has a column with the transformed values.
+func (c *Config) SetTransformedColumn(show bool) {
+	c.TransformedColumn = show
+	c.flush()
 }
 
 // PreviewPosition is where the preview is shown relative to the records.

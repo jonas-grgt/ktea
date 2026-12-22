@@ -8,6 +8,7 @@ import (
 	"ktea/kontext"
 	"ktea/serdes"
 	"ktea/styles"
+	"ktea/transformation"
 	"ktea/ui"
 	"ktea/ui/clipper"
 	"ktea/ui/components/border"
@@ -40,6 +41,9 @@ var (
 	detailsToggleSchema = keymap.Define("details.toggle_schema", "details", "tab")
 	detailsNextMatch    = keymap.Define("details.next_match", "details", "m")
 	detailsPrevMatch    = keymap.Define("details.prev_match", "details", "M")
+
+	detailsTransform      = keymap.Define("details.transform", "details", "e")
+	detailsToggleOriginal = keymap.Define("details.toggle_original", "details", "t")
 )
 
 type focus bool
@@ -79,6 +83,13 @@ type Model struct {
 	matchLines    []int
 	matchIdx      int
 	protoDecoders *serdes.ProtobufDecoders
+	// transformed is the value with the transformation applied, empty if there is none
+	transformed string
+	// showOriginal shows the value without the transformation
+	showOriginal bool
+	// transformEditor is open while the transformation is edited
+	transformEditor *transformEditor
+	transformer     *transformation.Transformer
 	// compile compiles .proto files, replaceable for tests
 	compile    serdes.ProtoCompiler
 	protoModal *protoDecoderModal
@@ -123,6 +134,9 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	if m.protoModal != nil {
 		content = ui.Overlay(content, m.protoModal.View(ktx.WindowWidth), ktx.WindowWidth, ktx.AvailableHeight)
 	}
+	if m.transformEditor != nil {
+		content = ui.Overlay(content, m.transformEditor.View(ktx.WindowWidth, ktx.AvailableHeight), ktx.WindowWidth, ktx.AvailableHeight)
+	}
 	return content
 }
 
@@ -137,6 +151,11 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	cmds = append(cmds, cmd)
 
 	switch msg := msg.(type) {
+	case previewDueMsg:
+		if m.transformEditor != nil {
+			m.transformEditor.handlePreviewDue(msg)
+		}
+		return nil
 	case protoDecoderClosedMsg:
 		m.protoModal = nil
 		return tea.Batch(cmds...)
@@ -158,6 +177,18 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		m.redecode()
 		m.notifierCmdbar.Notifier.ShowSuccessMsg("Protobuf decoder removed")
 		return tea.Batch(append(cmds, m.notifierCmdbar.Notifier.AutoHideCmd("record-details-page"))...)
+	}
+
+	// the transformation editor captures all key presses and pastes while open
+	if m.transformEditor != nil {
+		switch msg := msg.(type) {
+		case tea.KeyPressMsg:
+			return m.updateTransformEditor(msg)
+		case tea.PasteMsg:
+			return m.transformEditor.update(msg)
+		default:
+			cmds = append(cmds, m.transformEditor.update(msg))
+		}
 	}
 
 	// the protobuf decoder modal captures all key presses while open
@@ -192,6 +223,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.jumpToMatch(1)
 		case keymap.Matches(msg, detailsPrevMatch):
 			m.jumpToMatch(-1)
+		case keymap.Matches(msg, detailsTransform):
+			m.openTransformEditor()
+		case keymap.Matches(msg, detailsToggleOriginal):
+			m.toggleOriginal()
 		case keymap.Matches(msg, detailsCopy):
 			cmds = m.handleCopy(cmds)
 		case keymap.Matches(msg, detailsToggleSchema):
@@ -445,8 +480,7 @@ func (m *Model) updateMetaInfo() {
 		m.notifierCmdbar.Notifier.ShowError(m.record.Err)
 	} else {
 		m.err = nil
-		m.payload = ui.HighlightValue(ui.PrettyPrintJson(m.record.Payload.Value), m.filter)
-		m.matchLines, m.matchIdx = matchLines(m.payload, m.filter), -1
+		m.refreshTransformation()
 	}
 }
 
@@ -592,6 +626,9 @@ func (m *Model) updatedFocussedArea(msg tea.Msg, cmds []tea.Cmd) []tea.Cmd {
 }
 
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	if m.transformEditor != nil {
+		return m.transformEditor.Shortcuts()
+	}
 	if m.protoModal != nil {
 		return m.protoModal.Shortcuts()
 	}
@@ -625,6 +662,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		})
 	}
 	shortcuts = append(shortcuts, m.recordShortcuts()...)
+	shortcuts = append(shortcuts, m.transformShortcuts()...)
 
 	if m.config.ActiveCluster().HasSchemaRegistry() && m.focus == mainViewFocus {
 		shortcuts = append(shortcuts, statusbar.Shortcut{
@@ -738,10 +776,14 @@ func New(
 		navigator:      navigator,
 		protoDecoders:  ktx.ProtoDecoders(),
 		compile:        serdes.CompileProtoDir,
+		transformer:    ktx.Transformer(),
+	}
+	if err == nil {
+		m.refreshTransformation()
 	}
 	// the payload type changes when navigating records or changing the protobuf decoder
 	m.border = border.New(
 		border.WithTabs(tabs...),
-		border.WithTitleFn(func() string { return "[ " + m.record.PayloadType() + " ]" }))
+		border.WithTitleFn(func() string { return "[ " + m.record.PayloadType() + " ]" + m.transformationMarker() }))
 	return m
 }

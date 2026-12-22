@@ -651,7 +651,7 @@ func (ka *SaramaKafkaAdmin) doReadRecords(
 				desData, protobuf, err = ka.deserialize(msg.Topic, headers, msg.Value)
 
 				if rd.Filter != nil && err == nil {
-					if !rd.Filter.Matches(key, desData.Value, headers) {
+					if !ka.matchesRecord(rd.Filter, msg.Topic, key, desData, headers) {
 						if reachedEnd {
 							return
 						}
@@ -803,6 +803,9 @@ func (ka *SaramaKafkaAdmin) deserialize(
 	}
 	deserializer := serdes.NewAvroDeserializer(ka.sra)
 	data, err = deserializer.DeserializeRecord(serdesHeaders(headers), value)
+	if err == nil && data.SchemaID != 0 {
+		data.RuleID = ka.avroDecoderID(topic, data.SchemaID)
+	}
 	return data, false, err
 }
 

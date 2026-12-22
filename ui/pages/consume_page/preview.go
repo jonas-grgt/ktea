@@ -4,6 +4,7 @@ import (
 	"ktea/config"
 	"ktea/kadmin"
 	"ktea/styles"
+	"ktea/transformation"
 	"ktea/ui"
 	"ktea/ui/components/border"
 	"strings"
@@ -49,6 +50,8 @@ func previewSize(settings config.RecordsPreview, windowWidth, availableHeight in
 
 // recordPreview renders the payload of the selected record. Rendering large payloads takes a while,
 // so it is done in the background while a spinner is shown, and the result is cached.
+//
+// Records with a transformation are shown transformed, unless the user toggles the original.
 type recordPreview struct {
 	border *border.Model
 	record *kadmin.ConsumerRecord
@@ -66,27 +69,27 @@ type recordPreview struct {
 	// copyStatus is shown in the title after copying the record until another record is selected
 	copyStatus    string
 	copyStatusKey previewKey
+
+	// transformer applies the transformations of the topic, nil when there are none
+	transformer  *transformation.Transformer
+	topic        string
+	showOriginal bool
 }
 
 type previewKey struct {
 	partition, offset int64
 	value             string
 	syntax            string
+	// transformed reports whether the transformed value is shown
+	transformed bool
+	// version of the transformations, saving one changes the rendered value
+	version uint64
 }
 
 // previewRenderedMsg is the result of rendering a preview in the background.
 type previewRenderedMsg struct {
 	key      previewKey
 	rendered string
-}
-
-func keyOf(record *kadmin.ConsumerRecord) previewKey {
-	return previewKey{
-		partition: record.Partition,
-		offset:    record.Offset,
-		value:     record.Payload.Value,
-		syntax:    styles.Current.Syntax,
-	}
 }
 
 func newRecordPreview() *recordPreview {
@@ -99,7 +102,15 @@ func newRecordPreview() *recordPreview {
 			if p.record == nil {
 				return border.Title("Preview", false)
 			}
-			return border.Title("Preview · "+p.record.PayloadType()+p.copyStatusOf(p.record), false)
+			title := "Preview · " + p.record.PayloadType()
+			if p.hasTransformation(p.record) {
+				if p.showOriginal {
+					title += " · original"
+				} else {
+					title += " · transformed"
+				}
+			}
+			return border.Title(title+p.copyStatusOf(p.record), false)
 		}))
 	p.border.Focused = false
 	return p
@@ -111,12 +122,50 @@ func renderPreview(value string) string {
 	return strings.ReplaceAll(ui.PrettyPrintJsonLines(value, previewMaxLines), "\t", "  ")
 }
 
+// hasTransformation reports whether the decoder of the record has a transformation.
+func (p *recordPreview) hasTransformation(record *kadmin.ConsumerRecord) bool {
+	return p.transformer != nil && record != nil && p.transformer.Has(p.topic, record.Payload.RuleID)
+}
+
+// toggleOriginal switches between the transformed and the original value.
+func (p *recordPreview) toggleOriginal(record *kadmin.ConsumerRecord) {
+	if p.hasTransformation(record) {
+		p.showOriginal = !p.showOriginal
+	}
+}
+
+// displayed is the value shown for the record, the original one when the transformation fails.
+func (p *recordPreview) displayed(record *kadmin.ConsumerRecord, transformed bool) string {
+	if transformed {
+		if out, ok, err := p.transformer.Transform(p.topic, record.Payload.RuleID, record.Payload.Value); err == nil && ok {
+			return out
+		}
+	}
+	return record.Payload.Value
+}
+
+// key identifies the rendered preview of a record.
+func (p *recordPreview) key(record *kadmin.ConsumerRecord) previewKey {
+	var version uint64
+	if p.transformer != nil {
+		version = p.transformer.Version()
+	}
+	return previewKey{
+		partition:   record.Partition,
+		offset:      record.Offset,
+		value:       record.Payload.Value,
+		syntax:      styles.Current.Syntax,
+		transformed: !p.showOriginal && p.hasTransformation(record),
+		version:     version,
+	}
+}
+
 // request starts rendering the record in the background unless it is rendered already.
 func (p *recordPreview) request(record *kadmin.ConsumerRecord) tea.Cmd {
 	if record == nil || record.Err != nil {
 		return nil
 	}
-	key := keyOf(record)
+	key := p.key(record)
 	if _, ok := p.cache[key]; ok {
 		return nil
 	}
@@ -125,9 +174,10 @@ func (p *recordPreview) request(record *kadmin.ConsumerRecord) tea.Cmd {
 	}
 	startSpinner := p.rendering == nil
 	p.rendering = &key
-	value := record.Payload.Value
+	// copied, as the selection can change while rendering
+	rendered := *record
 	render := func() tea.Msg {
-		return previewRenderedMsg{key: key, rendered: renderPreview(value)}
+		return previewRenderedMsg{key: key, rendered: renderPreview(p.displayed(&rendered, key.transformed))}
 	}
 	if startSpinner {
 		return tea.Batch(render, p.spinner.Tick)
@@ -173,7 +223,7 @@ func (p *recordPreview) store(key previewKey, rendered string) {
 
 // copyStatusOf is " · <status>" when the record was copied last, otherwise empty.
 func (p *recordPreview) copyStatusOf(record *kadmin.ConsumerRecord) string {
-	if record == nil || p.copyStatus == "" || p.copyStatusKey != keyOf(record) {
+	if record == nil || p.copyStatus == "" || p.copyStatusKey != p.key(record) {
 		return ""
 	}
 	return " · " + p.copyStatus
@@ -181,7 +231,7 @@ func (p *recordPreview) copyStatusOf(record *kadmin.ConsumerRecord) string {
 
 // copied shows the result of copying the given record in the title.
 func (p *recordPreview) copied(record *kadmin.ConsumerRecord, err error) {
-	p.copyStatusKey = keyOf(record)
+	p.copyStatusKey = p.key(record)
 	if err != nil {
 		p.copyStatus = "copy failed: " + err.Error()
 	} else {
@@ -222,7 +272,7 @@ func (p *recordPreview) View(record *kadmin.ConsumerRecord, width, height int) s
 }
 
 func (p *recordPreview) payload(record *kadmin.ConsumerRecord) string {
-	key := keyOf(record)
+	key := p.key(record)
 	if rendered, ok := p.cache[key]; ok {
 		return ui.HighlightValue(rendered, p.filter)
 	}
@@ -231,12 +281,12 @@ func (p *recordPreview) payload(record *kadmin.ConsumerRecord) string {
 	}
 	// not requested, e.g. the selection changed while rendering the page; rendering only the
 	// visible lines is fast enough to be done right away
-	rendered := renderPreview(record.Payload.Value)
+	rendered := renderPreview(p.displayed(record, key.transformed))
 	p.store(key, rendered)
 	return ui.HighlightValue(rendered, p.filter)
 }
 
-// copyablePayload is the payload as copied to the clipboard, the same as in the record details page.
-func copyablePayload(record *kadmin.ConsumerRecord) string {
-	return ui.FormatPayload(record.Payload.Value)
+// copyable is the value as copied to the clipboard: the one shown, the same as in the record details.
+func (p *recordPreview) copyable(record *kadmin.ConsumerRecord) string {
+	return ui.FormatPayload(p.displayed(record, p.key(record).transformed))
 }
