@@ -411,6 +411,16 @@ type ConsumerRecord struct {
 	protobuf bool
 }
 
+// Size is the number of bytes of the key, value and headers as consumed, without the overhead
+// of the Kafka protocol and regardless of compression.
+func (r *ConsumerRecord) Size() int {
+	size := len(r.Key) + len(r.RawValue)
+	for _, header := range r.Headers {
+		size += len(header.Key) + len(header.Value.data)
+	}
+	return size
+}
+
 // RedecodeProtobuf decodes the record again with the given protobuf decoders, as needed after
 // their configuration changed. Records not handled by the decoders keep their payload, unless
 // they were handled by them before, then they fall back to plain text.

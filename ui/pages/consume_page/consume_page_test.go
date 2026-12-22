@@ -590,6 +590,36 @@ func TestConsumptionPage(t *testing.T) {
 		assert.Less(t, t4Idx, t5Idx)
 	})
 
+	t.Run("Sort by Size compares numbers", func(t *testing.T) {
+		m, _ := New(testConfig(),
+			kadmin.NewMockKadmin(),
+			nil,
+			kadmin.ReadDetails{},
+			&kadmin.ListedTopic{},
+			false,
+			tabs.NewMockTopicsTabNavigator(),
+		)
+		m.Update(kadmin.ConsumerRecordReceived{
+			Records: []kadmin.ConsumerRecord{
+				{Key: "small", Offset: 1, RawValue: make([]byte, 900)},
+				{Key: "large", Offset: 2, RawValue: make([]byte, 12_000)},
+				{Key: "medium", Offset: 3, RawValue: make([]byte, 1_000)},
+			},
+		})
+
+		m.Update(tests.Key(tea.KeyF3))
+		for range 3 {
+			m.Update(tests.Key(tea.KeyRight))
+		}
+		m.Update(tests.Key(tea.KeyEnter))
+		render := ansi.Strip(m.View(tests.NewKontext(), tests.Renderer))
+
+		assert.Contains(t, render, "▼ Size (B)")
+		assert.Contains(t, render, "12,005")
+		assert.Less(t, strings.Index(render, "large"), strings.Index(render, "medium"))
+		assert.Less(t, strings.Index(render, "medium"), strings.Index(render, "small"))
+	})
+
 	t.Run("Sort by Offset", func(t *testing.T) {
 		m, _ := New(testConfig(),
 			kadmin.NewMockKadmin(),
