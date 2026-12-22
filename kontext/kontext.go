@@ -1,9 +1,9 @@
 package kontext
 
 import (
-	"ktea/config"
-	"ktea/serdes"
-	"ktea/transformation"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/transformation"
 )
 
 type ProgramKtx struct {

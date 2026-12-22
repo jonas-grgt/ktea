@@ -2,11 +2,11 @@ package clusters_page
 
 import (
 	tea "charm.land/bubbletea/v2"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/tests"
 	"github.com/stretchr/testify/assert"
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/kontext"
-	"ktea/tests"
 	"testing"
 )
 

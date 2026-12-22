@@ -6,10 +6,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui"
 	"github.com/stretchr/testify/assert"
-	"ktea/styles"
-	"ktea/tests"
-	"ktea/ui"
 )
 
 func submittedForm(t *testing.T) *huh.Form {

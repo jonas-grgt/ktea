@@ -2,7 +2,7 @@ package sradmin
 
 import (
 	"crypto/tls"
-	"ktea/config"
+	"github.com/jonas-grgt/ktea/config"
 	"net/http"
 	"testing"
 )

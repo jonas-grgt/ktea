@@ -1,9 +1,9 @@
 package tests
 
 import (
-	"ktea/config"
-	"ktea/kontext"
-	"ktea/ui"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/ui"
 )
 
 var Kontext = NewKontext()

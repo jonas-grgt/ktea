@@ -1,7 +1,7 @@
 package confirm
 
 import (
-	"ktea/tests"
+	"github.com/jonas-grgt/ktea/tests"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"

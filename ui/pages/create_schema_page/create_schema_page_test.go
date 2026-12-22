@@ -3,10 +3,10 @@ package create_schema_page
 import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jonas-grgt/ktea/sradmin"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"github.com/stretchr/testify/assert"
-	"ktea/sradmin"
-	"ktea/tests"
-	"ktea/ui/tabs"
 	"testing"
 )
 

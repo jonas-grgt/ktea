@@ -9,9 +9,9 @@ import (
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"ktea/keymap"
-	"ktea/styles"
-	"ktea/ui/mouse"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/ui/mouse"
 )
 
 const (

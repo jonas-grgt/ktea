@@ -6,7 +6,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"ktea/ui/mouse"
+	"github.com/jonas-grgt/ktea/ui/mouse"
 )
 
 // Overlay draws modal centered on top of base, within an area of width x height.

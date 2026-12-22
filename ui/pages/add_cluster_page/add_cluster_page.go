@@ -2,12 +2,12 @@
 package add_cluster_page
 
 import (
-	"ktea/kontext"
-	"ktea/styles"
-	"ktea/ui"
-	"ktea/ui/components/border"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/border"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"

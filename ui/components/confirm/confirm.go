@@ -2,9 +2,9 @@
 package confirm
 
 import (
-	"ktea/styles"
-	"ktea/ui"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"

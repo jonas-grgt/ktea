@@ -1,11 +1,11 @@
 package consume_page
 
 import (
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/serdes"
-	"ktea/ui"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"os"
 	"os/exec"
 	"path/filepath"

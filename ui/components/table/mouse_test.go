@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"ktea/tests"
+	"github.com/jonas-grgt/ktea/tests"
 )
 
 // screenTop is the number of lines drawn above the table, as the logo and tabs are in ktea.

@@ -1,7 +1,7 @@
 package record_details_page
 
 import (
-	"ktea/tests"
+	"github.com/jonas-grgt/ktea/tests"
 	"testing"
 
 	"github.com/stretchr/testify/assert"

@@ -1,7 +1,7 @@
 package serdes
 
 import (
-	"ktea/config"
+	"github.com/jonas-grgt/ktea/config"
 	"math"
 	"os/exec"
 	"strings"

@@ -2,13 +2,13 @@ package consume_page
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"ktea/kadmin"
-	"ktea/keymap"
-	"ktea/kontext"
-	"ktea/ui"
-	"ktea/ui/components/cmdbar"
-	"ktea/ui/components/notifier"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/cmdbar"
+	"github.com/jonas-grgt/ktea/ui/components/notifier"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 )
 
 // recordsSort opens the sort bar, it is active next to the keys of the records list.

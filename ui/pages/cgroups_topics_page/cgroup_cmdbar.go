@@ -2,11 +2,11 @@ package cgroups_topics_page
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"ktea/keymap"
-	"ktea/kontext"
-	"ktea/ui"
-	"ktea/ui/components/cmdbar"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/cmdbar"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 )
 
 var actionSearch = keymap.Define("cgroup_offsets.search", "cgroup_offsets", "/")

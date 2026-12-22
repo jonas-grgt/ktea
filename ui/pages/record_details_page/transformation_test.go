@@ -1,13 +1,13 @@
 package record_details_page
 
 import (
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/serdes"
-	"ktea/tests"
-	"ktea/transformation"
-	"ktea/ui/clipper"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/transformation"
+	"github.com/jonas-grgt/ktea/ui/clipper"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"

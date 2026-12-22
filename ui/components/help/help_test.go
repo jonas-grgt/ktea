@@ -1,8 +1,8 @@
 package help_test
 
 import (
-	"ktea/ui/components/help"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/components/help"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"strings"
 	"testing"
 

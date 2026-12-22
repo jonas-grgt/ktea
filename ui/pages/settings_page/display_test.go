@@ -3,9 +3,9 @@ package settings_page
 import (
 	"testing"
 
-	"ktea/config"
-	"ktea/tests"
-	ktable "ktea/ui/components/table"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/tests"
+	ktable "github.com/jonas-grgt/ktea/ui/components/table"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"

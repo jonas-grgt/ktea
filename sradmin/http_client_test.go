@@ -2,7 +2,7 @@ package sradmin
 
 import (
 	"fmt"
-	"ktea/config"
+	"github.com/jonas-grgt/ktea/config"
 	"net"
 	"net/http"
 	"net/http/httptest"

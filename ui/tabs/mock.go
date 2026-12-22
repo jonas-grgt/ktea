@@ -2,8 +2,8 @@ package tabs
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"ktea/kadmin"
-	"ktea/sradmin"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/sradmin"
 )
 
 // Each mock navigator method returns a cmd producing a *CalledMsg,

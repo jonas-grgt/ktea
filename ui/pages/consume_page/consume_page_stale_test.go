@@ -8,10 +8,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 
-	"ktea/kadmin"
-	"ktea/tests"
-	"ktea/ui"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 )
 
 func newStartedMsg() *kadmin.ReadingStartedMsg {

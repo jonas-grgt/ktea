@@ -2,8 +2,8 @@ package sradmin
 
 import (
 	"fmt"
+	"github.com/jonas-grgt/ktea/config"
 	"github.com/stretchr/testify/assert"
-	"ktea/config"
 	"testing"
 )
 

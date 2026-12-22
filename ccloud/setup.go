@@ -1,6 +1,6 @@
 package ccloud
 
-import "ktea/config"
+import "github.com/jonas-grgt/ktea/config"
 
 // Setup is what the user chose for a Confluent Cloud cluster.
 type Setup struct {

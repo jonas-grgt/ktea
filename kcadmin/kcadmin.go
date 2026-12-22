@@ -5,10 +5,10 @@ import (
 	"charm.land/log/v2"
 	"encoding/json"
 	"fmt"
+	"github.com/jonas-grgt/ktea/async"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
 	"io"
-	"ktea/async"
-	"ktea/config"
-	"ktea/kadmin"
 	"net/http"
 )
 

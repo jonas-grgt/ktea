@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"ktea/keymap"
+	"github.com/jonas-grgt/ktea/keymap"
 )
 
 func newTestTable(t *testing.T) table.Model {

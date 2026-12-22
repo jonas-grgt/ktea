@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"ktea/sradmin"
-	"ktea/tests"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/sradmin"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 )
 
 // fakeSrClient returns subject listings whose outcome is set by the test before they are awaited.

@@ -14,7 +14,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/dynamicpb"
 
-	"ktea/sradmin"
+	"github.com/jonas-grgt/ktea/sradmin"
 )
 
 // registrySchemaFile is the name the schema of a record is compiled as.

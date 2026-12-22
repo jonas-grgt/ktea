@@ -1,9 +1,9 @@
 package configs_page
 
 import (
-	"ktea/kadmin"
-	"ktea/styles"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"

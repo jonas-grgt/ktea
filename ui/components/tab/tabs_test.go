@@ -3,8 +3,8 @@ package tab
 import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jonas-grgt/ktea/tests"
 	"github.com/stretchr/testify/assert"
-	"ktea/tests"
 	"testing"
 )
 

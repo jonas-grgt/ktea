@@ -1,6 +1,6 @@
 package kadmin
 
-import "ktea/serdes"
+import "github.com/jonas-grgt/ktea/serdes"
 
 // matchesRecord reports whether the record satisfies the filter, with its original value or with
 // the value transformed by the transformation of the decoder that decoded it.

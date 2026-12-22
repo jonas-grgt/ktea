@@ -3,9 +3,9 @@ package main
 import (
 	"testing"
 
-	"ktea/config"
-	"ktea/kadmin"
-	"ktea/styles"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/styles"
 
 	tea "charm.land/bubbletea/v2"
 

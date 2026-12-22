@@ -2,7 +2,7 @@ package kadmin
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"ktea/async"
+	"github.com/jonas-grgt/ktea/async"
 )
 
 type CGroupLister interface {

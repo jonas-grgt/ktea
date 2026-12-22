@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"encoding/xml"
-	"ktea/serdes"
+	"github.com/jonas-grgt/ktea/serdes"
 	"slices"
 	"strconv"
 	"strings"

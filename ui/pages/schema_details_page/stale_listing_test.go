@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"ktea/sradmin"
-	"ktea/tests"
-	"ktea/ui/clipper"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/sradmin"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/clipper"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 )
 
 type startingSchemaLister struct{}

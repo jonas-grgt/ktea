@@ -2,9 +2,9 @@ package cmdbar
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"ktea/kontext"
-	"ktea/ui"
-	"ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 )
 
 const BorderedPadding = 2

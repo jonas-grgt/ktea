@@ -6,7 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 
-	"ktea/tests"
+	"github.com/jonas-grgt/ktea/tests"
 )
 
 // renderTabs draws the tab bar on the second line of the screen.

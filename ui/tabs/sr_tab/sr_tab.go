@@ -3,15 +3,15 @@ package sr_tab
 import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"ktea/kontext"
-	"ktea/sradmin"
-	"ktea/ui"
-	"ktea/ui/clipper"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/pages"
-	"ktea/ui/pages/create_schema_page"
-	"ktea/ui/pages/schema_details_page"
-	"ktea/ui/pages/subjects_page"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/sradmin"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/clipper"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/pages"
+	"github.com/jonas-grgt/ktea/ui/pages/create_schema_page"
+	"github.com/jonas-grgt/ktea/ui/pages/schema_details_page"
+	"github.com/jonas-grgt/ktea/ui/pages/subjects_page"
 )
 
 type Model struct {

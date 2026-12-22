@@ -3,8 +3,8 @@ package kadmin
 import (
 	"testing"
 
-	"ktea/serdes"
-	"ktea/transformation"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/transformation"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

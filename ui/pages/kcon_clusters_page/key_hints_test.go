@@ -1,11 +1,11 @@
 package kcon_clusters_page
 
 import (
-	"ktea/config"
-	"ktea/keymap"
-	"ktea/tests"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/pages/kcon_page"
+	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/keymap"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/pages/kcon_page"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"

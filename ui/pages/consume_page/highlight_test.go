@@ -1,11 +1,11 @@
 package consume_page
 
 import (
-	"ktea/kadmin"
-	"ktea/serdes"
-	"ktea/styles"
-	"ktea/tests"
-	"ktea/ui/tabs"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/serdes"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"strings"
 	"testing"
 	"time"

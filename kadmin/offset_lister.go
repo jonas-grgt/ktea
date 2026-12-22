@@ -1,7 +1,7 @@
 package kadmin
 
 import (
-	"ktea/async"
+	"github.com/jonas-grgt/ktea/async"
 	"math"
 	"sync"
 

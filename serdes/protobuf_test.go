@@ -2,7 +2,7 @@ package serdes
 
 import (
 	"encoding/json"
-	"ktea/config"
+	"github.com/jonas-grgt/ktea/config"
 	"os"
 	"os/exec"
 	"path/filepath"

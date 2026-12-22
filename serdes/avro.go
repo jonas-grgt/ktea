@@ -11,7 +11,7 @@ import (
 	"github.com/linkedin/goavro/v2"
 	"github.com/pkg/errors"
 
-	"ktea/sradmin"
+	"github.com/jonas-grgt/ktea/sradmin"
 )
 
 type GoAvroDeserializer struct {

@@ -2,12 +2,12 @@ package settings_page
 
 import (
 	"fmt"
-	"ktea/kontext"
-	"ktea/styles"
-	"ktea/ui"
-	"ktea/ui/components/border"
-	"ktea/ui/components/statusbar"
-	ktable "ktea/ui/components/table"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/styles"
+	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/components/border"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	ktable "github.com/jonas-grgt/ktea/ui/components/table"
 
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"

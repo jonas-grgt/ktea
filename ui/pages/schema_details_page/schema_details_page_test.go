@@ -3,13 +3,13 @@ package schema_details_page
 import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/sradmin"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/clipper"
+	"github.com/jonas-grgt/ktea/ui/components/notifier"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"github.com/stretchr/testify/assert"
-	"ktea/kontext"
-	"ktea/sradmin"
-	"ktea/tests"
-	"ktea/ui/clipper"
-	"ktea/ui/components/notifier"
-	"ktea/ui/tabs"
 	"testing"
 )
 

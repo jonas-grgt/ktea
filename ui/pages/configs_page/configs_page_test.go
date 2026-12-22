@@ -5,12 +5,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/tests"
+	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 	"github.com/stretchr/testify/assert"
-	"ktea/kadmin"
-	"ktea/kontext"
-	"ktea/tests"
-	"ktea/ui/components/statusbar"
-	"ktea/ui/tabs"
 	"strings"
 	"testing"
 )
