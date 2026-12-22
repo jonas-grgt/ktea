@@ -26,8 +26,8 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/dustin/go-humanize"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/dustin/go-humanize"
 )
 
 // Actions of the record view.
@@ -278,17 +278,19 @@ func (m *Model) sidebarView(ktx *kontext.ProgramKtx, payloadWidth int, height in
 	headersTableStyle := m.headerStyle()
 	sideBarWidth := ktx.WindowWidth - (payloadWidth + 7)
 
+	metaBlock := lipgloss.NewStyle().Padding(1).Render(m.metaInfo)
+
 	var headerSideBar string
 	if len(m.record.Headers) == 0 {
 		headerSideBar = ui.JoinVertical(
 			lipgloss.Top,
-			lipgloss.NewStyle().Padding(1).Render(m.metaInfo),
+			metaBlock,
 			lipgloss.JoinVertical(lipgloss.Center, lipgloss.NewStyle().Padding(1).Render("No headers present")),
 		)
 	} else {
 		headerValueTableHeight := len(m.record.Headers) + 4
 
-		headerValueVp := viewport.New(viewport.WithWidth(sideBarWidth), viewport.WithHeight(height-headerValueTableHeight-4))
+		headerValueVp := viewport.New(viewport.WithWidth(sideBarWidth), viewport.WithHeight(height-headerValueTableHeight-lipgloss.Height(metaBlock)))
 		m.headerValueVp = &headerValueVp
 		m.headerKeyTable.SetColumns([]table.Column{
 			{"Header Key", sideBarWidth},
@@ -312,7 +314,7 @@ func (m *Model) sidebarView(ktx *kontext.ProgramKtx, payloadWidth int, height in
 
 		headerSideBar = ui.JoinVertical(
 			lipgloss.Top,
-			lipgloss.NewStyle().Padding(1).Render(m.metaInfo),
+			metaBlock,
 			headersTableStyle.Render(lipgloss.JoinVertical(lipgloss.Top, ktable.View(m.headerKeyTable), m.headerValueVp.View())),
 		)
 	}
