@@ -23,6 +23,10 @@ builds:
 archives:
   - formats: tar.gz
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      # winget portable packages can't be installed from a tar.gz
+      - goos: windows
+        formats: zip
 
 brews:
   - name: ktea
@@ -38,6 +42,45 @@ brews:
       name: ktea-brew
       branch: main
       token: "{{ .Env.KTEA_HOMEBREW_TOKEN }}"
+
+scoops:
+  - name: ktea
+    homepage: https://github.com/jonas-grgt/ktea
+    description: Kafka Terminal UI
+    license: Apache-2.0
+    commit_msg_template: "Scoop manifest update for {{ .ProjectName }} version {{ .Tag }}"
+    commit_author:
+      name: jonas-grgt
+      email: jonas.grgt@gmail.com
+    repository:
+      owner: jonas-grgt
+      name: ktea-scoop
+      branch: main
+      token: "{{ .Env.KTEA_WINDOWS_TOKEN }}"
+
+winget:
+  - name: ktea
+    publisher: jonas-grgt
+    publisher_url: https://github.com/jonas-grgt
+    homepage: https://github.com/jonas-grgt/ktea
+    short_description: Kafka Terminal UI
+    license: Apache-2.0
+    release_notes_url: "https://github.com/jonas-grgt/ktea/releases/tag/{{ .Tag }}"
+    commit_msg_template: "New version: {{ .PackageIdentifier }} version {{ .Version }}"
+    commit_author:
+      name: jonas-grgt
+      email: jonas.grgt@gmail.com
+    repository:
+      owner: jonas-grgt
+      name: winget-pkgs
+      branch: "ktea-{{ .Version }}"
+      token: "{{ .Env.KTEA_WINDOWS_TOKEN }}"
+      pull_request:
+        enabled: true
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master
 
 nfpms:
   - file_name_template: '{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}'
