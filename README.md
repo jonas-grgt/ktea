@@ -10,6 +10,8 @@ If you're a **k9s** user, you'll love **ktea**!
 
 ![ktea demo](docs/demo/demo.gif)
 
+![transformations demo](docs/demo/demo-jq.gif)
+
 - *Multi-Cluster Support*: Seamlessly connect to multiple Kafka clusters and switch between them with ease.
 - *Topic Management*: List, create, delete, and modify topics, including partition and offset details.
 - *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
