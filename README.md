@@ -321,7 +321,9 @@ recordsPreview:
 
 ### Searching a whole topic
 
-The records page reads at most as many records as the limit (50, 500 or 5000) and searches within those.
+The limit (**Records to scan**: 50, 500 or 5000) is the number of records read and searched, **not the number of
+matches**: a search with a limit of 500 lists only the matches among 500 records. The records are divided over the
+selected partitions, and when a partition has too few, the others are read further.
 With the limit **Unlimited** (in the advanced search), it reads forward to the end of the selected partitions and
 keeps only the matching records, at most 5000. It starts from the beginning or from a date, not from the most
 recent record. The number of records scanned is shown while it reads, and `F2` stops it.

@@ -2,6 +2,7 @@ package kadmin
 
 import (
 	"context"
+	"fmt"
 	"github.com/IBM/sarama"
 	"github.com/stretchr/testify/assert"
 	"golang.org/x/exp/slices"
@@ -1014,6 +1015,71 @@ func TestReadRecordsLimitAcrossPartitions(t *testing.T) {
 		}
 
 		assert.Equal(t, 500, count, "start point %d", sp)
+	}
+}
+
+func TestReadRecordsFillsTheLimitWithScannedRecords(t *testing.T) {
+	topic := topicName()
+	msg := ka.CreateTopic(TopicCreationDetails{Name: topic, NumPartitions: 2, ReplicationFactor: 1}).(TopicCreationStartedMsg)
+	if _, ok := msg.AwaitCompletion().(TopicCreatedMsg); !ok {
+		t.Fatal("Unable to create topic")
+	}
+	defer ka.DeleteTopic(topic)
+
+	// 10 records in partition 0 and 100 in partition 1
+	for i := 0; i < 110; i++ {
+		partition := 0
+		if i >= 10 {
+			partition = 1
+		}
+		psm := ka.PublishRecord(&ProducerRecord{
+			Topic:     topic,
+			Key:       strconv.Itoa(i),
+			Value:     []byte(strconv.Itoa(i % 2)),
+			Partition: &partition,
+		})
+		select {
+		case err := <-psm.Err:
+			t.Fatal("Unable to publish", err)
+		case <-psm.Published:
+		}
+	}
+
+	for _, sp := range []StartPoint{MostRecent, Beginning} {
+		for _, filter := range []*Filter{nil, {Term: "1"}} {
+			rsm := ka.ReadRecords(context.Background(), ReadDetails{
+				TopicName:       topic,
+				PartitionToRead: []int{0, 1},
+				StartPoint:      sp,
+				Limit:           50,
+				Filter:          filter,
+			}).(*ReadingStartedMsg)
+
+			offsets := map[string]bool{}
+			count := 0
+			timeout := time.After(20 * time.Second)
+		read:
+			for {
+				select {
+				case r, ok := <-rsm.ConsumerRecord:
+					if !ok {
+						break read
+					}
+					count++
+					offsets[fmt.Sprintf("%d/%d", r.Partition, r.Offset)] = true
+				case <-timeout:
+					t.Fatal("timed out reading records")
+				}
+			}
+
+			assert.EqualValues(t, 50, rsm.Scanned.Load(), "start point %d", sp)
+			assert.Len(t, offsets, count, "no record is read twice")
+			if filter == nil {
+				assert.Equal(t, 50, count, "start point %d", sp)
+			} else {
+				assert.Less(t, count, 50, "the limit is not on the matches")
+			}
+		}
 	}
 }
 
