@@ -29,6 +29,7 @@ If you're a **k9s** user, you'll love **ktea**!
   - [Navigation and key bindings](#navigation-and-key-bindings)
   - [Record preview](#record-preview)
   - [Resetting consumer group offsets](#resetting-consumer-group-offsets)
+  - [Monitoring consumer group lag](#monitoring-consumer-group-lag)
   - [Producing records](#producing-records)
   - [Record details](#record-details)
   - [Display settings](#display-settings)
@@ -394,6 +395,33 @@ reported as applied, failed or unknown. Resetting needs the `Read` permission on
 > [!NOTE]
 > Applications that keep their own checkpoints, such as Flink or Spark, or that use manual `assign()`, may ignore or
 > overwrite the reset.
+
+### Monitoring consumer group lag
+
+`w` on a consumer group (**Consumer Groups**) opens a live chart of its lag: the total and a line for each of the 6
+topics with the most lag. On the offsets of a group, `w` charts the lag of the highlighted topic only and `W` charts
+the whole group. `t` hides or shows the total and `F5` polls right away.
+
+The lag keeps being sampled after `esc`: reopen the chart later and the history is there. Groups and topics that are
+monitored are marked with `◉`. `x` on the chart stops monitoring and drops its samples. Monitoring lasts for the
+lifetime of ktea and stops when you switch clusters or quit; every cluster has its own monitors, and at most 10 run at
+the same time.
+
+Each poll costs one offset fetch of the group plus one offset request per broker leading a partition of it. Failed
+polls are shown on the chart and retried with a growing interval, up to a minute.
+
+The interval and the number of samples kept per chart can be set in `config.yaml`:
+
+```yaml
+lagMonitor:
+    interval: 5s     # time between two polls (default 5s, at least 1s)
+    maxPoints: 720   # samples kept per chart, older ones are dropped (default 720, 1 hour at 5s)
+```
+
+> [!NOTE]
+> The lag is the end offset minus the committed offset. On compacted topics and topics written with transactions
+> the offsets have gaps (commit markers, removed records), so the lag can be higher than the number of records left to
+> read. Partitions without a committed offset are left out of the lag and counted separately.
 
 ### Producing records
 
