@@ -122,9 +122,14 @@ func (m *Model) terminalColors() (bg, fg color.Color) {
 }
 
 func (m *Model) View() tea.View {
-	content := m.render()
-	if m.showHelp && m.statusbar != nil {
-		content = m.withHelpModal(content)
+	var content string
+	if m.windowTooSmall() {
+		content = m.tooSmallView()
+	} else {
+		content = m.render()
+		if m.showHelp && m.statusbar != nil {
+			content = m.withHelpModal(content)
+		}
 	}
 	v := tea.NewView(mouse.Scan(content))
 	v.AltScreen = true
@@ -204,6 +209,10 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.quitting = true
 			return m, tea.Quit
 		}
+		// the UI is hidden while the window is too small, so it must not react to keys
+		if m.windowTooSmall() {
+			return m, nil
+		}
 		if keymap.Matches(msg, tab.ActionHelp) {
 			m.showHelp = !m.showHelp && m.statusbar != nil
 			return m, nil
@@ -218,6 +227,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case tea.MouseClickMsg:
+		if m.windowTooSmall() {
+			return m, nil
+		}
 		// a click closes the help modal, wherever it lands
 		if m.showHelp {
 			m.showHelp = false
@@ -228,6 +240,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 	case tea.MouseMsg:
+		if m.windowTooSmall() {
+			return m, nil
+		}
 		// the help modal is drawn over the page
 		if m.showHelp {
 			return m, nil
