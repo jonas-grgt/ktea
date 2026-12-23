@@ -136,6 +136,25 @@ func (m *MockCGroupsTabNavigator) ToCGroupResetPage(group, topic string) tea.Cmd
 	}
 }
 
+type ToCGroupLagPageCalledMsg struct {
+	Group string
+	Topic string
+}
+
+func (m *MockCGroupsTabNavigator) ToCGroupLagPage(group, topic string) tea.Cmd {
+	return func() tea.Msg {
+		return ToCGroupLagPageCalledMsg{Group: group, Topic: topic}
+	}
+}
+
+type BackFromLagPageCalledMsg struct{}
+
+func (m *MockCGroupsTabNavigator) BackFromLagPage() tea.Cmd {
+	return func() tea.Msg {
+		return BackFromLagPageCalledMsg{}
+	}
+}
+
 func (m *MockSrTabNavigator) ToSubjectsPage(refresh bool) tea.Cmd {
 	return func() tea.Msg {
 		return ToSubjectsPageCalledMsg{Refresh: refresh}

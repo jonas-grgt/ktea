@@ -8,6 +8,7 @@ import (
 	"github.com/jonas-grgt/ktea/kcadmin"
 	"github.com/jonas-grgt/ktea/keymap"
 	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/lagmon"
 	"github.com/jonas-grgt/ktea/serdes"
 	"github.com/jonas-grgt/ktea/sradmin"
 	"github.com/jonas-grgt/ktea/styles"
@@ -39,6 +40,9 @@ import (
 )
 
 var version string
+
+// lagStopTimeout is how long the lag monitors get to stop before the connections of their cluster are closed.
+const lagStopTimeout = 2 * time.Second
 
 const (
 	topicsTabLbl    tab.Label = "topics"
@@ -89,6 +93,8 @@ type Model struct {
 	addConfluentCluster bool
 	// logoless hides the ASCII logo at the top of the screen
 	logoless bool
+	// lagMonitors holds the lag monitors of the active cluster, nil until it is connected
+	lagMonitors *lagmon.Registry
 }
 
 // RetryClusterConnectionMsg is an internal Msg
@@ -207,6 +213,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			m.quitting = true
+			m.stopLagMonitors()
 			return m, tea.Quit
 		}
 		// the UI is hidden while the window is too small, so it must not react to keys
@@ -483,10 +490,23 @@ func (m *Model) onWindowSizeUpdated(msg tea.WindowSizeMsg) {
 	m.ktx.AvailableHeight = msg.Height
 }
 
+// stopLagMonitors stops the lag monitors of the active cluster, before its connections are closed.
+func (m *Model) stopLagMonitors() {
+	if m.lagMonitors == nil {
+		return
+	}
+	if !m.lagMonitors.StopAll(lagStopTimeout) {
+		log.Warn("lag monitors did not stop in time")
+	}
+	m.lagMonitors = nil
+}
+
 func (m *Model) boostrapUI(cluster *config.Cluster) tea.Cmd {
 	var cmd tea.Cmd
 	m.statusbar = statusbar.New()
 	m.settingsTabCtrl = nil // bound to the old statusbar
+	// the monitors poll with the connections of the previous cluster, which are closed below
+	m.stopLagMonitors()
 	if err := m.recreateAdminClients(cluster); err != nil {
 		m.tabs = tab.New(clustersTab, settingsTab)
 		m.clustersTabCtrl, cmd = clusters_tab.New(m.ktx, kadmin.CheckKafkaConnectivity, sradmin.CheckSchemaRegistryConn, m.statusbar)
@@ -502,7 +522,12 @@ func (m *Model) boostrapUI(cluster *config.Cluster) tea.Cmd {
 		m.recreateTabs(cluster)
 		m.topicsTabCtrl, cmd = topics_tab.New(m.ktx, m.ka, m.statusbar)
 		cmds = append(cmds, cmd)
-		m.cgroupsTabCtrl, cmd = cgroups_tab.New(m.ka, m.ka, m.ka, m.ka, m.statusbar)
+		lagCfg := m.ktx.Config().LagMonitor
+		m.lagMonitors = lagmon.NewRegistry(cluster.Name, m.ka, lagmon.Options{
+			Interval:  lagCfg.PollInterval(),
+			MaxPoints: lagCfg.Points(),
+		})
+		m.cgroupsTabCtrl, cmd = cgroups_tab.New(m.ka, m.ka, m.ka, m.ka, m.lagMonitors, m.statusbar)
 		cmds = append(cmds, cmd)
 		m.clustersTabCtrl, cmd = clusters_tab.New(m.ktx, kadmin.CheckKafkaConnectivity, sradmin.CheckSchemaRegistryConn, m.statusbar)
 		cmds = append(cmds, cmd)

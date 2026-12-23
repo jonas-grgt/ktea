@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/jonas-grgt/ktea/config"
 	"github.com/jonas-grgt/ktea/kadmin"
+	"github.com/jonas-grgt/ktea/lagmon"
 	"github.com/jonas-grgt/ktea/tests"
 	"github.com/jonas-grgt/ktea/ui"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
@@ -14,6 +15,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 )
+
+func newRegistry() *lagmon.Registry {
+	return lagmon.NewRegistry("cluster", kadmin.NewMockKadmin(), lagmon.Options{})
+}
 
 type MockConsumerGroupOffsetLister struct{}
 
@@ -35,7 +40,7 @@ func (m *MockConsumerGroupDeleter) DeleteCGroup(name string) tea.Msg {
 
 func TestGroupsTab(t *testing.T) {
 	t.Run("List consumer groups", func(t *testing.T) {
-		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, kadmin.NewMockKadmin(), statusbar.New())
+		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, kadmin.NewMockKadmin(), newRegistry(), statusbar.New())
 
 		groupsTab.Update(kadmin.ConsumerGroupsListedMsg{
 			ConsumerGroups: []*kadmin.ConsumerGroup{
@@ -119,7 +124,7 @@ func TestGroupListingReachesGroupsPageWhileOffsetsPageIsActive(t *testing.T) {
 	ktx := tests.NewKontext()
 
 	t.Run("listed groups", func(t *testing.T) {
-		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, kadmin.NewMockKadmin(), statusbar.New())
+		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, kadmin.NewMockKadmin(), newRegistry(), statusbar.New())
 		groupsTab.ToCGroupTopicsPage("some-group")
 
 		groupsTab.Update(kadmin.ConsumerGroupsListedMsg{ConsumerGroups: []*kadmin.ConsumerGroup{{Name: "Group1"}}})
@@ -131,7 +136,7 @@ func TestGroupListingReachesGroupsPageWhileOffsetsPageIsActive(t *testing.T) {
 	})
 
 	t.Run("listing error", func(t *testing.T) {
-		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, kadmin.NewMockKadmin(), statusbar.New())
+		groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, kadmin.NewMockKadmin(), newRegistry(), statusbar.New())
 		groupsTab.ToCGroupTopicsPage("some-group")
 
 		groupsTab.Update(kadmin.ConsumerGroupListingErrorMsg{Err: errors.New("cluster unreachable")})
@@ -153,7 +158,7 @@ func (startingOffsetLister) ListOffsets(string) tea.Msg {
 // Open the offsets of group A, go back while they load and open group B: A's result must not show under B.
 func TestOffsetsOfAnotherGroupAreIgnored(t *testing.T) {
 	ktx := tests.NewKontext()
-	groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, startingOffsetLister{}, kadmin.NewMockKadmin(), statusbar.New())
+	groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, startingOffsetLister{}, kadmin.NewMockKadmin(), newRegistry(), statusbar.New())
 
 	startedA := groupsTab.ToCGroupTopicsPage("group-a")().(kadmin.OffsetListingStartedMsg)
 	groupsTab.Update(startedA)
@@ -190,7 +195,7 @@ func TestResetResultsReachTheResetPage(t *testing.T) {
 	ktx.AvailableHeight = 30
 	resetter := inspectingResetter{kadmin.NewMockKadmin(), make(chan kadmin.GroupInspectedMsg, 1)}
 	bar := statusbar.New()
-	groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, resetter, bar)
+	groupsTab, _ := New(&MockConsumerGroupLister{}, &MockConsumerGroupDeleter{}, &MockConsumerGroupOffsetLister{}, resetter, newRegistry(), bar)
 	var started tea.Msg
 	for _, msg := range tests.ExecuteBatchCmd(groupsTab.ToCGroupResetPage("grp", "")) {
 		if _, ok := msg.(kadmin.GroupInspectionStartedMsg); ok {

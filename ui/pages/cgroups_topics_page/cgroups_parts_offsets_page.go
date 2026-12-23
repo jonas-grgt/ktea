@@ -34,7 +34,12 @@ var (
 	actionRefresh     = keymap.Define("cgroup_offsets.refresh", "cgroup_offsets", "f5")
 	actionSwitchTable = keymap.Define("cgroup_offsets.switch_table", "cgroup_offsets", "tab")
 	actionReset       = keymap.Define("cgroup_offsets.reset", "cgroup_offsets", "ctrl+r")
+	actionTopicLag    = keymap.Define("cgroup_offsets.topic_lag", "cgroup_offsets", "w")
+	actionGroupLag    = keymap.Define("cgroup_offsets.group_lag", "cgroup_offsets", "W")
 )
+
+// monitoredMarker follows the name of a topic whose lag is monitored.
+const monitoredMarker = " ◉"
 
 type tableFocus int
 
@@ -73,6 +78,17 @@ type Model struct {
 	navigator         tabs.CGroupsTabNavigator
 	// group is the state of the group, the zero value until it is listed
 	group kadmin.GroupDescription
+	// monitored reports whether the lag of a topic of the group is monitored
+	monitored func(topic string) bool
+}
+
+type Option func(*Model)
+
+// WithMonitoredTopic marks the topics whose lag is monitored.
+func WithMonitoredTopic(monitored func(topic string) bool) Option {
+	return func(m *Model) {
+		m.monitored = monitored
+	}
 }
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -214,6 +230,17 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			if !m.cmdBar.IsFocussed() {
 				return m.navigator.ToCGroupResetPage(m.groupName, m.highlightedTopic())
 			}
+		case keymap.Matches(msg, actionTopicLag):
+			// typed into the search otherwise
+			if !m.cmdBar.IsFocussed() {
+				if topic := m.highlightedTopic(); topic != "" {
+					return m.navigator.ToCGroupLagPage(m.groupName, topic)
+				}
+			}
+		case keymap.Matches(msg, actionGroupLag):
+			if !m.cmdBar.IsFocussed() {
+				return m.navigator.ToCGroupLagPage(m.groupName, "")
+			}
 		case keymap.Matches(msg, actionRefresh):
 			m.state = stateOffsetsLoading
 			return m.listOffsets()
@@ -342,6 +369,9 @@ func (m *Model) recreateTopicRows() {
 	}
 	m.topicsRows = []table.Row{}
 	for _, topic := range topics {
+		if m.monitored(topic) {
+			topic += monitoredMarker
+		}
 		m.topicsRows = append(m.topicsRows, table.Row{topic})
 	}
 	sort.SliceStable(m.topicsRows, func(i, j int) bool {
@@ -352,12 +382,12 @@ func (m *Model) recreateTopicRows() {
 func (m *Model) selectedRow() string {
 	row := m.topicsTable.SelectedRow()
 	if row != nil {
-		return row[0]
+		return strings.TrimSuffix(row[0], monitoredMarker)
 	}
 	if len(m.topicsRows) == 0 {
 		return ""
 	}
-	return m.topicsRows[0][0]
+	return strings.TrimSuffix(m.topicsRows[0][0], monitoredMarker)
 }
 
 // highlightedTopic is the topic under the cursor, "" when no topic is shown.
@@ -367,8 +397,8 @@ func (m *Model) highlightedTopic() string {
 	}
 	// the table can still hold the rows from before a search
 	topic := m.selectedRow()
-	if !slices.ContainsFunc(m.topicsRows, func(row table.Row) bool { return row[0] == topic }) {
-		return m.topicsRows[0][0]
+	if !slices.ContainsFunc(m.topicsRows, func(row table.Row) bool { return strings.TrimSuffix(row[0], monitoredMarker) == topic }) {
+		return strings.TrimSuffix(m.topicsRows[0][0], monitoredMarker)
 	}
 	return topic
 }
@@ -379,6 +409,8 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{Name: "Search", Keybinding: keymap.Hint(actionSearch)},
 		{Name: "Refresh", Keybinding: keymap.Hint(actionRefresh)},
 		{Name: "Reset Offsets", Keybinding: keymap.Hint(actionReset)},
+		{Name: "Topic Lag Chart", Keybinding: keymap.Hint(actionTopicLag)},
+		{Name: "Group Lag Chart", Keybinding: keymap.Hint(actionGroupLag)},
 	}
 }
 
@@ -386,7 +418,7 @@ func (m *Model) Title() string {
 	return "Consumer Groups / " + m.groupName
 }
 
-func New(lister kadmin.OffsetLister, group string, navigator tabs.CGroupsTabNavigator) (*Model, tea.Cmd) {
+func New(lister kadmin.OffsetLister, group string, navigator tabs.CGroupsTabNavigator, opts ...Option) (*Model, tea.Cmd) {
 	tt := ktable.NewTable(
 		table.WithFocused(true),
 		table.WithStyles(styles.Table.Styles),
@@ -423,6 +455,17 @@ func New(lister kadmin.OffsetLister, group string, navigator tabs.CGroupsTabNavi
 	cmdbar.BindNotificationHandler(
 		notifierCmdBar,
 		func(
+			msg tabs.LagMonitorRefusedMsg,
+			m *notifier.Model,
+		) (bool, tea.Cmd) {
+			m.ShowErrorMsg("Unable to monitor the lag", msg.Err)
+			return true, m.AutoHideCmd("cgroup")
+		},
+	)
+
+	cmdbar.BindNotificationHandler(
+		notifierCmdBar,
+		func(
 			msg kadmin.OffsetListingErrorMsg,
 			m *notifier.Model,
 		) (bool, tea.Cmd) {
@@ -443,6 +486,10 @@ func New(lister kadmin.OffsetLister, group string, navigator tabs.CGroupsTabNavi
 		offsetsTable: ot,
 		state:        stateOffsetsLoading,
 		navigator:    navigator,
+		monitored:    func(string) bool { return false },
+	}
+	for _, opt := range opts {
+		opt(&model)
 	}
 	model.topicsBorder = border.New(
 		border.WithInnerPaddingTop(),
