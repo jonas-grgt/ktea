@@ -313,6 +313,24 @@ func TestStopAllWaitsForThePollers(t *testing.T) {
 	})
 }
 
+// panickingFetcher panics like a fetch on a closed client may do.
+type panickingFetcher struct{}
+
+func (panickingFetcher) FetchLag(context.Context, string, string) (Lag, error) {
+	panic("client is closed")
+}
+
+func TestPanickingFetchIsAFailedPoll(t *testing.T) {
+	r := newTestRegistry(panickingFetcher{}, newClock(), Options{})
+	m, _ := r.Start(r.Key("group", ""))
+
+	s := samplesOf(t, m, 1)
+
+	assert.ErrorContains(t, s[0].Err, "client is closed")
+	assert.Equal(t, 1, m.Status().Failures)
+	assert.True(t, r.StopAll(2*time.Second))
+}
+
 func TestPollNow(t *testing.T) {
 	c := newClock()
 	r := newTestRegistry(&scriptedFetcher{results: []any{int64(1), int64(2)}}, c, Options{})

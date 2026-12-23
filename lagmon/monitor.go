@@ -2,6 +2,7 @@ package lagmon
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 )
@@ -131,6 +132,12 @@ func (m *Monitor) poll(ctx context.Context) (Sample, bool) {
 	}
 	results := make(chan result, 1)
 	go func() {
+		// a fetch abandoned on a cluster switch or quit runs on a closed client, it must not take ktea down
+		defer func() {
+			if p := recover(); p != nil {
+				results <- result{err: fmt.Errorf("fetching the lag failed: %v", p)}
+			}
+		}()
 		lag, err := m.fetcher.FetchLag(ctx, m.key.Group, m.key.Topic)
 		results <- result{lag, err}
 	}()
