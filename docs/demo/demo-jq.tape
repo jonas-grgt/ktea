@@ -4,10 +4,10 @@
 Output docs/demo/demo-jq.gif
 
 Set Shell bash
-Set FontSize 20
+Set FontSize 16
 Set LineHeight 1.2
-Set Width 1920
-Set Height 1080
+Set Width 2560
+Set Height 1440
 Set Padding 24
 Set Framerate 30
 # Night Owl
