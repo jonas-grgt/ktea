@@ -3,6 +3,7 @@ package kadmin
 import (
 	"context"
 	"github.com/jonas-grgt/ktea/config"
+	"github.com/jonas-grgt/ktea/lagmon"
 	"github.com/jonas-grgt/ktea/serdes"
 	"github.com/jonas-grgt/ktea/sradmin"
 
@@ -43,6 +44,10 @@ func (m MockKadmin) PublishBatch(records []*ProducerRecord) error {
 
 func (m MockKadmin) ReadRecords(ctx context.Context, rd ReadDetails) tea.Msg {
 	return ReadingStartedMsg{}
+}
+
+func (m MockKadmin) FetchLag(ctx context.Context, group, topic string) (lagmon.Lag, error) {
+	return lagmon.Lag{}, nil
 }
 
 func (m MockKadmin) ListOffsets(group string) tea.Msg {

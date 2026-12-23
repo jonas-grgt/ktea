@@ -11,6 +11,7 @@ import (
 	"github.com/jonas-grgt/ktea/serdes"
 	"github.com/jonas-grgt/ktea/sradmin"
 	"os"
+	"sync/atomic"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -51,6 +52,8 @@ type SaramaKafkaAdmin struct {
 	protoDecoders *serdes.ProtobufDecoders
 	// transformer applies the transformations saved for decoder rules, nil when none are configured
 	transformer Transformer
+	// lagFetches counts the lag fetches, to look up the partition leaders again now and then
+	lagFetches atomic.Uint64
 }
 
 type ConnCheckStartedMsg struct {

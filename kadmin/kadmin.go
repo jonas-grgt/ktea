@@ -23,6 +23,7 @@ type Kadmin interface {
 	OffsetLister
 	CGroupLister
 	CGroupDeleter
+	LagFetcher
 	OffsetResetter
 	ConfigUpdater
 	TopicConfigLister
