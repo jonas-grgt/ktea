@@ -51,6 +51,18 @@ type CGroupsTabNavigator interface {
 
 	// ToCGroupResetPage opens the reset of the group's offsets, topic is preselected when not "".
 	ToCGroupResetPage(group, topic string) tea.Cmd
+
+	// ToCGroupLagPage opens the lag chart of the group, of only topic when it is not "".
+	ToCGroupLagPage(group, topic string) tea.Cmd
+
+	// BackFromLagPage returns to the page the lag chart was opened from.
+	BackFromLagPage() tea.Cmd
+}
+
+// LagMonitorRefusedMsg reports that the lag chart did not open because its monitor could not be started,
+// e.g. because too many lags are monitored already.
+type LagMonitorRefusedMsg struct {
+	Err error
 }
 
 type SrTabNavigator interface {

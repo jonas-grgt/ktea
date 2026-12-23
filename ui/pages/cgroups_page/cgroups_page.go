@@ -31,7 +31,11 @@ import (
 var (
 	actionView    = keymap.Define("cgroups.view", "cgroups", "enter")
 	actionRefresh = keymap.Define("cgroups.refresh", "cgroups", "f5")
+	actionLag     = keymap.Define("cgroups.lag", "cgroups", "w")
 )
+
+// monitoredMarker follows the name of a group whose lag is monitored.
+const monitoredMarker = " ◉"
 
 const (
 	membersWidth = 9
@@ -48,9 +52,9 @@ const (
 )
 
 type Model struct {
-	lister        kadmin.CGroupLister
+	lister kadmin.CGroupLister
 	// req is the listing the page waits for, the results of older listings are dropped
-	req async.Tracker
+	req           async.Tracker
 	table         table.Model
 	border        *border.Model
 	tcb           *cmdbar.TableCmdsBar
@@ -63,6 +67,17 @@ type Model struct {
 	state         state
 	goToTop       bool
 	navigator     tabs.CGroupsTabNavigator
+	// monitored reports whether the lag of a group is monitored
+	monitored func(group string) bool
+}
+
+type Option func(*Model)
+
+// WithMonitored marks the groups whose lag is monitored.
+func WithMonitored(monitored func(group string) bool) Option {
+	return func(m *Model) {
+		m.monitored = monitored
+	}
 }
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -139,6 +154,11 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			// only accept enter when the table is focussed
 			if !m.tcb.IsFocussed() {
 				return m.viewSelected()
+			}
+		case keymap.Matches(msg, actionLag):
+			// typed into the search otherwise
+			if !m.tcb.IsFocussed() && m.table.SelectedRow() != nil {
+				return m.navigator.ToCGroupLagPage(*m.SelectedCGroup(), "")
 			}
 		case keymap.Matches(msg, actionRefresh):
 			m.groups = nil
@@ -248,10 +268,14 @@ func (m *Model) createRows() []table.Row {
 }
 
 func (m *Model) appendGroupToRows(rows []table.Row, group *kadmin.ConsumerGroup) []table.Row {
+	name := group.Name
+	if m.monitored(group.Name) {
+		name += monitoredMarker
+	}
 	rows = append(
 		rows,
 		table.Row{
-			group.Name,
+			name,
 			strconv.Itoa(len(group.Members)),
 			cmp.Or(group.State, "Unknown"),
 		},
@@ -263,7 +287,7 @@ func (m *Model) SelectedCGroup() *string {
 	selectedRow := m.table.SelectedRow()
 	var selectedTopic string
 	if selectedRow != nil {
-		selectedTopic = selectedRow[0]
+		selectedTopic = strings.TrimSuffix(selectedRow[0], monitoredMarker)
 	}
 	return &selectedTopic
 }
@@ -295,6 +319,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{"Delete", cmdbar.DeleteHint()},
 		{"Sort", cmdbar.SortHint()},
 		{"Refresh", keymap.Hint(actionRefresh)},
+		{"Lag Chart", keymap.Hint(actionLag)},
 	}
 }
 
@@ -306,10 +331,15 @@ func New(
 	lister kadmin.CGroupLister,
 	deleter kadmin.CGroupDeleter,
 	navigator tabs.CGroupsTabNavigator,
+	opts ...Option,
 ) (*Model, tea.Cmd) {
 	m := &Model{}
 	m.lister = lister
 	m.navigator = navigator
+	m.monitored = func(string) bool { return false }
+	for _, opt := range opts {
+		opt(m)
+	}
 
 	// Use ktable.NewDefaultTable() instead of direct initialization
 	t := ktable.NewDefaultTable()
@@ -397,6 +427,17 @@ func New(
 		) (bool, tea.Cmd) {
 			cmd := m.ShowErrorMsg("Failed to load consumer groups", msg.Err)
 			return true, cmd
+		},
+	)
+
+	cmdbar.BindNotificationHandler(
+		notifierCmdBar,
+		func(
+			msg tabs.LagMonitorRefusedMsg,
+			m *notifier.Model,
+		) (bool, tea.Cmd) {
+			m.ShowErrorMsg("Unable to monitor the lag", msg.Err)
+			return true, m.AutoHideCmd("cgroups-page")
 		},
 	)
 
