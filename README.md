@@ -8,9 +8,9 @@ ktea is a tool designed to simplify and accelerate interactions with Kafka clust
 
 If you're a **k9s** user, you'll love **ktea**!
 
-![ktea demo](docs/demo/demo.gif)
+<img src="docs/demo/demo.gif" alt="ktea demo" width="900">
 
-![transformations demo](docs/demo/demo-jq.gif)
+<img src="docs/demo/demo-jq.gif" alt="transformations demo" width="900">
 
 - *Multi-Cluster Support*: Seamlessly connect to multiple Kafka clusters and switch between them with ease.
 - *Topic Management*: List, create, delete, and modify topics, including partition and offset details.

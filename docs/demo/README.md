@@ -20,3 +20,6 @@ nixpkgs when [nix](https://nixos.org) is installed.
 | `config/` | the ktea configuration used for the demo |
 
 The offsets and counts depend on the generated data, so they change slightly with every run.
+
+The tapes record 1920x1080 at 30 fps with the JetBrains Mono font at size 20, which is about 144x39 cells. The record preview needs
+a window of at least 140 columns, so keep that grid when changing the font size or the width.
