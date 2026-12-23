@@ -8,10 +8,15 @@ import (
 )
 
 const footerSeparator = "  "
+const footerPadding = " "
 
 // Footer lays out the shortcuts in one line of the given width. It shows as many shortcuts as fit. When some
 // do not fit, the line ends with helpKey and "all keys", which opens the help listing all of them.
 func Footer(shortcuts []Shortcut, width int, helpKey string) string {
+	return footerPadding + footerLine(shortcuts, width-lg.Width(footerPadding), helpKey)
+}
+
+func footerLine(shortcuts []Shortcut, width int, helpKey string) string {
 	var items []string
 	for _, s := range shortcuts {
 		if s.Keybinding == "" {
