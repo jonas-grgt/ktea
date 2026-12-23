@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -104,4 +105,50 @@ func TestConfigDirHonorsXDGConfigHome(t *testing.T) {
 
 	assert.Equal(t, filepath.Join(dir, "ktea", "config.yaml"), configPath())
 	assert.Equal(t, filepath.Join(dir, "ktea", "themes"), ThemesDir())
+}
+
+func TestLagMonitorIsSaved(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	t.Run("is left out of the file by default", func(t *testing.T) {
+		New(NewDefaultIO()).SetHideLogo(false)
+
+		content, err := os.ReadFile(configPath())
+		require.NoError(t, err)
+		assert.NotContains(t, string(content), "lagMonitor")
+	})
+
+	t.Run("is read back", func(t *testing.T) {
+		require.NoError(t, os.WriteFile(configPath(), []byte("lagMonitor:\n  interval: 10s\n  maxPoints: 360\n"), 0o600))
+
+		cfg := New(NewDefaultIO())
+		assert.Equal(t, LagMonitor{Interval: 10 * time.Second, MaxPoints: 360}, cfg.LagMonitor)
+
+		cfg.SetHideLogo(true)
+		content, err := os.ReadFile(configPath())
+		require.NoError(t, err)
+		assert.Contains(t, string(content), "lagMonitor:\n    interval: 10s\n    maxPoints: 360\n")
+		assert.Equal(t, cfg.LagMonitor, New(NewDefaultIO()).LagMonitor)
+	})
+}
+
+func TestLagMonitorDefaultsAndLimits(t *testing.T) {
+	tests := []struct {
+		name     string
+		given    LagMonitor
+		interval time.Duration
+		points   int
+	}{
+		{"unset takes the defaults", LagMonitor{}, 5 * time.Second, 720},
+		{"negative takes the defaults", LagMonitor{Interval: -time.Second, MaxPoints: -1}, 5 * time.Second, 720},
+		{"kept within limits", LagMonitor{Interval: 30 * time.Second, MaxPoints: 100}, 30 * time.Second, 100},
+		{"below the minimum", LagMonitor{Interval: 10 * time.Millisecond, MaxPoints: 1}, time.Second, 2},
+		{"above the maximum", LagMonitor{MaxPoints: 1_000_000}, 5 * time.Second, 100_000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.interval, tt.given.PollInterval())
+			assert.Equal(t, tt.points, tt.given.Points())
+		})
+	}
 }

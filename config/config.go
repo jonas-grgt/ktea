@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/log/v2"
@@ -84,6 +85,40 @@ type Config struct {
 	HideLogo bool `yaml:"hideLogo,omitempty"`
 	// TransformedColumn lists the transformed value of each record in the records table
 	TransformedColumn bool `yaml:"transformedColumn,omitempty"`
+	// LagMonitor tunes the sampling of the lag of consumer groups, the zero value takes the defaults
+	LagMonitor LagMonitor `yaml:"lagMonitor,omitempty"`
+}
+
+const (
+	DefaultLagInterval  = 5 * time.Second
+	MinLagInterval      = time.Second
+	DefaultLagMaxPoints = 720
+	MinLagMaxPoints     = 2
+	MaxLagMaxPoints     = 100_000
+)
+
+// LagMonitor tunes the sampling of the lag of consumer groups.
+type LagMonitor struct {
+	// Interval is the time between two polls of the lag, e.g. "5s".
+	Interval time.Duration `yaml:"interval,omitempty"`
+	// MaxPoints is the number of samples kept per monitor, older ones are dropped.
+	MaxPoints int `yaml:"maxPoints,omitempty"`
+}
+
+// PollInterval is the interval to poll with: the default when unset, at least MinLagInterval.
+func (l LagMonitor) PollInterval() time.Duration {
+	if l.Interval <= 0 {
+		return DefaultLagInterval
+	}
+	return max(l.Interval, MinLagInterval)
+}
+
+// Points is the number of samples to keep: the default when unset, within MinLagMaxPoints and MaxLagMaxPoints.
+func (l LagMonitor) Points() int {
+	if l.MaxPoints <= 0 {
+		return DefaultLagMaxPoints
+	}
+	return min(max(l.MaxPoints, MinLagMaxPoints), MaxLagMaxPoints)
 }
 
 // SetTransformedColumn saves whether the records table has a column with the transformed values.
