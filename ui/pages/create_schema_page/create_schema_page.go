@@ -25,6 +25,14 @@ const (
 	creating state = 1
 )
 
+// schemaInputChromeHeight is the number of rows the page needs besides the
+// schema textarea: the subject field, titles, validation errors and padding.
+const schemaInputChromeHeight = 9
+
+// formChromeHeight is the number of rows around the form that the form's own
+// viewport must not claim.
+const formChromeHeight = 3
+
 type values struct {
 	subject string
 	schema  string
@@ -48,6 +56,11 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	if m.form == nil {
 		m.form = newForm(m)
 	}
+
+	// the terminal may have been resized since the form was built; resizing
+	// the textarea in place keeps whatever the user already typed
+	m.schemaInput.WithHeight(schemaInputHeight(ktx))
+	m.form.WithHeight(max(ktx.AvailableHeight-formChromeHeight, 1))
 
 	return ui.JoinVertical(
 		lipgloss.Top,
@@ -122,6 +135,10 @@ func (m *Model) Title() string {
 	return "Subjects / Register New"
 }
 
+func schemaInputHeight(ktx *kontext.ProgramKtx) int {
+	return max(ktx.AvailableHeight-schemaInputChromeHeight, 1)
+}
+
 func newForm(model *Model) *huh.Form {
 	model.subject = ""
 	model.schema = ""
@@ -135,7 +152,7 @@ func newForm(model *Model) *huh.Form {
 			}
 			return nil
 		}).
-		WithHeight(model.ktx.AvailableHeight - 9).(*huh.Text)
+		WithHeight(schemaInputHeight(model.ktx)).(*huh.Text)
 	model.schemaInput = schemaInput
 	form := huh.NewForm(huh.NewGroup(
 		huh.NewInput().

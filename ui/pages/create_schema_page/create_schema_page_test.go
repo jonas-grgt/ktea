@@ -7,6 +7,7 @@ import (
 	"github.com/jonas-grgt/ktea/tests"
 	"github.com/jonas-grgt/ktea/ui/tabs"
 	"github.com/stretchr/testify/assert"
+	"strings"
 	"testing"
 )
 
@@ -147,4 +148,24 @@ func TestSchemaFormStaysVisibleWhileSubmitting(t *testing.T) {
 	render := ansi.Strip(page.View(tests.Kontext, tests.Renderer))
 	assert.Contains(t, render, "subject")
 	assert.Contains(t, render, "{\"type\":\"string\"}")
+}
+
+func TestSchemaInputFollowsResize(t *testing.T) {
+	ktx := *tests.Kontext
+	ktx.AvailableHeight = 40
+	page, _ := New(&MockSubjectCreator{}, &ktx, tabs.NewMockSrTabNavigator())
+	page.View(&ktx, tests.Renderer)
+
+	tests.UpdateKeys(page, "subject")
+	cmd := page.Update(tests.Key(tea.KeyEnter))
+	page.Update(cmd())
+	tests.UpdateKeys(page, "{\"type\":\"string\"}")
+
+	small := ansi.Strip(page.View(&ktx, tests.Renderer))
+	ktx.AvailableHeight = 20
+	smaller := ansi.Strip(page.View(&ktx, tests.Renderer))
+
+	assert.Less(t, len(strings.Split(smaller, "\n")), len(strings.Split(small, "\n")))
+	assert.Contains(t, smaller, "subject")
+	assert.Contains(t, smaller, "{\"type\":\"string\"}")
 }
