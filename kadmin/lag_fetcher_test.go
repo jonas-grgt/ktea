@@ -1,7 +1,9 @@
 package kadmin
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"testing"
 
 	"github.com/IBM/sarama"
@@ -68,6 +70,40 @@ func TestComputeLag(t *testing.T) {
 			assert.Equal(t, tt.expected, computeLag(tt.committed, tt.ends, tt.topic))
 		})
 	}
+}
+
+func TestComputeLagUnknownCommittedOffset(t *testing.T) {
+	lag := computeLag(partitionOffsets{"a": {0: 1, 1: unknownOffset}}, partitionOffsets{"a": {0: 3}}, "")
+
+	assert.Equal(t, lagmon.Lag{Total: 2, ByTopic: map[string]int64{"a": 2}, Partial: true}, lag)
+}
+
+// assignment encodes the assignment of a group member the way a consumer sends it.
+func assignment(topic string, partitions ...int32) []byte {
+	var b bytes.Buffer
+	_ = binary.Write(&b, binary.BigEndian, int16(0))
+	_ = binary.Write(&b, binary.BigEndian, int32(1))
+	_ = binary.Write(&b, binary.BigEndian, int16(len(topic)))
+	b.WriteString(topic)
+	_ = binary.Write(&b, binary.BigEndian, int32(len(partitions)))
+	for _, p := range partitions {
+		_ = binary.Write(&b, binary.BigEndian, p)
+	}
+	_ = binary.Write(&b, binary.BigEndian, int32(-1))
+	return b.Bytes()
+}
+
+func TestAddAssigned(t *testing.T) {
+	group := &sarama.GroupDescription{Members: map[string]*sarama.GroupMemberDescription{
+		"m1": {MemberAssignment: assignment("a", 0, 1)},
+		"m2": {MemberAssignment: assignment("b", 0)},
+		"m3": {MemberAssignment: []byte{1}},
+	}}
+	committed := partitionOffsets{"a": {0: 7}}
+
+	addAssigned(committed, group)
+
+	assert.Equal(t, partitionOffsets{"a": {0: 7, 1: uncommittedOffset}, "b": {0: uncommittedOffset}}, committed)
 }
 
 func TestFetchLag(t *testing.T) {
