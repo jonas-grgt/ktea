@@ -5,6 +5,7 @@ import (
 	"github.com/jonas-grgt/ktea/config"
 	"github.com/jonas-grgt/ktea/kadmin"
 	"github.com/jonas-grgt/ktea/kontext"
+	"github.com/jonas-grgt/ktea/lagmon"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -36,11 +37,24 @@ func TestRecreateAdminClients(t *testing.T) {
 
 	assert.NoError(t, m.recreateAdminClients(cluster))
 	assert.NoError(t, m.recreateAdminClients(cluster))
-	assert.True(t, created[0].closed, "previous cluster connection is closed")
+	assert.False(t, created[0].closed, "the previous connection is closed by releaseCluster, once its monitors stopped")
 	assert.False(t, created[1].closed)
 
 	failNext = true
 	assert.Error(t, m.recreateAdminClients(cluster))
 	assert.False(t, created[1].closed, "a failed switch keeps the working connection")
 	assert.Same(t, created[1], m.ka)
+}
+
+func TestReleaseCluster(t *testing.T) {
+	ka := &closeRecordingKadmin{}
+	monitors := lagmon.NewRegistry("c", nil, lagmon.Options{})
+
+	releaseCluster(monitors, ka)
+
+	assert.True(t, ka.closed)
+	_, err := monitors.Start(monitors.Key("g", ""))
+	assert.ErrorIs(t, err, lagmon.ErrStopped, "the monitors are stopped")
+
+	assert.NotPanics(t, func() { releaseCluster(nil, nil) })
 }
