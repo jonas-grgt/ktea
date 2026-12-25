@@ -18,6 +18,9 @@ var Table TableStyle
 // Match styles the part of a record that matched a search.
 var Match lipgloss.Style
 var CmdBar lipgloss.Style
+
+// Diff styles color the lines of a diff, its +/- markers stay so the meaning survives without color.
+var DiffAdded, DiffRemoved, DiffContext, DiffHunk lipgloss.Style
 var Form = lipgloss.NewStyle().
 	PaddingLeft(1).
 	PaddingTop(1)
@@ -183,6 +186,10 @@ func Apply(s Scheme) {
 	Current = s
 	matchBg, matchFg := s.MatchColors()
 	Match = lipgloss.NewStyle().Foreground(matchFg).Background(matchBg).Bold(true)
+	DiffAdded = lipgloss.NewStyle().Foreground(s.Success)
+	DiffRemoved = lipgloss.NewStyle().Foreground(s.Error)
+	DiffContext = lipgloss.NewStyle().Foreground(s.TextMuted)
+	DiffHunk = lipgloss.NewStyle().Foreground(s.Accent)
 	huhStyles = huhTheme(s)
 
 	{

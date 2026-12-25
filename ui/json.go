@@ -48,6 +48,31 @@ func formatPayload(text string) (string, chroma.Lexer) {
 	return text, lexers.Fallback
 }
 
+// FormatSchema normalises a schema so that two versions of it can be compared line by line. A line ending is
+// a newline, a byte order mark and trailing whitespace are dropped and the text ends in one newline. Avro and JSON
+// schemas, which is everything but protobuf, are indented with two spaces: the order of their keys is kept,
+// it is meaningful in an Avro record. A schema that is not JSON is only normalised as text.
+func FormatSchema(text, schemaType string) string {
+	text = strings.TrimPrefix(text, "\xef\xbb\xbf")
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	if !strings.EqualFold(schemaType, "PROTOBUF") {
+		var indented bytes.Buffer
+		if err := json.Indent(&indented, []byte(text), "", "  "); err == nil {
+			text = indented.String()
+		}
+	}
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(line, " \t")
+	}
+	text = strings.TrimRight(strings.Join(lines, "\n"), "\n")
+	if text == "" {
+		return ""
+	}
+	return text + "\n"
+}
+
 func highlight(text string, lexer chroma.Lexer) string {
 	builder := &strings.Builder{}
 	iterator, _ := lexer.Tokenise(nil, text)
