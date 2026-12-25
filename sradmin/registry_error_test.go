@@ -97,6 +97,13 @@ func TestCreateSchemaErrors(t *testing.T) {
 	})
 }
 
+func TestStackTraceIsNotShown(t *testing.T) {
+	err := createFailingWith(t, 404, registryJson,
+		`{"error_code":40401,"message":"Subject 's' not found.\nio.confluent.rest.exceptions.RestNotFoundException: Subject 's' not found.\n\tat io.confluent.Errors"}`)
+
+	assert.Equal(t, "subject not found: Subject 's' not found.", err.Error())
+}
+
 func TestClassifyError(t *testing.T) {
 	t.Run("a deadline is a timeout", func(t *testing.T) {
 		err := classifyError("http://sr", fmt.Errorf("get: %w", context.DeadlineExceeded))

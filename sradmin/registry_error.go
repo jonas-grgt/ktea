@@ -48,7 +48,7 @@ const (
 const (
 	codeSubjectNotFound    = 40401
 	codeVersionNotFound    = 40402
-	codeSubjectConfigGone  = 40408
+	codeSubjectSoftDeleted = 40404
 	codeForbidden          = 40301
 	codeInvalidSchema      = 42201
 	codeOperationNotPermit = 42205
@@ -122,7 +122,7 @@ func kindOf(status, code int) ErrKind {
 	switch {
 	case code == codeSubjectNotFound:
 		return ErrSubjectNotFound
-	case code == codeVersionNotFound:
+	case code == codeVersionNotFound || code == codeSubjectSoftDeleted:
 		return ErrVersionNotFound
 	case status == http.StatusUnauthorized:
 		return ErrAuth
@@ -139,7 +139,9 @@ func kindOf(status, code int) ErrKind {
 }
 
 func newRegistryError(status, code int, message string) *RegistryError {
-	message = truncate(strings.TrimSpace(message))
+	// some registries append the stack trace of the failure to the first line
+	message, _, _ = strings.Cut(strings.TrimSpace(message), "\n")
+	message = truncate(message)
 	return &RegistryError{Kind: kindOf(status, code), Status: status, Code: code, Message: message}
 }
 
