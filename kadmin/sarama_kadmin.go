@@ -140,6 +140,10 @@ func ToSaramaCfg(cluster *config.Cluster) *sarama.Config {
 		cfg.Net.SASL.SCRAMClientGeneratorFunc = func() sarama.SCRAMClient {
 			return &XDGSCRAMClient{HashGeneratorFcn: SHA512}
 		}
+	} else if cluster.SASLConfig.AuthMethod == config.AuthMethodSASLOAuthBearer {
+		cfg.Net.SASL.Enable = true
+		cfg.Net.SASL.Mechanism = sarama.SASLTypeOAuth
+		cfg.Net.SASL.TokenProvider = newClientCredentialsTokenProvider(cluster.SASLConfig)
 	}
 
 	cfg.Net.DialTimeout = 5 * time.Second

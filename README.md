@@ -222,6 +222,19 @@ Set `sasl.authMethod` (with `sasl.username` and `sasl.password` when needed) to 
 | `SASL_PLAINTEXT`    | SASL PLAIN                 |
 | `SASL_SCRAM_SHA256` | SASL SCRAM-SHA-256         |
 | `SASL_SCRAM_SHA512` | SASL SCRAM-SHA-512         |
+| `SASL_OAUTHBEARER`  | SASL OAUTHBEARER           |
+
+`SASL_OAUTHBEARER` fetches tokens from an OAuth2/OIDC provider with the client credentials grant. It is configured in
+`config.yaml` only (the add/edit cluster form does not know it yet):
+
+```yaml
+sasl:
+    authMethod: SASL_OAUTHBEARER
+    tokenUrl: https://idp.example.com/oauth2/token
+    clientId: ktea
+    clientSecret: secret
+    scope: kafka # optional
+```
 
 #### TLS
 
@@ -637,6 +650,7 @@ committed offsets etc. All clusters bind port 9092, so only one runs at a time: 
 | `make docker-up` | `docker/docker-compose.yml`       | broker on `localhost:9092`, Schema Registry on `:8081`, Kafka Connect on `:8083` (basic auth `admin` / `secret`) and `:8084` (no auth) with datagen connectors |
 | `make docker-up-ssl` | `docker/docker-compose-ssl.yml`   | a cluster only: PLAINTEXT on `9092`, SSL on `9093`, SASL_SSL on `9094` (users in `docker/cert/server-jaas.conf`), CA in `docker/cert/ca.crt`             |
 | `make docker-up-scram` | `docker/docker-compose-scram.yml` | Redpanda with SASL/SCRAM-SHA-256 (`admin` / `adminadmin`) and its Schema Registry on `:8081`                                                               |
+| `make docker-up-oauthbearer` | `docker/docker-compose-oauthbearer.yml` | Kafka with SASL/OAUTHBEARER on `9092` and a mock OIDC server whose token url is `http://localhost:8090/default/token` (any client id/secret, scope `kafka`) |
 
 Other goals:
 
