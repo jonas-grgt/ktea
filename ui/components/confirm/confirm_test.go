@@ -37,6 +37,23 @@ func TestConfirm(t *testing.T) {
 		assert.Regexp(t, "Delete!\\W+Cancel.", render)
 	})
 
+	t.Run("an action of its own", func(t *testing.T) {
+		m := New()
+		m.OpenWithAction("Register", "this registers the schema", "Register", func() tea.Msg { return deletedMsg{} })
+
+		render := ansi.Strip(m.View("", 80, 20))
+		assert.Regexp(t, "Register!\\W+Cancel.", render)
+		assert.Contains(t, render, "r register")
+
+		m.Update(press('d'))
+		assert.Nil(t, m.Update(press(tea.KeyEnter)), "d is not the key of this action")
+
+		m.OpenWithAction("Register", "this registers the schema", "Register", func() tea.Msg { return deletedMsg{} })
+		m.Update(press('r'))
+		cmd := m.Update(press(tea.KeyEnter))
+		assert.IsType(t, deletedMsg{}, cmd())
+	})
+
 	t.Run("enter without choosing cancels", func(t *testing.T) {
 		m := open()
 

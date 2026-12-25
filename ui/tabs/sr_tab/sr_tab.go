@@ -10,8 +10,10 @@ import (
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"github.com/jonas-grgt/ktea/ui/pages"
 	"github.com/jonas-grgt/ktea/ui/pages/create_schema_page"
+	"github.com/jonas-grgt/ktea/ui/pages/evolve_schema_page"
 	"github.com/jonas-grgt/ktea/ui/pages/schema_details_page"
 	"github.com/jonas-grgt/ktea/ui/pages/subjects_page"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 )
 
 type Model struct {
@@ -22,6 +24,8 @@ type Model struct {
 	subjectsPage      *subjects_page.Model
 	schemaDetailsPage *schema_details_page.Model
 	srClient          sradmin.Client
+	// evolveOrigin is the page the evolve schema page was opened from
+	evolveOrigin pages.Page
 }
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -69,6 +73,23 @@ func (m *Model) ToSchemaDetailsPage(subject sradmin.Subject) tea.Cmd {
 	m.schemaDetailsPage, cmd = schema_details_page.New(m.srClient, m.srClient, subject, clipper.New(), m)
 	m.active = m.schemaDetailsPage
 	return cmd
+}
+
+func (m *Model) ToEvolveSchemaPage(details tabs.EvolveSchemaPageDetails) tea.Cmd {
+	m.evolveOrigin = m.active
+	page, cmd := evolve_schema_page.New(m.srClient, m.ktx, m, details)
+	m.active = page
+	return cmd
+}
+
+func (m *Model) BackFromEvolveSchemaPage() tea.Cmd {
+	if m.evolveOrigin == nil {
+		m.active = m.subjectsPage
+		return nil
+	}
+	m.active = m.evolveOrigin
+	m.evolveOrigin = nil
+	return nil
 }
 
 func New(srClient sradmin.Client, ktx *kontext.ProgramKtx, stsBar *statusbar.Model) (*Model, tea.Cmd) {

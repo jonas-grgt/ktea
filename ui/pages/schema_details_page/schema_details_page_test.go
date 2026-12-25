@@ -374,3 +374,56 @@ func TestSchemaDetailsPage(t *testing.T) {
 
 	})
 }
+
+func TestEvolveFromSchemaDetailsPage(t *testing.T) {
+	listed := func(schemas ...sradmin.Schema) *Model {
+		page, _ := New(&MockSchemaLister{}, &MockSchemaDeleter{}, sradmin.Subject{
+			Name: "orders-value", Versions: []int{1, 2}, Compatibility: "BACKWARD",
+		}, clipper.NewMock(), tabs.NewMockSrTabNavigator())
+		page.Update(sradmin.SchemasListed{Schemas: schemas})
+		page.View(tests.NewKontext(), tests.Renderer)
+		return page
+	}
+
+	t.Run("e opens the evolve page with the latest version", func(t *testing.T) {
+		page := listed(
+			sradmin.Schema{Id: "2", Value: `{"type":"int"}`, Version: 2, Type: "AVRO"},
+			sradmin.Schema{Id: "1", Value: `{"type":"string"}`, Version: 1, Type: "AVRO"},
+		)
+		// an older version is selected
+		page.Update(tests.Key(tea.KeyLeft))
+		page.Update(tests.Key(tea.KeyEnter))
+
+		msgs := tests.ExecuteBatchCmd(page.Update(tests.Key('e')))
+
+		assert.Equal(t, []tea.Msg{tabs.ToEvolveSchemaPageCalledMsg{Details: tabs.EvolveSchemaPageDetails{
+			Subject: sradmin.Subject{Name: "orders-value", Versions: []int{1, 2}, Compatibility: "BACKWARD"},
+			Schema:  "{\n  \"type\": \"int\"\n}\n",
+			Type:    "AVRO",
+		}}}, msgs)
+	})
+
+	t.Run("e does nothing as long as the schemas are not loaded", func(t *testing.T) {
+		page, _ := New(&MockSchemaLister{}, &MockSchemaDeleter{}, sradmin.Subject{Name: "orders-value"}, clipper.NewMock(), tabs.NewMockSrTabNavigator())
+		page.View(tests.NewKontext(), tests.Renderer)
+
+		assert.Empty(t, tests.ExecuteBatchCmd(page.Update(tests.Key('e'))))
+	})
+
+	t.Run("e does nothing when the latest version could not be fetched", func(t *testing.T) {
+		page := listed(sradmin.Schema{Version: 2, Err: assert.AnError})
+
+		assert.Empty(t, tests.ExecuteBatchCmd(page.Update(tests.Key('e'))))
+	})
+
+	t.Run("evolve is a shortcut", func(t *testing.T) {
+		page := listed(sradmin.Schema{Id: "1", Value: `{"type":"string"}`, Version: 1})
+
+		var names []string
+		for _, s := range page.Shortcuts() {
+			names = append(names, s.Name+" "+s.Keybinding)
+		}
+
+		assert.Contains(t, names, "Evolve e")
+	})
+}

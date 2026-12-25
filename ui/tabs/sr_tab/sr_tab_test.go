@@ -12,6 +12,7 @@ import (
 	"github.com/jonas-grgt/ktea/sradmin"
 	"github.com/jonas-grgt/ktea/tests"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 )
 
 func TestSubjectListingReachesSubjectsPageWhileAnotherPageIsActive(t *testing.T) {
@@ -65,4 +66,23 @@ func TestSchemasOfAnotherSubjectAreIgnored(t *testing.T) {
 
 	m.Update(startedB.AwaitCompletion())
 	assert.Contains(t, ansi.Strip(m.View(ktx, tests.Renderer)), "subject-b")
+}
+
+func TestEvolveSchemaPageReturnsToItsOrigin(t *testing.T) {
+	ktx := tests.NewKontext()
+	m, _ := New(schemaListingSrClient{sradmin.NewMock()}, ktx, statusbar.New())
+	started := m.ToSchemaDetailsPage(sradmin.Subject{Name: "subject-a", Versions: []int{1}})().(sradmin.SchemaListingStarted)
+	m.Update(started)
+	m.Update(started.AwaitCompletion())
+	origin := m.active
+
+	m.ToEvolveSchemaPage(tabs.EvolveSchemaPageDetails{Subject: sradmin.Subject{Name: "subject-a"}, Schema: "{}"})
+
+	assert.NotSame(t, origin, m.active)
+	assert.Equal(t, "Subjects / subject-a / Evolve", m.active.Title())
+
+	m.BackFromEvolveSchemaPage()
+
+	assert.Same(t, origin, m.active, "the page is as it was left")
+	assert.Contains(t, ansi.Strip(m.View(ktx, tests.Renderer)), "subject-a")
 }
