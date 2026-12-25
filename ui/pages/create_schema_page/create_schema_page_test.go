@@ -2,6 +2,7 @@ package create_schema_page
 
 import (
 	tea "charm.land/bubbletea/v2"
+	"errors"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/jonas-grgt/ktea/sradmin"
 	"github.com/jonas-grgt/ktea/tests"
@@ -128,6 +129,44 @@ func TestCreateSubjectsPage(t *testing.T) {
 		render := ansi.Strip(subjectPage.View(tests.Kontext, tests.Renderer))
 
 		assert.Contains(t, render, "schema cannot be empty")
+	})
+}
+
+func TestInputIsKeptWhenCreationFails(t *testing.T) {
+	// given
+	page, _ := New(&MockSubjectCreator{}, tests.Kontext, tabs.NewMockSrTabNavigator())
+	page.View(tests.Kontext, tests.Renderer)
+	tests.UpdateKeys(page, "subject")
+	cmd := page.Update(tests.Key(tea.KeyEnter))
+	page.Update(cmd())
+	tests.UpdateKeys(page, "{\"type\":\"string\"}")
+	tests.Submit(page)
+
+	// when
+	page.Update(sradmin.SchemaCreationErrMsg{Err: errors.New("invalid schema")})
+
+	// then
+	render := ansi.Strip(page.View(tests.Kontext, tests.Renderer))
+	assert.Contains(t, render, "subject")
+	assert.Contains(t, render, "{\"type\":\"string\"}")
+
+	t.Run("it can be submitted again", func(t *testing.T) {
+		// the form starts at the subject again
+		cmd := page.Update(tests.Key(tea.KeyEnter))
+		page.Update(cmd())
+		msgs := tests.Submit(page)
+
+		assert.Equal(t, []tea.Msg{sradmin.SubjectCreationDetails{
+			Subject: "subject",
+			Schema:  "{\"type\":\"string\"}",
+		}}, msgs)
+	})
+
+	t.Run("it is cleared once a schema is created", func(t *testing.T) {
+		page.Update(sradmin.SchemaCreatedMsg{})
+
+		render := ansi.Strip(page.View(tests.Kontext, tests.Renderer))
+		assert.NotContains(t, render, "{\"type\":\"string\"}")
 	})
 }
 

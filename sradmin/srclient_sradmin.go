@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/jonas-grgt/ktea/config"
 	"github.com/riferrei/srclient"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -69,8 +70,9 @@ func (msg *SchemaCreationStartedMsg) AwaitCompletion() tea.Msg {
 }
 
 func (s *DefaultSrClient) CreateSchema(details SubjectCreationDetails) tea.Msg {
-	createdChan := make(chan bool)
-	errChan := make(chan error)
+	// buffered, so the goroutine ends also when nobody awaits its result
+	createdChan := make(chan bool, 1)
+	errChan := make(chan error, 1)
 
 	go s.doCreateSchema(details, createdChan, errChan)
 
@@ -81,6 +83,11 @@ func (s *DefaultSrClient) CreateSchema(details SubjectCreationDetails) tea.Msg {
 }
 
 func (s *DefaultSrClient) doCreateSchema(details SubjectCreationDetails, createdChan chan bool, errChan chan error) {
+	defer func() {
+		if r := recover(); r != nil {
+			errChan <- recovered(r)
+		}
+	}()
 	maybeIntroduceLatency()
 	schemaType := srclient.Avro
 	if details.Type == SchemaTypeProtobuf {
@@ -88,7 +95,7 @@ func (s *DefaultSrClient) doCreateSchema(details SubjectCreationDetails, created
 	}
 	_, err := s.client.CreateSchema(details.Subject, details.Schema, schemaType)
 	if err != nil {
-		errChan <- err
+		errChan <- classifyError(s.url, err)
 		return
 	}
 	createdChan <- true
@@ -132,6 +139,11 @@ func createHttpClient(registry *config.SchemaRegistryConfig) *http.Client {
 		// idle for reuse instead of reconnecting for every request.
 		MaxConnsPerHost:     maxConnsPerRegistry,
 		MaxIdleConnsPerHost: maxConnsPerRegistry,
+		// The http client has no timeout: that would include the time a request waits for one
+		// of the capped connections. These bound what happens once it has one.
+		DialContext:           (&net.Dialer{Timeout: requestTimeout}).DialContext,
+		TLSHandshakeTimeout:   requestTimeout,
+		ResponseHeaderTimeout: requestTimeout,
 	}
 
 	client := &http.Client{

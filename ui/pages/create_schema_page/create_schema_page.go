@@ -107,8 +107,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	case sradmin.SchemaCreatedMsg:
 		m.createdAtLeastOneSchema = true
 		m.state = entering
+		m.values = values{}
 		m.form = nil
 	case sradmin.SchemaCreationErrMsg:
+		// the form is rebuilt with what was typed, so a rejected schema can be fixed
 		m.state = entering
 		m.form = nil
 	case sradmin.SchemaCreationStartedMsg:
@@ -139,9 +141,8 @@ func schemaInputHeight(ktx *kontext.ProgramKtx) int {
 	return max(ktx.AvailableHeight-schemaInputChromeHeight, 1)
 }
 
+// newForm builds a form holding the values of the model.
 func newForm(model *Model) *huh.Form {
-	model.subject = ""
-	model.schema = ""
 	schemaInput := huh.NewText().
 		Value(&model.values.schema).
 		Title("Schema").
