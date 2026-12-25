@@ -461,12 +461,6 @@ func (m *Model) recreateAdminClients(cluster *config.Cluster) error {
 	if err != nil {
 		return err
 	}
-	// the previous cluster's connections would otherwise stay open
-	if m.ka != nil {
-		if err := m.ka.Close(); err != nil {
-			log.Error("Unable to close previous cluster connection", "err", err)
-		}
-	}
 	m.ka = ka
 
 	protoDecoders := serdes.NewProtobufDecoders(cluster.Protobuf)
@@ -501,13 +495,29 @@ func (m *Model) stopLagMonitors() {
 	m.lagMonitors = nil
 }
 
+// releaseCluster stops the lag monitors of a previous cluster and then closes its connections.
+// It blocks up to lagStopTimeout, so it must not run in the update loop.
+func releaseCluster(monitors *lagmon.Registry, ka kadmin.Kadmin) {
+	if monitors != nil && !monitors.StopAll(lagStopTimeout) {
+		log.Warn("lag monitors did not stop in time")
+	}
+	if ka != nil {
+		if err := ka.Close(); err != nil {
+			log.Error("Unable to close previous cluster connection", "err", err)
+		}
+	}
+}
+
 func (m *Model) boostrapUI(cluster *config.Cluster) tea.Cmd {
 	var cmd tea.Cmd
 	m.statusbar = statusbar.New()
 	m.settingsTabCtrl = nil // bound to the old statusbar
-	// the monitors poll with the connections of the previous cluster, which are closed below
-	m.stopLagMonitors()
+	// the monitors poll with the connections of the previous cluster, which are closed once they stopped
+	previousKa, previousMonitors := m.ka, m.lagMonitors
+	m.lagMonitors = nil
 	if err := m.recreateAdminClients(cluster); err != nil {
+		// the previous connections stay in use, only its monitors are gone
+		go releaseCluster(previousMonitors, nil)
 		m.tabs = tab.New(clustersTab, settingsTab)
 		m.clustersTabCtrl, cmd = clusters_tab.New(m.ktx, kadmin.CheckKafkaConnectivity, sradmin.CheckSchemaRegistryConn, m.statusbar)
 		m.startupConnErr = true
@@ -518,6 +528,7 @@ func (m *Model) boostrapUI(cluster *config.Cluster) tea.Cmd {
 			}
 		})
 	} else {
+		go releaseCluster(previousMonitors, previousKa)
 		var cmds []tea.Cmd
 		m.recreateTabs(cluster)
 		m.topicsTabCtrl, cmd = topics_tab.New(m.ktx, m.ka, m.statusbar)
