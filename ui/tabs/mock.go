@@ -125,6 +125,12 @@ type ToSchemaDetailsPageCalledMsg struct {
 	Subject sradmin.Subject
 }
 
+type ToEvolveSchemaPageCalledMsg struct {
+	Details EvolveSchemaPageDetails
+}
+
+type BackFromEvolveSchemaPageCalledMsg struct{}
+
 type ToCGroupResetPageCalledMsg struct {
 	Group string
 	Topic string
@@ -170,6 +176,18 @@ func (m *MockSrTabNavigator) ToCreateSubjectPage() tea.Cmd {
 func (m *MockSrTabNavigator) ToSchemaDetailsPage(subject sradmin.Subject) tea.Cmd {
 	return func() tea.Msg {
 		return ToSchemaDetailsPageCalledMsg{Subject: subject}
+	}
+}
+
+func (m *MockSrTabNavigator) ToEvolveSchemaPage(details EvolveSchemaPageDetails) tea.Cmd {
+	return func() tea.Msg {
+		return ToEvolveSchemaPageCalledMsg{Details: details}
+	}
+}
+
+func (m *MockSrTabNavigator) BackFromEvolveSchemaPage() tea.Cmd {
+	return func() tea.Msg {
+		return BackFromEvolveSchemaPageCalledMsg{}
 	}
 }
 

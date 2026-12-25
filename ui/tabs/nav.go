@@ -72,6 +72,26 @@ type SrTabNavigator interface {
 	ToCreateSubjectPage() tea.Cmd
 
 	ToSchemaDetailsPage(subject sradmin.Subject) tea.Cmd
+
+	// ToEvolveSchemaPage opens the page that checks a new version of a subject, and registers it.
+	ToEvolveSchemaPage(details EvolveSchemaPageDetails) tea.Cmd
+
+	// BackFromEvolveSchemaPage returns to the page the evolve schema page was opened from, as it was left.
+	BackFromEvolveSchemaPage() tea.Cmd
+}
+
+type EvolveSchemaPageDetails struct {
+	// Subject is the subject to evolve. Its Versions are empty when it is not known which there are,
+	// e.g. when the user typed its name.
+	Subject sradmin.Subject
+	// Schema is the text to start from.
+	Schema string
+	// Type is the schema type of Schema, empty when it is not known.
+	Type string
+	// Check starts checking Schema right away instead of letting the user edit it first.
+	Check bool
+	// FromRegister is set when the page is opened to register what was typed in the register page.
+	FromRegister bool
 }
 
 type ClustersTabNavigator interface {

@@ -2,6 +2,7 @@ package sradmin
 
 import (
 	"github.com/jonas-grgt/ktea/async"
+	"github.com/riferrei/srclient"
 	"strconv"
 	"sync"
 
@@ -80,6 +81,7 @@ func (s *DefaultSrClient) ListVersions(subject string, versions []int) tea.Msg {
 					Id:      strconv.Itoa(schema.ID()),
 					Value:   schema.Schema(),
 					Version: version,
+					Type:    schemaTypeName(schema.SchemaType()),
 				}
 			} else {
 				schemaChan <- Schema{
@@ -98,4 +100,12 @@ func (s *DefaultSrClient) ListVersions(subject string, versions []int) tea.Msg {
 	return SchemaListingStarted{
 		schemaChan: schemaChan, versionCount: len(versions),
 	}
+}
+
+// schemaTypeName is the type of a schema as srclient parsed it, empty when the registry did not say, which means Avro.
+func schemaTypeName(schemaType *srclient.SchemaType) string {
+	if schemaType == nil {
+		return ""
+	}
+	return schemaType.String()
 }

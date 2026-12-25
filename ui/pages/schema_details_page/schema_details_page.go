@@ -27,6 +27,7 @@ var (
 	actionCopy   = keymap.Define("schema_details.copy", "schema_details", "c")
 	actionSelect = keymap.Define("schema_details.select", "schema_details", "enter")
 	actionBack   = keymap.Define("schema_details.back", "schema_details", "esc")
+	actionEvolve = keymap.Define("schema_details.evolve", "schema_details", "e")
 )
 
 type Model struct {
@@ -141,6 +142,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.confirmDelete()
 				return nil
 			}
+		case keymap.Matches(msg, actionEvolve):
+			if m.cmdbar.active == nil && m.schemas != nil {
+				return m.evolve()
+			}
 		case keymap.Matches(msg, actionBack):
 			if m.cmdbar.active != nil {
 				pmsg, _ := m.cmdbar.Update(msg)
@@ -210,6 +215,24 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
+// evolve opens the page to register a new version, starting from the latest one.
+func (m *Model) evolve() tea.Cmd {
+	latest := m.latestSchema()
+	if latest == nil || latest.Err != nil {
+		return nil
+	}
+	subject := m.subject
+	subject.Versions = nil
+	for _, schema := range m.schemas {
+		subject.Versions = append(subject.Versions, schema.Version)
+	}
+	return m.navigator.ToEvolveSchemaPage(tabs.EvolveSchemaPageDetails{
+		Subject: subject,
+		Schema:  ui.FormatSchema(latest.Value, latest.Type),
+		Type:    latest.Type,
+	})
+}
+
 func (m *Model) confirmDelete() {
 	version, err := strconv.Atoi(m.versionChips.SelectedLabel())
 	if err != nil {
@@ -249,6 +272,10 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{
 			Name:       "Copy Schema",
 			Keybinding: keymap.Hint(actionCopy),
+		},
+		{
+			Name:       "Evolve",
+			Keybinding: keymap.Hint(actionEvolve),
 		},
 		{
 			Name:       "Go Back",

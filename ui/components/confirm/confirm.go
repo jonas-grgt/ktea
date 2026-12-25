@@ -2,6 +2,8 @@
 package confirm
 
 import (
+	"strings"
+
 	"github.com/jonas-grgt/ktea/styles"
 	"github.com/jonas-grgt/ktea/ui"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
@@ -21,6 +23,8 @@ type Model struct {
 	message   string
 	onConfirm tea.Cmd
 	choice    *huh.Confirm
+	// action is what confirming does, shown on the button and the key hint
+	action string
 }
 
 func New() *Model {
@@ -30,10 +34,16 @@ func New() *Model {
 // Open shows the popup. onConfirm runs when the user confirms; cancelling runs nothing.
 // Cancel is selected initially, so a stray enter never confirms.
 func (m *Model) Open(title, message string, onConfirm tea.Cmd) {
+	m.OpenWithAction(title, message, "Delete", onConfirm)
+}
+
+// OpenWithAction shows the popup like Open, with a button named after action, e.g. "Discard", for confirming.
+func (m *Model) OpenWithAction(title, message, action string, onConfirm tea.Cmd) {
 	m.title = title
 	m.message = message
 	m.onConfirm = onConfirm
-	m.choice = newChoice()
+	m.action = action
+	m.choice = newChoice(action)
 }
 
 func (m *Model) IsOpen() bool {
@@ -96,7 +106,7 @@ func (m *Model) View(base string, width, height int) string {
 		"",
 		m.choice.View(),
 		"",
-		styles.Help.Footer.Width(w).Render("d delete · c cancel · enter confirm · esc close"),
+		styles.Help.Footer.Width(w).Render(m.acceptKey()+" "+strings.ToLower(m.action)+" · c cancel · enter confirm · esc close"),
 	))
 	return ui.Overlay(base, modal, width, height)
 }
@@ -105,21 +115,30 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 	return []statusbar.Shortcut{
 		{Name: "Confirm", Keybinding: "enter"},
 		{Name: "Select Cancel", Keybinding: "c"},
-		{Name: "Select Delete", Keybinding: "d"},
+		{Name: "Select " + m.action, Keybinding: m.acceptKey()},
 		{Name: "Close", Keybinding: "esc"},
 	}
 }
 
-func newChoice() *huh.Confirm {
+// acceptKey is the first letter of the action, "c" is for cancelling.
+func acceptKey(action string) string {
+	return strings.ToLower(action[:1])
+}
+
+func (m *Model) acceptKey() string {
+	return acceptKey(m.action)
+}
+
+func newChoice(action string) *huh.Confirm {
 	c := huh.NewConfirm().
 		Inline(true).
-		Affirmative("Delete!").
+		Affirmative(action + "!").
 		Negative("Cancel.").
 		WithButtonAlignment(lg.Left).
 		WithKeyMap(&huh.KeyMap{
 			Confirm: huh.ConfirmKeyMap{
 				Toggle: key.NewBinding(key.WithKeys("h", "l", "right", "left", "tab", "shift+tab")),
-				Accept: key.NewBinding(key.WithKeys("d")),
+				Accept: key.NewBinding(key.WithKeys(acceptKey(action))),
 				Reject: key.NewBinding(key.WithKeys("c")),
 			},
 		}).(*huh.Confirm)
