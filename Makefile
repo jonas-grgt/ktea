@@ -5,9 +5,10 @@ COMPOSE       := docker compose
 DEFAULT_STACK := $(COMPOSE) -p ktea-dev -f docker/docker-compose.yml
 SSL_STACK     := $(COMPOSE) -p ktea-ssl -f docker/docker-compose-ssl.yml
 SCRAM_STACK   := $(COMPOSE) -p ktea-scram -f docker/docker-compose-scram.yml
+OAUTH_STACK   := $(COMPOSE) -p ktea-oauthbearer -f docker/docker-compose-oauthbearer.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help docker-up docker-up-ssl docker-up-scram docker-down clean create-resources gen-data seed logs run run-debug demo
+.PHONY: help docker-up docker-up-ssl docker-up-scram docker-up-oauthbearer docker-down clean create-resources gen-data seed logs run run-debug demo
 
 help: ## List the goals
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -15,27 +16,38 @@ help: ## List the goals
 docker-up: ## Start the default cluster: broker, schema registry, Kafka Connect
 	@$(SSL_STACK) down
 	@$(SCRAM_STACK) down
+	@$(OAUTH_STACK) down
 	$(DEFAULT_STACK) up -d --wait
 
 docker-up-ssl: ## Start the SSL / SASL_SSL cluster (ports 9092, 9093, 9094)
 	@$(DEFAULT_STACK) down
 	@$(SCRAM_STACK) down
+	@$(OAUTH_STACK) down
 	$(SSL_STACK) up -d --wait
 
 docker-up-scram: ## Start Redpanda with SASL/SCRAM (admin / adminadmin)
 	@$(DEFAULT_STACK) down
 	@$(SSL_STACK) down
+	@$(OAUTH_STACK) down
 	$(SCRAM_STACK) up -d --wait
+
+docker-up-oauthbearer: ## Start Kafka with SASL/OAUTHBEARER and a mock OIDC server on :8090
+	@$(DEFAULT_STACK) down
+	@$(SSL_STACK) down
+	@$(SCRAM_STACK) down
+	$(OAUTH_STACK) up -d --wait
 
 docker-down: ## Stop all clusters
 	$(DEFAULT_STACK) down
 	$(SSL_STACK) down
 	$(SCRAM_STACK) down
+	$(OAUTH_STACK) down
 
 clean: ## Stop all clusters and delete their data
 	$(DEFAULT_STACK) down -v
 	$(SSL_STACK) down -v
 	$(SCRAM_STACK) down -v
+	$(OAUTH_STACK) down -v
 
 create-resources: ## Create topics, consumer groups and offsets on the default cluster
 	$(DEFAULT_STACK) --profile kafka-init run --rm kafka-init

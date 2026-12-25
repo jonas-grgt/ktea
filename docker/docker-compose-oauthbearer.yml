@@ -1,0 +1,51 @@
+# Kafka with SASL/OAUTHBEARER, tokens are issued by a mock OIDC server
+#
+# Connection details:
+#   Kafka: localhost:9092 (SASL_PLAINTEXT, OAUTHBEARER)
+#   Token URL: http://localhost:8090/default/token
+#   Client ID / secret: any value, the mock server accepts every client
+#   Scope: kafka
+
+name: ktea-oauthbearer
+
+services:
+  oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    hostname: oidc
+    ports:
+      - "8090:8080"
+    environment:
+      SERVER_PORT: 8080
+
+  broker:
+    image: apache/kafka:3.9.0
+    hostname: broker
+    depends_on:
+      - oidc
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@broker:29093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://broker:29092,CONTROLLER://broker:29093,EXTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:SASL_PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SASL_ENABLED_MECHANISMS: OAUTHBEARER
+      KAFKA_LISTENER_NAME_EXTERNAL_SASL_ENABLED_MECHANISMS: OAUTHBEARER
+      KAFKA_LISTENER_NAME_EXTERNAL_OAUTHBEARER_SASL_JAAS_CONFIG: org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule required;
+      KAFKA_LISTENER_NAME_EXTERNAL_OAUTHBEARER_SASL_SERVER_CALLBACK_HANDLER_CLASS: org.apache.kafka.common.security.oauthbearer.OAuthBearerValidatorCallbackHandler
+      KAFKA_SASL_OAUTHBEARER_JWKS_ENDPOINT_URL: http://oidc:8080/default/jwks
+      # the mock server uses the requested scope as audience
+      KAFKA_SASL_OAUTHBEARER_EXPECTED_AUDIENCE: kafka
+      KAFKA_OPTS: -Dorg.apache.kafka.sasl.oauthbearer.allowed.urls=http://oidc:8080/default/jwks
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server broker:29092 >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 10

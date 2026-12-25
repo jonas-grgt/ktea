@@ -16,12 +16,19 @@ const (
 	AuthMethodSASLPlaintext   AuthMethod = "SASL_PLAINTEXT"
 	AuthMethodSASLSCRAMSHA256 AuthMethod = "SASL_SCRAM_SHA256"
 	AuthMethodSASLSCRAMSHA512 AuthMethod = "SASL_SCRAM_SHA512"
+	AuthMethodSASLOAuthBearer AuthMethod = "SASL_OAUTHBEARER"
 )
 
 type SASLConfig struct {
 	Username   string     `yaml:"username"`
 	Password   string     `yaml:"password"`
 	AuthMethod AuthMethod `yaml:"authMethod"`
+	// TokenURL, ClientID, ClientSecret and Scope are used by SASL_OAUTHBEARER,
+	// which fetches tokens with the OAuth2 client credentials grant
+	TokenURL     string `yaml:"tokenUrl"`
+	ClientID     string `yaml:"clientId"`
+	ClientSecret string `yaml:"clientSecret"`
+	Scope        string `yaml:"scope"`
 }
 
 type SchemaRegistryConfig struct {
