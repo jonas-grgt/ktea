@@ -133,8 +133,10 @@ func TestCreateSubjectsPage(t *testing.T) {
 
 func TestSchemaFormStaysVisibleWhileSubmitting(t *testing.T) {
 	// given
-	page, _ := New(&MockSubjectCreator{}, tests.Kontext, tabs.NewMockSrTabNavigator())
-	page.View(tests.Kontext, tests.Renderer)
+	// the shared kontext is drained by the cmdbar of earlier tests
+	ktx := tests.NewKontext()
+	page, _ := New(&MockSubjectCreator{}, ktx, tabs.NewMockSrTabNavigator())
+	page.View(ktx, tests.Renderer)
 	tests.UpdateKeys(page, "subject")
 	cmd := page.Update(tests.Key(tea.KeyEnter))
 	page.Update(cmd())
@@ -145,13 +147,13 @@ func TestSchemaFormStaysVisibleWhileSubmitting(t *testing.T) {
 	page.Update(sradmin.SchemaCreationStartedMsg{})
 
 	// then
-	render := ansi.Strip(page.View(tests.Kontext, tests.Renderer))
+	render := ansi.Strip(page.View(ktx, tests.Renderer))
 	assert.Contains(t, render, "subject")
 	assert.Contains(t, render, "{\"type\":\"string\"}")
 }
 
 func TestSchemaInputFollowsResize(t *testing.T) {
-	ktx := *tests.Kontext
+	ktx := *ktx
 	ktx.AvailableHeight = 40
 	page, _ := New(&MockSubjectCreator{}, &ktx, tabs.NewMockSrTabNavigator())
 	page.View(&ktx, tests.Renderer)
