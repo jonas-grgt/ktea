@@ -1022,3 +1022,44 @@ func TestStartsWithACheck(t *testing.T) {
 		assert.Equal(t, []tea.Msg{tabs.BackFromEvolveSchemaPageCalledMsg{}}, navigations)
 	})
 }
+
+func TestScrollingThePreview(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"type":"record","name":"R","fields":[`)
+	for i := range 300 {
+		fmt.Fprintf(&b, `{"name":"f%d","type":"string"},`, i)
+	}
+	b.WriteString(`{"name":"last","type":"string"}]}`)
+	page := open(t, newRegistry())
+	page.editor.SetValue(b.String())
+	ctrlS(page)
+	first := screen(page, 100, 24)
+
+	for key, scrolled := range map[tests.AKey]bool{'j': true, tea.KeyDown: true, tea.KeyPgDown: true, 'f': true, 'x': false} {
+		fresh := open(t, newRegistry())
+		fresh.editor.SetValue(b.String())
+		ctrlS(fresh)
+		screen(fresh, 100, 24)
+
+		press(fresh, key)
+
+		assert.Equal(t, scrolled, screen(fresh, 100, 24) != first, "%v", key)
+	}
+
+	t.Run("up undoes down", func(t *testing.T) {
+		press(page, 'j')
+		press(page, 'j')
+		press(page, 'k')
+		press(page, tea.KeyUp)
+
+		assert.Equal(t, first, screen(page, 100, 24))
+	})
+
+	t.Run("page down and up", func(t *testing.T) {
+		press(page, tea.KeyPgDown)
+		assert.NotEqual(t, first, screen(page, 100, 24))
+
+		press(page, tea.KeyPgUp)
+		assert.Equal(t, first, screen(page, 100, 24))
+	})
+}

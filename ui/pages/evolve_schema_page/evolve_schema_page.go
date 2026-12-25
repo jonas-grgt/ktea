@@ -27,13 +27,17 @@ import (
 )
 
 var (
-	actionCheck   = keymap.Define("evolve_schema.check", "evolve_schema", "ctrl+s")
-	actionConfirm = keymap.Define("evolve_schema.confirm", "evolve_schema", "enter", "y")
-	actionEdit    = keymap.Define("evolve_schema.edit", "evolve_schema", "e")
-	actionRecheck = keymap.Define("evolve_schema.recheck", "evolve_schema", "r")
-	actionTop     = keymap.Define("evolve_schema.top", "evolve_schema", "g", "home")
-	actionBottom  = keymap.Define("evolve_schema.bottom", "evolve_schema", "G", "end")
-	actionBack    = keymap.Define("evolve_schema.back", "evolve_schema", "esc")
+	actionCheck    = keymap.Define("evolve_schema.check", "evolve_schema", "ctrl+s")
+	actionConfirm  = keymap.Define("evolve_schema.confirm", "evolve_schema", "enter", "y")
+	actionEdit     = keymap.Define("evolve_schema.edit", "evolve_schema", "e")
+	actionRecheck  = keymap.Define("evolve_schema.recheck", "evolve_schema", "r")
+	actionTop      = keymap.Define("evolve_schema.top", "evolve_schema", "g", "home")
+	actionBottom   = keymap.Define("evolve_schema.bottom", "evolve_schema", "G", "end")
+	actionBack     = keymap.Define("evolve_schema.back", "evolve_schema", "esc")
+	actionUp       = keymap.Define("evolve_schema.up", "evolve_schema", "up", "k")
+	actionDown     = keymap.Define("evolve_schema.down", "evolve_schema", "down", "j")
+	actionPageUp   = keymap.Define("evolve_schema.page_up", "evolve_schema", "pgup", "b")
+	actionPageDown = keymap.Define("evolve_schema.page_down", "evolve_schema", "pgdown", "f", "space")
 )
 
 // leaveDelay is how long the registered schema is shown before the page is left.
@@ -247,10 +251,14 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.vp.GotoTop()
 		case keymap.Matches(msg, actionBottom):
 			m.vp.GotoBottom()
-		default:
-			var cmd tea.Cmd
-			m.vp, cmd = m.vp.Update(msg)
-			return cmd
+		case keymap.Matches(msg, actionUp):
+			m.vp.ScrollUp(1)
+		case keymap.Matches(msg, actionDown):
+			m.vp.ScrollDown(1)
+		case keymap.Matches(msg, actionPageUp):
+			m.vp.PageUp()
+		case keymap.Matches(msg, actionPageDown):
+			m.vp.PageDown()
 		}
 	case done:
 		return m.leave()
@@ -501,11 +509,11 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		return append(shortcuts,
 			statusbar.Shortcut{Name: "Edit", Keybinding: keymap.Hint(actionEdit) + "/" + keymap.Hint(actionBack)},
 			statusbar.Shortcut{Name: "Check Again", Keybinding: keymap.Hint(actionRecheck)},
-			statusbar.Shortcut{Name: "Scroll", Keybinding: "↑/↓"},
+			statusbar.Shortcut{Name: "Scroll", Keybinding: keymap.Hints(actionUp, actionDown)},
 			statusbar.Shortcut{Name: "Top/Bottom", Keybinding: keymap.Hints(actionTop, actionBottom)},
 		)
 	case done:
-		return []statusbar.Shortcut{{Name: "Continue", Keybinding: "any key"}}
+		return []statusbar.Shortcut{{Name: "Continue", Keybinding: keymap.Hint(actionConfirm)}}
 	}
 	return nil
 }
@@ -542,6 +550,8 @@ func New(
 		schemaType: details.Type,
 		vp:         viewport.New(),
 	}
+	// the keys of the preview are the actions of the page
+	model.vp.KeyMap = viewport.KeyMap{}
 
 	bar := cmdbar.NewNotifierCmdBar("evolve-schema-page")
 	cmdbar.BindNotificationHandler(bar, func(msg sradmin.EvolutionCheckStartedMsg, m *notifier.Model) (bool, tea.Cmd) {
