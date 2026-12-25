@@ -16,7 +16,7 @@ If you're a **k9s** user, you'll love **ktea**!
 - *Topic Management*: List, create, delete, and modify topics, including partition and offset details.
 - *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
 - *Consumer Group Insights*: Monitor consumer groups, view their members, track and reset offsets.
-- *Schema Registry Integration*: Browse, view, and register schemas effortlessly.
+- *Schema Registry Integration*: Browse, view, and register schemas effortlessly, with a compatibility check and a diff of every new version.
 - *Kafka Connect Integration*: Browse, view, and update Kafka Connect clusters.
 
 ## Contents
@@ -30,6 +30,7 @@ If you're a **k9s** user, you'll love **ktea**!
   - [Record preview](#record-preview)
   - [Resetting consumer group offsets](#resetting-consumer-group-offsets)
   - [Monitoring consumer group lag](#monitoring-consumer-group-lag)
+  - [Registering and evolving schemas](#registering-and-evolving-schemas)
   - [Producing records](#producing-records)
   - [Record details](#record-details)
   - [Display settings](#display-settings)
@@ -450,6 +451,45 @@ lagMonitor:
 > The lag is the end offset minus the committed offset. On compacted topics and topics written with transactions
 > the offsets have gaps (commit markers, removed records), so the lag can be higher than the number of records left to
 > read. Partitions without a committed offset are left out of the lag and counted separately.
+
+### Registering and evolving schemas
+
+`e` on the details of a subject (**Schema Registry**) opens the latest version of its schema in an editor, to register
+the next version. The same preview is used for what is typed in the register page (`C-n` on the subjects), for a new
+subject as well as for an existing one.
+
+1. Edit the schema. Nothing is sent to the registry while typing. `C-s` checks it, `esc` goes back (after asking when
+   the schema was changed).
+2. The registry is asked whether the schema is valid and compatible with the latest version, at the compatibility
+   level of the subject (or the global one). A schema that is not valid JSON, or empty, is not sent at all.
+3. The preview shows the verdict, the versions (`version 3 -> 4`), the level and mode of the registry, the reasons the
+   registry gives when the schema is incompatible, and the **diff** with the latest version. `j`/`k`, `pgup`/`pgdn`,
+   `g` and `G` scroll the diff. Avro and JSON schemas are indented before they are compared, so only real changes
+   show up, in the order their keys are written.
+4. `enter` or `y` registers the schema, exactly as it was typed. `e` or `esc` returns to the editor, with the text as
+   it was. `r` checks again.
+
+Registering is not possible, and says why, when the schema is incompatible, when it is the same as the latest
+version (also when only its formatting differs), and when the registry or subject is in `READONLY` or `IMPORT` mode.
+There is no way to force an incompatible schema in: the registry would refuse it.
+
+The latest version is read again right before registering. If someone else registered a version in the meantime,
+nothing is registered: the preview is refreshed against the new version, and has to be confirmed again. This narrows
+the window but does not close it, the registry has no conditional registration, and it enforces compatibility itself.
+
+A registry that has no compatibility endpoint cannot verify the schema: the preview says *not verified* and registering
+asks for an extra confirmation. A new subject, or one of which all versions were deleted, has nothing to be compatible
+with and is shown without a diff; the registry validates the schema when it is registered. At level `NONE` any valid
+schema is accepted, the preview says so.
+
+If a request times out (15 seconds), what was typed is kept. A registration that timed out is not necessarily lost:
+ktea reads the latest version to find out whether the schema was stored, and otherwise says that it may have been.
+Evolving starts from the latest version only, the type of the schema is the one of the subject, and its references
+are passed on as they are.
+
+> [!NOTE]
+> The reasons of an incompatibility depend on the registry: Confluent Schema Registry 6 and up gives them, other
+> registries may only say that the schema is incompatible.
 
 ### Producing records
 
