@@ -2,7 +2,6 @@ package create_schema_page
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"errors"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/jonas-grgt/ktea/sradmin"
 	"github.com/jonas-grgt/ktea/tests"
@@ -12,189 +11,109 @@ import (
 	"testing"
 )
 
-type MockSubjectCreator struct{}
+func newPage() *Model {
+	page, _ := New(tests.NewKontext(), tabs.NewMockSrTabNavigator())
+	// initialize form
+	page.View(tests.NewKontext(), tests.Renderer)
+	return page
+}
 
-func (m *MockSubjectCreator) CreateSchema(details sradmin.SubjectCreationDetails) tea.Msg {
-	return details
+func fill(page *Model, subject, schema string) {
+	tests.UpdateKeys(page, subject)
+	cmd := page.Update(tests.Key(tea.KeyEnter))
+	// next field
+	page.Update(cmd())
+	tests.UpdateKeys(page, schema)
 }
 
 func TestCreateSubjectsPage(t *testing.T) {
-	t.Run("Create schema", func(t *testing.T) {
-		subjectPage, _ := New(&MockSubjectCreator{}, tests.Kontext, tabs.NewMockSrTabNavigator())
-		// initialize form
-		subjectPage.View(tests.Kontext, tests.Renderer)
+	t.Run("The schema is previewed, not registered right away", func(t *testing.T) {
+		page := newPage()
+		fill(page, "subject", "{\"type\":\"string\"}")
 
-		tests.UpdateKeys(subjectPage, "subject")
-		cmd := subjectPage.Update(tests.Key(tea.KeyEnter))
-		// next field
-		subjectPage.Update(cmd())
+		msgs := tests.Submit(page)
 
-		tests.UpdateKeys(subjectPage, "{\"type\":\"string\"}")
-		msgs := tests.Submit(subjectPage)
+		assert.Equal(t, []tea.Msg{tabs.ToEvolveSchemaPageCalledMsg{Details: tabs.EvolveSchemaPageDetails{
+			Subject:      sradmin.Subject{Name: "subject"},
+			Schema:       "{\"type\":\"string\"}",
+			Check:        true,
+			FromRegister: true,
+		}}}, msgs)
+	})
 
-		assert.Len(t, msgs, 1)
-		assert.IsType(t, sradmin.SubjectCreationDetails{}, msgs[0])
-		assert.Equal(t, sradmin.SubjectCreationDetails{
-			Subject: "subject",
-			Schema:  "{\"type\":\"string\"}",
-		}, msgs[0])
+	t.Run("What was typed is still there when the user comes back", func(t *testing.T) {
+		page := newPage()
+		fill(page, "subject", "{\"type\":\"string\"}")
+		tests.Submit(page)
 
-		t.Run("Create another schema", func(t *testing.T) {
-			subjectPage.Update(sradmin.SchemaCreatedMsg{})
-			// re-initialize form
-			subjectPage.View(tests.Kontext, tests.Renderer)
+		render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
 
-			tests.UpdateKeys(subjectPage, "subject")
-			cmd := subjectPage.Update(tests.Key(tea.KeyEnter))
-			// next field
-			subjectPage.Update(cmd())
+		assert.Contains(t, render, "subject")
+		assert.Contains(t, render, "{\"type\":\"string\"}")
 
-			tests.UpdateKeys(subjectPage, "{\"type\":\"string\"}")
-			msgs = tests.Submit(subjectPage)
+		t.Run("and can be previewed again", func(t *testing.T) {
+			// the form starts at the subject again
+			cmd := page.Update(tests.Key(tea.KeyEnter))
+			page.Update(cmd())
 
-			assert.Len(t, msgs, 1)
-			assert.Contains(t, msgs, sradmin.SubjectCreationDetails{
-				Subject: "subject",
-				Schema:  "{\"type\":\"string\"}",
-			})
+			msgs := tests.Submit(page)
+
+			assert.Equal(t, []tea.Msg{tabs.ToEvolveSchemaPageCalledMsg{Details: tabs.EvolveSchemaPageDetails{
+				Subject:      sradmin.Subject{Name: "subject"},
+				Schema:       "{\"type\":\"string\"}",
+				Check:        true,
+				FromRegister: true,
+			}}}, msgs)
 		})
 	})
 
-	t.Run("Unable to go back when schema is being created", func(t *testing.T) {
-		subjectPage, _ := New(&MockSubjectCreator{}, tests.Kontext, tabs.NewMockSrTabNavigator())
-		// initialize form
-		subjectPage.View(tests.Kontext, tests.Renderer)
+	t.Run("Esc goes back without refreshing", func(t *testing.T) {
+		page := newPage()
 
-		tests.UpdateKeys(subjectPage, "subject")
-		cmd := subjectPage.Update(tests.Key(tea.KeyEnter))
-		// next field
-		subjectPage.Update(cmd())
-
-		tests.UpdateKeys(subjectPage, "{\"type\":\"string\"}")
-		tests.Submit(subjectPage)
-
-		cmds := subjectPage.Update(tests.Key(tea.KeyEsc))
-
-		assert.Nil(t, cmds)
-	})
-
-	t.Run("Esc goes back not refreshing when no schemas were created", func(t *testing.T) {
-		subjectPage, _ := New(&MockSubjectCreator{}, tests.Kontext, tabs.NewMockSrTabNavigator())
-		// initialize form
-		subjectPage.View(tests.Kontext, tests.Renderer)
-
-		cmds := subjectPage.Update(tests.Key(tea.KeyEsc))
+		cmds := page.Update(tests.Key(tea.KeyEsc))
 		msgs := tests.ExecuteBatchCmd(cmds)
 
 		assert.Contains(t, msgs, tabs.ToSubjectsPageCalledMsg{Refresh: false})
 	})
 
-	t.Run("Esc goes back refreshing when a schema has been created", func(t *testing.T) {
-		subjectPage, _ := New(&MockSubjectCreator{}, tests.Kontext, tabs.NewMockSrTabNavigator())
-		// initialize form
-		subjectPage.View(tests.Kontext, tests.Renderer)
-
-		subjectPage.Update(sradmin.SchemaCreatedMsg{})
-
-		cmds := subjectPage.Update(tests.Key(tea.KeyEsc))
-		msgs := tests.ExecuteBatchCmd(cmds)
-
-		assert.Contains(t, msgs, tabs.ToSubjectsPageCalledMsg{Refresh: true})
-	})
-
 	t.Run("Subject is mandatory", func(t *testing.T) {
-		subjectPage, _ := New(&MockSubjectCreator{}, tests.Kontext, tabs.NewMockSrTabNavigator())
-		// initialize form
-		subjectPage.View(tests.Kontext, tests.Renderer)
+		page := newPage()
 
-		subjectPage.Update(tests.Key(tea.KeyEnter))
+		page.Update(tests.Key(tea.KeyEnter))
 
-		render := ansi.Strip(subjectPage.View(tests.Kontext, tests.Renderer))
-
+		render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
 		assert.Contains(t, render, "subject cannot be empty")
 	})
 
 	t.Run("Schema is mandatory", func(t *testing.T) {
-		subjectPage, _ := New(&MockSubjectCreator{}, tests.Kontext, tabs.NewMockSrTabNavigator())
-		// initialize form
-		subjectPage.View(tests.Kontext, tests.Renderer)
-
-		tests.UpdateKeys(subjectPage, "subject")
-		cmd := subjectPage.Update(tests.Key(tea.KeyEnter))
+		page := newPage()
+		tests.UpdateKeys(page, "subject")
+		cmd := page.Update(tests.Key(tea.KeyEnter))
 		// next field
-		subjectPage.Update(cmd())
+		page.Update(cmd())
 
-		subjectPage.Update(tests.Key(tea.KeyEnter))
+		page.Update(tests.Key(tea.KeyEnter))
 
-		render := ansi.Strip(subjectPage.View(tests.Kontext, tests.Renderer))
-
+		render := ansi.Strip(page.View(tests.NewKontext(), tests.Renderer))
 		assert.Contains(t, render, "schema cannot be empty")
 	})
-}
 
-func TestInputIsKeptWhenCreationFails(t *testing.T) {
-	// given
-	page, _ := New(&MockSubjectCreator{}, tests.Kontext, tabs.NewMockSrTabNavigator())
-	page.View(tests.Kontext, tests.Renderer)
-	tests.UpdateKeys(page, "subject")
-	cmd := page.Update(tests.Key(tea.KeyEnter))
-	page.Update(cmd())
-	tests.UpdateKeys(page, "{\"type\":\"string\"}")
-	tests.Submit(page)
+	t.Run("The shortcuts", func(t *testing.T) {
+		page := newPage()
 
-	// when
-	page.Update(sradmin.SchemaCreationErrMsg{Err: errors.New("invalid schema")})
+		var names []string
+		for _, s := range page.Shortcuts() {
+			names = append(names, s.Name)
+		}
 
-	// then
-	render := ansi.Strip(page.View(tests.Kontext, tests.Renderer))
-	assert.Contains(t, render, "subject")
-	assert.Contains(t, render, "{\"type\":\"string\"}")
-
-	t.Run("it can be submitted again", func(t *testing.T) {
-		// the form starts at the subject again
-		cmd := page.Update(tests.Key(tea.KeyEnter))
-		page.Update(cmd())
-		msgs := tests.Submit(page)
-
-		assert.Equal(t, []tea.Msg{sradmin.SubjectCreationDetails{
-			Subject: "subject",
-			Schema:  "{\"type\":\"string\"}",
-		}}, msgs)
+		assert.Equal(t, []string{"Preview", "Next Field", "Prev. Field", "Go Back"}, names)
 	})
-
-	t.Run("it is cleared once a schema is created", func(t *testing.T) {
-		page.Update(sradmin.SchemaCreatedMsg{})
-
-		render := ansi.Strip(page.View(tests.Kontext, tests.Renderer))
-		assert.NotContains(t, render, "{\"type\":\"string\"}")
-	})
-}
-
-func TestSchemaFormStaysVisibleWhileSubmitting(t *testing.T) {
-	// given
-	// the shared kontext is drained by the cmdbar of earlier tests
-	ktx := tests.NewKontext()
-	page, _ := New(&MockSubjectCreator{}, ktx, tabs.NewMockSrTabNavigator())
-	page.View(ktx, tests.Renderer)
-	tests.UpdateKeys(page, "subject")
-	cmd := page.Update(tests.Key(tea.KeyEnter))
-	page.Update(cmd())
-	tests.UpdateKeys(page, "{\"type\":\"string\"}")
-
-	// when
-	tests.Submit(page)
-	page.Update(sradmin.SchemaCreationStartedMsg{})
-
-	// then
-	render := ansi.Strip(page.View(ktx, tests.Renderer))
-	assert.Contains(t, render, "subject")
-	assert.Contains(t, render, "{\"type\":\"string\"}")
 }
 
 func TestSchemaInputFollowsResize(t *testing.T) {
 	ktx := *tests.NewKontext()
 	ktx.AvailableHeight = 40
-	page, _ := New(&MockSubjectCreator{}, &ktx, tabs.NewMockSrTabNavigator())
+	page, _ := New(&ktx, tabs.NewMockSrTabNavigator())
 	page.View(&ktx, tests.Renderer)
 
 	tests.UpdateKeys(page, "subject")
