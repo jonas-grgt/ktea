@@ -153,7 +153,7 @@ func TestSchemaFormStaysVisibleWhileSubmitting(t *testing.T) {
 }
 
 func TestSchemaInputFollowsResize(t *testing.T) {
-	ktx := *ktx
+	ktx := *tests.NewKontext()
 	ktx.AvailableHeight = 40
 	page, _ := New(&MockSubjectCreator{}, &ktx, tabs.NewMockSrTabNavigator())
 	page.View(&ktx, tests.Renderer)
