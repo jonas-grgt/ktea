@@ -8,6 +8,8 @@ import (
 type MockSrAdmin struct {
 	GetSchemaByIdFunc           func(id int) tea.Msg
 	GetSchemaByGuidFunc         func(guid string) tea.Msg
+	CheckEvolutionFunc          func(req EvolutionRequest) tea.Msg
+	EvolveSchemaFunc            func(req EvolutionRequest) tea.Msg
 	hardDeleteSubjectCallbackFn func(string) tea.Msg
 	softDeleteSubjectCallbackFn func(string) tea.Msg
 }
@@ -78,6 +80,20 @@ func (m *MockSrAdmin) HardDeleteSubject(subject string) tea.Msg {
 }
 
 func (m *MockSrAdmin) CreateSchema(SubjectCreationDetails) tea.Msg {
+	return nil
+}
+
+func (m *MockSrAdmin) CheckEvolution(req EvolutionRequest) tea.Msg {
+	if m.CheckEvolutionFunc != nil {
+		return m.CheckEvolutionFunc(req)
+	}
+	return nil
+}
+
+func (m *MockSrAdmin) EvolveSchema(req EvolutionRequest) tea.Msg {
+	if m.EvolveSchemaFunc != nil {
+		return m.EvolveSchemaFunc(req)
+	}
 	return nil
 }
 

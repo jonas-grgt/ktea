@@ -13,6 +13,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 )
 
 type DefaultSrClient struct {
@@ -25,12 +26,15 @@ type DefaultSrClient struct {
 	subjects    []Subject
 	mu          sync.RWMutex
 	schemaCache map[int]Schema
+	// timeoutOverride replaces requestTimeout when set, for tests.
+	timeoutOverride time.Duration
 }
 
 type Client interface {
 	SubjectDeleter
 	SubjectLister
 	SchemaCreator
+	SchemaEvolver
 	VersionLister
 	SchemaFetcher
 	GlobalCompatibilityLister
@@ -172,5 +176,12 @@ func New(registryConfig *config.SchemaRegistryConfig) *DefaultSrClient {
 		client:     srclient.NewSchemaRegistryClient(registryConfig.Url, srclient.WithClient(client)),
 		httpClient: client,
 		url:        strings.TrimSuffix(registryConfig.Url, "/"),
+	}
+}
+
+// CloseIdleConnections lets http.Client.CloseIdleConnections reach the transport.
+func (r roundTripperWithAuth) CloseIdleConnections() {
+	if closer, ok := r.baseTransport.(interface{ CloseIdleConnections() }); ok {
+		closer.CloseIdleConnections()
 	}
 }
