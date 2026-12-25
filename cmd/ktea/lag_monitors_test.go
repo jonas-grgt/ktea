@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -27,16 +28,17 @@ func twoClusters() config.IO {
 // monitorsStoppedOnClose records whether the monitors of its cluster had stopped when it was closed.
 type monitorsStoppedOnClose struct {
 	kadmin.MockKadmin
-	model *Model
 	// monitors is the registry of the cluster of this admin, set once it is created
 	monitors       *lagmon.Registry
 	stoppedOnClose bool
-	closed         bool
+	// closed is closed once Close ran, which happens off the update loop
+	closed chan struct{}
 }
 
 func (k *monitorsStoppedOnClose) Close() error {
-	k.closed = true
-	k.stoppedOnClose = k.model.lagMonitors != k.monitors && len(k.monitors.List()) == 0
+	_, err := k.monitors.Start(k.monitors.Key("probe", ""))
+	k.stoppedOnClose = errors.Is(err, lagmon.ErrStopped) && len(k.monitors.List()) == 0
+	close(k.closed)
 	return nil
 }
 
@@ -46,7 +48,7 @@ func TestClusterSwitchStopsTheLagMonitors(t *testing.T) {
 	var admins []*monitorsStoppedOnClose
 	var model *Model
 	instantiator := func(*config.Cluster) (kadmin.Kadmin, error) {
-		ka := &monitorsStoppedOnClose{model: model}
+		ka := &monitorsStoppedOnClose{closed: make(chan struct{})}
 		admins = append(admins, ka)
 		return ka, nil
 	}
@@ -64,7 +66,11 @@ func TestClusterSwitchStopsTheLagMonitors(t *testing.T) {
 	clusterB := model.ktx.Config().SwitchCluster("cluster-b")
 	model.Update(clusters_page.ClusterSwitchedMsg{Cluster: clusterB})
 
-	assert.True(t, admins[0].closed)
+	select {
+	case <-admins[0].closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the connection of the previous cluster was not closed")
+	}
 	assert.True(t, admins[0].stoppedOnClose, "the monitors stop before the connections of their cluster close")
 	select {
 	case <-monitorA.Done():
