@@ -63,7 +63,7 @@ func (m *Model) ToSubjectsPage(refresh bool) tea.Cmd {
 }
 
 func (m *Model) ToCreateSubjectPage() tea.Cmd {
-	page, cmd := create_schema_page.New(m.srClient, m.ktx, m)
+	page, cmd := create_schema_page.New(m.ktx, m)
 	m.active = page
 	return cmd
 }

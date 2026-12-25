@@ -3,27 +3,17 @@ package create_schema_page
 import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
-	"charm.land/lipgloss/v2"
 	"fmt"
 	"github.com/jonas-grgt/ktea/keymap"
 	"github.com/jonas-grgt/ktea/kontext"
 	"github.com/jonas-grgt/ktea/sradmin"
 	"github.com/jonas-grgt/ktea/styles"
 	"github.com/jonas-grgt/ktea/ui"
-	"github.com/jonas-grgt/ktea/ui/components/cmdbar"
-	"github.com/jonas-grgt/ktea/ui/components/notifier"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"github.com/jonas-grgt/ktea/ui/tabs"
 )
 
 var actionBack = keymap.Define("create_schema.back", "create_schema", "esc")
-
-type state int
-
-const (
-	entering state = 0
-	creating state = 1
-)
 
 // schemaInputChromeHeight is the number of rows the page needs besides the
 // schema textarea: the subject field, titles, validation errors and padding.
@@ -38,21 +28,18 @@ type values struct {
 	schema  string
 }
 
+// Model asks for the subject and the schema to register. It does not register anything itself: the evolve
+// schema page checks the schema with the registry and shows how it differs from the latest version of the subject,
+// or that the subject is new, before it registers it.
 type Model struct {
 	values
-	form                    *huh.Form
-	schemaCreator           sradmin.SchemaCreator
-	cmdBar                  *cmdbar.NotifierCmdBar
-	state                   state
-	ktx                     *kontext.ProgramKtx
-	schemaInput             *huh.Text
-	createdAtLeastOneSchema bool
-	navigator               tabs.SrTabNavigator
+	form        *huh.Form
+	ktx         *kontext.ProgramKtx
+	schemaInput *huh.Text
+	navigator   tabs.SrTabNavigator
 }
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
-	cmdbarView := m.cmdBar.View(ktx, renderer)
-
 	if m.form == nil {
 		m.form = newForm(m)
 	}
@@ -62,71 +49,39 @@ func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	m.schemaInput.WithHeight(schemaInputHeight(ktx))
 	m.form.WithHeight(max(ktx.AvailableHeight-formChromeHeight, 1))
 
-	return ui.JoinVertical(
-		lipgloss.Top,
-		cmdbarView,
-		renderer.RenderWithStyle(ui.RenderForm(m.form, huh.LayoutDefault), styles.Form),
-	)
+	return renderer.RenderWithStyle(ui.RenderForm(m.form, huh.LayoutDefault), styles.Form)
 }
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
-	var cmds []tea.Cmd
-
+	var cmd tea.Cmd
 	if m.form != nil {
-		form, cmd := m.form.Update(msg)
-		cmds = append(cmds, cmd)
-
+		var form huh.Model
+		form, cmd = m.form.Update(msg)
 		if f, ok := form.(*huh.Form); ok {
 			m.form = f
 		}
 
-		if m.form.State == huh.StateCompleted && m.state == entering {
-			m.state = creating
-			return func() tea.Msg {
-				return m.schemaCreator.CreateSchema(sradmin.SubjectCreationDetails{
-					Subject: m.subject,
-					Schema:  m.schema,
-				})
-			}
+		if m.form.State == huh.StateCompleted {
+			// the form is rebuilt with what was typed when the user comes back to fix it
+			m.form = nil
+			return m.navigator.ToEvolveSchemaPage(tabs.EvolveSchemaPageDetails{
+				Subject:      sradmin.Subject{Name: m.subject},
+				Schema:       m.schema,
+				Check:        true,
+				FromRegister: true,
+			})
 		}
 	}
 
-	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
-		{
-			switch {
-			case keymap.Matches(msg, actionBack):
-				if m.state == creating {
-					return nil
-				}
-				cmds = append(cmds, m.navigator.ToSubjectsPage(m.createdAtLeastOneSchema))
-			default:
-				m.cmdBar.Notifier.Idle()
-			}
-		}
-	case sradmin.SchemaCreatedMsg:
-		m.createdAtLeastOneSchema = true
-		m.state = entering
-		m.values = values{}
-		m.form = nil
-	case sradmin.SchemaCreationErrMsg:
-		// the form is rebuilt with what was typed, so a rejected schema can be fixed
-		m.state = entering
-		m.form = nil
-	case sradmin.SchemaCreationStartedMsg:
-		m.state = creating
-		cmds = append(cmds, msg.AwaitCompletion)
+	if key, ok := msg.(tea.KeyPressMsg); ok && keymap.Matches(key, actionBack) {
+		return tea.Batch(cmd, m.navigator.ToSubjectsPage(false))
 	}
-
-	_, _, cmd := m.cmdBar.Update(msg)
-	cmds = append(cmds, cmd)
-
-	return tea.Batch(cmds...)
+	return cmd
 }
 
 func (m *Model) Shortcuts() []statusbar.Shortcut {
 	return []statusbar.Shortcut{
-		{"Confirm", "enter"},
+		{"Preview", "enter"},
 		{"Next Field", "tab"},
 		{"Prev. Field", "s-tab"},
 		{"Go Back", keymap.Hint(actionBack)},
@@ -172,29 +127,6 @@ func newForm(model *Model) *huh.Form {
 	return form
 }
 
-func New(schemaCreator sradmin.SchemaCreator, ktx *kontext.ProgramKtx, navigator tabs.SrTabNavigator) (*Model, tea.Cmd) {
-	model := &Model{}
-	model.navigator = navigator
-	model.ktx = ktx
-	model.schemaCreator = schemaCreator
-	model.state = entering
-	notifierCmdBar := cmdbar.NewNotifierCmdBar("create-schema-page")
-	cmdbar.BindNotificationHandler(notifierCmdBar, func(msg sradmin.SchemaCreationStartedMsg, m *notifier.Model) (bool, tea.Cmd) {
-		cmd := m.SpinWithLoadingMsg("Creating Schema")
-		return true, cmd
-	})
-	cmdbar.BindNotificationHandler(notifierCmdBar, func(msg sradmin.SchemaCreatedMsg, m *notifier.Model) (bool, tea.Cmd) {
-		m.ShowSuccessMsg("Schema created")
-		return true, nil
-	})
-	cmdbar.BindNotificationHandler(notifierCmdBar, func(msg notifier.HideNotificationMsg, m *notifier.Model) (bool, tea.Cmd) {
-		m.Idle()
-		return true, nil
-	})
-	cmdbar.BindNotificationHandler(notifierCmdBar, func(msg sradmin.SchemaCreationErrMsg, m *notifier.Model) (bool, tea.Cmd) {
-		m.ShowErrorMsg("Schema creation failed", msg.Err)
-		return true, nil
-	})
-	model.cmdBar = notifierCmdBar
-	return model, nil
+func New(ktx *kontext.ProgramKtx, navigator tabs.SrTabNavigator) (*Model, tea.Cmd) {
+	return &Model{navigator: navigator, ktx: ktx}, nil
 }
