@@ -27,5 +27,4 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          KTEA_HOMEBREW_TOKEN: ${{ secrets.KTEA_HOMEBREW_TOKEN }}
           KTEA_WINDOWS_TOKEN: ${{ secrets.KTEA_WINDOWS_TOKEN }}
