@@ -51,9 +51,14 @@ If you're a **k9s** user, you'll love **ktea**!
 
 #### Mac
 
+If you already use the Homebrew formula, first check that the cask is available
+with `brew info --cask jonas-grgt/ktea/ktea`. Once it is, run
+`brew unlink --formula ktea` to free up the `ktea` command before installing the
+cask. If installation fails, restore the formula with `brew link --formula ktea`.
+
 ```sh
 brew tap jonas-grgt/ktea
-brew install ktea
+brew install --cask jonas-grgt/ktea/ktea
 ```
 
 #### Linux
