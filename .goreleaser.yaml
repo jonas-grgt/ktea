@@ -28,10 +28,11 @@ archives:
       - goos: windows
         formats: zip
 
-brews:
+homebrew_casks:
   - name: ktea
-    url_template: "https://github.com/jonas-grgt/ktea/releases/download/{{ .Tag }}/{{ .ArtifactName }}"
-    commit_msg_template: "Brew formula update for {{ .ProjectName }} version {{ .Tag }}"
+    url:
+      template: "https://github.com/jonas-grgt/ktea/releases/download/{{ .Tag }}/{{ .ArtifactName }}"
+    commit_msg_template: "Homebrew cask update for {{ .ProjectName }} version {{ .Tag }}"
     homepage: https://github.com/jonas-grgt/ktea
     description: Kafka Terminal UI
     commit_author:
@@ -39,7 +40,7 @@ brews:
       email: jonas.grgt@gmail.com
     repository:
       owner: jonas-grgt
-      name: ktea-brew
+      name: homebrew-ktea
       branch: main
       token: "{{ .Env.KTEA_HOMEBREW_TOKEN }}"
 
