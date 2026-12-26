@@ -8,7 +8,7 @@ SCRAM_STACK   := $(COMPOSE) -p ktea-scram -f docker/docker-compose-scram.yml
 OAUTH_STACK   := $(COMPOSE) -p ktea-oauthbearer -f docker/docker-compose-oauthbearer.yml
 
 .DEFAULT_GOAL := help
-.PHONY: help docker-up docker-up-ssl docker-up-scram docker-up-oauthbearer docker-down clean create-resources gen-data seed logs run run-debug demo
+.PHONY: help docker-up docker-up-ssl docker-up-scram docker-up-oauthbearer docker-down clean create-resources gen-data seed logs run run-debug demo demo-jq release
 
 help: ## List the goals
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -75,3 +75,6 @@ demo: ## Regenerate the README demo GIF with VHS (needs make docker-up && make s
 
 demo-jq: ## Regenerate the transformations demo GIF with VHS (needs make docker-up && make seed)
 	./docs/demo/demo.sh demo-jq
+
+release: ## Tag main with a version number and push the tag, which starts the release
+	./scripts/release.sh
