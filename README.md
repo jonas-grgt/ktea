@@ -55,6 +55,14 @@ If you're a **k9s** user, you'll love **ktea**!
 brew install ktea
 ```
 
+Installed ktea from the old `jonas-grgt/ktea` tap? Switch once to keep getting updates:
+
+```sh
+brew uninstall ktea
+brew untap jonas-grgt/ktea
+brew install ktea
+```
+
 #### Linux
 
 Archives and `deb`, `rpm`, `apk` and Arch Linux packages are available on the
