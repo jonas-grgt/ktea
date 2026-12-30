@@ -24,7 +24,6 @@ import (
 	"github.com/jonas-grgt/ktea/ui/tabs"
 	"reflect"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -34,6 +33,7 @@ var (
 	actionRefresh = keymap.Define("kcon.refresh", "kcon", "f5")
 	actionPause   = keymap.Define("kcon.pause", "kcon", "P")
 	actionResume  = keymap.Define("kcon.resume", "kcon", "R")
+	actionToggle  = keymap.Define("kcon.toggle", "kcon", "enter")
 )
 
 type Model struct {
@@ -45,7 +45,13 @@ type Model struct {
 	sort       cmdbar.SortLabel
 
 	connectors *kcadmin.Connectors
-	rows       []table.Row
+	rows       []treeRow
+	// shown are the rows in the table since the last render
+	shown []treeRow
+	// unfolded are the connectors and tasks whose details are shown, kept over a refresh
+	unfolded map[node]bool
+	// nameWidth is the width of the name column, stack traces are wrapped to it
+	nameWidth int
 
 	sortByCmdBar *cmdbar.SortByCmdBar
 
@@ -80,18 +86,18 @@ const (
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	cmdBarView := m.cmdBar.View(ktx, renderer)
 
-	m.rows = m.createRows()
-
 	available := ktx.WindowWidth - 8
-	nameCol := int(float64(available) * 0.8)
-	tasksCol := int(float64(available) * 0.08)
+	nameCol := int(float64(available) * 0.7)
+	tasksCol := int(float64(available) * 0.15)
 	compCol := available - nameCol - tasksCol
 	m.table.SetColumns([]table.Column{
 		{m.sortByCmdBar.PrefixSortIcon("Name"), nameCol},
 		{m.sortByCmdBar.PrefixSortIcon("Tasks"), tasksCol},
 		{m.sortByCmdBar.PrefixSortIcon("Status"), compCol},
 	})
-	m.table.SetRows(m.rows)
+	m.nameWidth = nameCol
+	m.rows = m.createRows()
+	m.showRows()
 	m.table.SetWidth(ktx.WindowWidth - 2)
 	m.table.SetHeight(ktx.AvailableHeight - 2)
 
@@ -152,6 +158,11 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.cancel()
 				return m.navigator.ToKConsPage()
 			}
+		case keymap.Matches(msg, actionToggle):
+			if !m.cmdBar.IsFocussed() {
+				m.toggleSelected()
+				return nil
+			}
 		case keymap.Matches(msg, actionPause):
 			if m.stateChangingConnectorName == "" {
 				var name = m.selectedConnector()
@@ -189,6 +200,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			log.Debug("Refreshing connectors")
 			return m.listConnectors()
 		}
+
+	case ktable.RowActivatedMsg:
+		m.toggleSelected()
+		return nil
 
 	case spinner.TickMsg:
 		if m.stsSpinner != nil {
@@ -340,7 +355,7 @@ func waitForConnectorState(
 			continue
 		}
 
-		if listedMsg.Connectors[name].Status.Connector.State == state {
+		if reachedState(listedMsg.Connectors[name].Status, state) {
 			return ConnectorStateChanged{
 				Connectors: &listedMsg.Connectors,
 				ReqID:      id,
@@ -349,13 +364,27 @@ func waitForConnectorState(
 	}
 }
 
-func (m *Model) selectedConnector() string {
-	selectedRow := m.table.SelectedRow()
-	var selectedConnector string
-	if selectedRow != nil {
-		selectedConnector = selectedRow[0]
+// reachedState tells whether the connector is in state and none of its tasks still has to follow it.
+// Tasks are paused and resumed after their connector, failed tasks stay failed.
+func reachedState(status kcadmin.ConnectorStatus, state string) bool {
+	if status.Connector.State != state {
+		return false
 	}
-	return selectedConnector
+	for _, t := range status.Tasks {
+		if t.State != state && (t.State == "RUNNING" || t.State == "PAUSED") {
+			return false
+		}
+	}
+	return true
+}
+
+// selectedConnector is the connector of the selected row, which can be one of its tasks.
+func (m *Model) selectedConnector() string {
+	cursor := m.table.Cursor()
+	if cursor < 0 || cursor >= len(m.shown) {
+		return ""
+	}
+	return m.shown[cursor].connector
 }
 
 func (m *Model) confirmDelete(connector string) {
@@ -381,6 +410,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 	}
 
 	return []statusbar.Shortcut{
+		{"Fold/Unfold", keymap.Hint(actionToggle)},
 		{"Search", cmdbar.SearchHint()},
 		{"Delete", cmdbar.DeleteHint()},
 		{"Sort", cmdbar.SortHint()},
@@ -394,36 +424,38 @@ func (m *Model) Title() string {
 	return "Kafka Connect Clusters / " + m.connectorName
 }
 
-func (m *Model) createRows() []table.Row {
-	var rows []table.Row
-	if m.connectors != nil {
-		for k, c := range *m.connectors {
-			if m.cmdBar.GetSearchTerm() != "" {
-				if strings.Contains(strings.ToLower(k), strings.ToLower(m.cmdBar.GetSearchTerm())) {
-					rows = append(rows, table.Row{k, strconv.Itoa(len(c.Status.Tasks)), c.Status.Connector.State})
-				}
-			} else {
-				status := c.Status.Connector.State
-				if m.stateChangingConnectorName == k {
-					status = m.stsSpinner.View() + fmt.Sprintf(" %s ", m.connectorChangeState) + m.stsSpinner.View()
-				}
-				rows = append(rows, table.Row{k, strconv.Itoa(len(c.Status.Tasks)), status})
-			}
+// connectorNames returns the names of the connectors matching the search, sorted.
+func (m *Model) connectorNames() []string {
+	if m.connectors == nil {
+		return nil
+	}
+	var names []string
+	term := strings.ToLower(m.cmdBar.GetSearchTerm())
+	for name := range *m.connectors {
+		if strings.Contains(strings.ToLower(name), term) {
+			names = append(names, name)
 		}
 	}
 
-	sort.SliceStable(rows, func(i, j int) bool {
+	sort.Slice(names, func(i, j int) bool {
 		switch m.sortByCmdBar.SortedBy().Label {
 		case "Name":
 			if m.sortByCmdBar.SortedBy().Direction == cmdbar.Asc {
-				return rows[i][0] < rows[j][0]
+				return names[i] < names[j]
 			}
-			return rows[i][0] > rows[j][0]
+			return names[i] > names[j]
 		default:
 			panic(fmt.Sprintf("unexpected sort label: %s", m.sortByCmdBar.SortedBy().Label))
 		}
 	})
+	return names
+}
 
+func (m *Model) createRows() []treeRow {
+	var rows []treeRow
+	for _, name := range m.connectorNames() {
+		rows = append(rows, m.connectorRows(name, (*m.connectors)[name].Status)...)
+	}
 	return rows
 }
 
@@ -438,6 +470,7 @@ func New(
 	m.navigator = navigator
 	m.kca = kca
 	m.state = loading
+	m.unfolded = map[node]bool{}
 
 	m.border = border.New(
 		border.WithTitleFn(func() string {
@@ -446,7 +479,7 @@ func New(
 			}
 			return border.KeyValueTitle(
 				"Total Connectors",
-				fmt.Sprintf("%d/%d", len(m.rows), len(*m.connectors)),
+				fmt.Sprintf("%d/%d", len(m.connectorNames()), len(*m.connectors)),
 				true,
 			)
 		}))
