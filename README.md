@@ -17,7 +17,7 @@ If you're a **k9s** user, you'll love **ktea**!
 - *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
 - *Consumer Group Insights*: Monitor consumer groups, view their members, track and reset offsets.
 - *Schema Registry Integration*: Browse, view, and register schemas effortlessly, with a compatibility check and a diff of every new version.
-- *Kafka Connect Integration*: Browse, view, and update Kafka Connect clusters.
+- *Kafka Connect Integration*: List, pause, resume, and delete connectors, and unfold them to see the state of their tasks and why they failed.
 
 ## Contents
 
@@ -608,7 +608,7 @@ These colors can be set under `dark` and `light`:
 | `primary`      | active tab, table selection, highlighted counts, buttons             |
 | `primaryMuted` | inactive counts and selected-but-unfocused chips                     |
 | `accent`       | prompts and form titles                                              |
-| `highlight`    | keys in the help screen                                              |
+| `highlight`    | keys in the help screen, paused connectors and tasks |
 | `text`         | regular text                                                         |
 | `textMuted`    | secondary text and inactive border titles                            |
 | `textFaint`    | inactive tabs and placeholders                                       |
@@ -620,8 +620,8 @@ These colors can be set under `dark` and `light`:
 | `borderFocus`  | border of the focused element                                        |
 | `borderBlur`   | border of unfocused elements                                         |
 | `active`       | active tab inside a bordered box                                     |
-| `success`      | success messages                                                     |
-| `error`        | error messages                                                       |
+| `success`      | success messages, running connectors and tasks |
+| `error`        | error messages, failed connectors and tasks |
 | `background`   | paints the whole terminal background while ktea runs and makes `text` the default text color (leave it out to keep your terminal's colors) |
 
 A complete theme that sets every color:

@@ -42,8 +42,9 @@ func (m mockClient) Do(*http.Request) (*http.Response, error) {
             "tasks": [
                 {
                 "id": 0,
-                "state": "RUNNING",
-                "worker_id": "10.0.0.162:8083"
+                "state": "FAILED",
+                "worker_id": "10.0.0.162:8083",
+                "trace": "java.io.IOException: disk full\n\tat Task.run"
                 }
             ],
             "type": "source"
@@ -75,6 +76,9 @@ func TestLister(t *testing.T) {
 		assert.Contains(t, connectors, "FileStreamSinkConnectorConnector_0")
 		assert.Contains(t, connectors, "DatagenConnectorConnector_0")
 
+		failed := connectors["DatagenConnectorConnector_0"].Status.Tasks[0]
+		assert.Equal(t, "java.io.IOException: disk full\n\tat Task.run", failed.Trace)
+
 		fs := connectors["FileStreamSinkConnectorConnector_0"]
 		assert.Equal(t, "sink", fs.Status.Type)
 		assert.Equal(t, "RUNNING", fs.Status.Connector.State)
@@ -89,6 +93,6 @@ func TestLister(t *testing.T) {
 		assert.Equal(t, "10.0.0.162:8083", dg.Status.Connector.WorkerID)
 		assert.Len(t, dg.Status.Tasks, 1)
 		assert.Equal(t, 0, dg.Status.Tasks[0].ID)
-		assert.Equal(t, "RUNNING", dg.Status.Tasks[0].State)
+		assert.Equal(t, "FAILED", dg.Status.Tasks[0].State)
 	})
 }

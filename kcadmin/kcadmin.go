@@ -59,12 +59,16 @@ type ConnectorStatus struct {
 type ConnectorState struct {
 	State    string `json:"state"`
 	WorkerID string `json:"worker_id"`
+	// Trace is the stack trace of a failed connector, empty otherwise
+	Trace string `json:"trace"`
 }
 
 type TaskState struct {
 	ID       int    `json:"id"`
 	State    string `json:"state"`
 	WorkerID string `json:"worker_id"`
+	// Trace is the stack trace of a failed task, empty otherwise
+	Trace string `json:"trace"`
 }
 
 type Connectors map[string]struct {
