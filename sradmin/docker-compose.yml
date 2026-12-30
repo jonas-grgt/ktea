@@ -2,7 +2,6 @@ services:
   schema-registry:
     image: confluentinc/cp-schema-registry:latest
     hostname: schema-registry
-    platform: linux/amd64
     depends_on:
       broker:
         condition: service_healthy
@@ -25,7 +24,6 @@ services:
   broker:
     image: confluentinc/confluent-local:latest
     hostname: broker
-    platform: linux/amd64
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
