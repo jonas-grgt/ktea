@@ -2,9 +2,11 @@
 
 set -euo pipefail
 
-shopt -s extglob
-
-rm -rf !("broker-san.cnf"|"generate-certificates.sh")
+# Keep cleanup and generation in the script's directory.
+cd "$(dirname "$0")"
+rm -f -- ca.crt ca.key ca.srl kafka-broker-signed.crt kafka-broker.csr \
+  kafka-broker.key kafka-broker.p12 kafka.server.keystore.jks keystore_creds \
+  server-jaas.conf sslkey_creds truststore_creds
 
 read -sp "Password: " PASSWORD
 export KEYSTORE=kafka.server.keystore.jks
@@ -21,11 +23,11 @@ openssl req -x509 -new -nodes \
   -subj "/CN=ktea-CA"
 
 # Generate private key for broker
-openssl genrsa -out server.key 2048
+openssl genrsa -out kafka-broker.key 2048
 
 # Generate CSR with SAN from broker-san.cnf
 openssl req -new \
-  -key server.key \
+  -key kafka-broker.key \
   -out kafka-broker.csr \
   -config broker-san.cnf
 
@@ -47,7 +49,7 @@ openssl x509 -req \
 # Create keystore and insert private key
 openssl pkcs12 -export \
   -in kafka-broker-signed.crt \
-  -inkey server.key \
+  -inkey kafka-broker.key \
   -name kafka-broker \
   -out kafka-broker.p12 \
   -password pass:$PASSWORD
