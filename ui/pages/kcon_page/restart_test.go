@@ -65,6 +65,7 @@ func TestRefusedChangeIsShownAndCanBeRetried(t *testing.T) {
 		"restart": kcadmin.RestartErrMsg{Err: refused},
 		"pause":   kcadmin.PausingErrMsg{Err: refused},
 		"resume":  kcadmin.ResumingErrMsg{Err: refused},
+		"stop":    kcadmin.StoppingErrMsg{Err: refused},
 	} {
 		t.Run(name, func(t *testing.T) {
 			page := newTreePage()

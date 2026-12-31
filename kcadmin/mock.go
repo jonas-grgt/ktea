@@ -30,6 +30,10 @@ type TaskRestartCalledMsg struct {
 	Task int
 }
 
+type ConnectorStopCalledMsg struct {
+	Name string
+}
+
 type ReadConfigCalledMsg struct {
 	Name string
 }
@@ -73,6 +77,10 @@ func (m *MockKcAdmin) RestartFailed(name string) tea.Msg {
 
 func (m *MockKcAdmin) RestartTask(name string, task int) tea.Msg {
 	return TaskRestartCalledMsg{name, task}
+}
+
+func (m *MockKcAdmin) Stop(name string) tea.Msg {
+	return ConnectorStopCalledMsg{name}
 }
 
 func (m *MockKcAdmin) ReadConfig(name string) tea.Msg {

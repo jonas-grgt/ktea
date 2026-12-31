@@ -19,6 +19,7 @@ type Admin interface {
 	Pauser
 	Resumer
 	Restarter
+	Stopper
 	ConfigReader
 	ConfigEditor
 }

@@ -33,6 +33,7 @@ var (
 	actionRefresh = keymap.Define("kcon.refresh", "kcon", "f5")
 	actionPause   = keymap.Define("kcon.pause", "kcon", "P")
 	actionResume  = keymap.Define("kcon.resume", "kcon", "R")
+	actionStop    = keymap.Define("kcon.stop", "kcon", "S")
 	actionToggle  = keymap.Define("kcon.toggle", "kcon", "enter")
 	actionRestart = keymap.Define("kcon.restart", "kcon", "ctrl+r")
 	actionConfig  = keymap.Define("kcon.config", "kcon", "ctrl+o")
@@ -191,6 +192,16 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 					return ConnectorStateAlreadyChanging{}
 				}
 			}
+		case keymap.Matches(msg, actionStop):
+			name := m.selectedConnector()
+			if name == "" || m.cmdBar.IsFocussed() {
+				break
+			}
+			if m.changing != nil {
+				return func() tea.Msg { return ConnectorStateAlreadyChanging{} }
+			}
+			m.connectorChangeState = "STOPPING"
+			return func() tea.Msg { return m.kca.Stop(name) }
 		case keymap.Matches(msg, actionResume):
 			if m.changing == nil {
 				var name = m.selectedConnector()
@@ -241,13 +252,19 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	case kcadmin.PauseRequestedMsg:
 		return m.awaitConnectorState("PAUSED")
 
+	case kcadmin.StoppingStartedMsg:
+		cmd := m.newSpinner(node{msg.Name, noTask})
+		return tea.Batch(cmd, msg.AwaitCompletion)
+	case kcadmin.StopRequestedMsg:
+		return m.awaitConnectorState("STOPPED")
+
 	case kcadmin.RestartStartedMsg:
 		cmd := m.newSpinner(node{msg.Name, msg.Task})
 		return tea.Batch(cmd, msg.AwaitCompletion)
 	case kcadmin.RestartRequestedMsg:
 		return m.awaitRestart(node{msg.Name, msg.Task})
 
-	case kcadmin.PausingErrMsg, kcadmin.ResumingErrMsg, kcadmin.RestartErrMsg:
+	case kcadmin.PausingErrMsg, kcadmin.ResumingErrMsg, kcadmin.StoppingErrMsg, kcadmin.RestartErrMsg:
 		m.stopChanging()
 
 	case ConnectorStateChanged:
@@ -340,8 +357,20 @@ func (m *Model) awaitConnectorState(state string) tea.Cmd {
 	lister := m.kca
 	name := m.changing.connector
 	deadline := time.Now().Add(connectorStateTimeout)
+	// a stopped connector has no tasks, they are created again after it runs
+	wasStopped := m.connectors != nil && (*m.connectors)[name].Status.Connector.State == "STOPPED"
 	return func() tea.Msg {
-		return waitForConnectorState(ctx, lister, name, state, deadline, id)
+		msg := waitForConnectorState(ctx, lister, name, state, deadline, id)
+		changed, ok := msg.(ConnectorStateChanged)
+		if !ok || !wasStopped || state != "RUNNING" {
+			return msg
+		}
+		connectors, err := kcadmin.Follow(ctx, lister, name, kcadmin.WholeConnector, 1,
+			connectorStatePollInterval, time.Now().Add(restartTimeout))
+		if err == nil {
+			changed.Connectors = connectors
+		}
+		return changed
 	}
 }
 
@@ -458,6 +487,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{"Refresh", keymap.Hint(actionRefresh)},
 		{"Pause", keymap.Hint(actionPause)},
 		{"Resume", keymap.Hint(actionResume)},
+		{"Stop", keymap.Hint(actionStop)},
 		{"Restart", keymap.Hint(actionRestart)},
 	}
 }
@@ -661,6 +691,13 @@ func New(
 		notifierCmdBar,
 		func(msg kcadmin.ResumingErrMsg, m *notifier.Model) (bool, tea.Cmd) {
 			return true, m.ShowErrorMsg("Unable to resume", msg.Err)
+		},
+	)
+
+	cmdbar.BindNotificationHandler(
+		notifierCmdBar,
+		func(msg kcadmin.StoppingErrMsg, m *notifier.Model) (bool, tea.Cmd) {
+			return true, m.ShowErrorMsg("Unable to stop", msg.Err)
 		},
 	)
 
