@@ -12,6 +12,33 @@ import (
 	"time"
 )
 
+// leaderlessClient has no leader for the partitions the first few times.
+type leaderlessClient struct {
+	sarama.Client
+	err      error
+	failures int
+}
+
+func (c *leaderlessClient) GetOffset(string, int32, int64) (int64, error) {
+	if c.failures > 0 {
+		c.failures--
+		return -1, c.err
+	}
+	return 7, nil
+}
+
+func TestOffsetAtWaitsForALeader(t *testing.T) {
+	client := &leaderlessClient{err: sarama.ErrNotLeaderForPartition, failures: 2}
+	offset, err := (&SaramaKafkaAdmin{client: client}).offsetAt("new", 0, sarama.OffsetNewest)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(7), offset)
+
+	client = &leaderlessClient{err: sarama.ErrTopicAuthorizationFailed, failures: 2}
+	_, err = (&SaramaKafkaAdmin{client: client}).offsetAt("secret", 0, sarama.OffsetNewest)
+	assert.ErrorIs(t, err, sarama.ErrTopicAuthorizationFailed)
+	assert.Equal(t, 1, client.failures, "other errors are not tried again")
+}
+
 func TestReadRecords(t *testing.T) {
 	t.Run("Empty topic", func(t *testing.T) {
 		topic := topicName()
@@ -42,6 +69,8 @@ func TestReadRecords(t *testing.T) {
 
 		select {
 		case <-rsm.EmptyTopic:
+		case err := <-rsm.Err:
+			t.Fatal("unable to read the topic", err)
 		case <-ctx.Done():
 			t.Fatal("timed out waiting for EmptyTopic signal")
 		}

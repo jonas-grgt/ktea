@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"github.com/jonas-grgt/ktea/serdes"
 	"slices"
 	"strconv"
@@ -891,6 +892,24 @@ func (ka *SaramaKafkaAdmin) determineOffsetsFromBeginning(
 	return startOffset, endOffset
 }
 
+const (
+	leaderRetries = 10
+	leaderBackoff = 200 * time.Millisecond
+)
+
+// offsetAt returns the offset at timestamp. A partition has no leader for a moment after its topic is created or its leader
+// moved, the client retries that only once and without waiting.
+func (ka *SaramaKafkaAdmin) offsetAt(topic string, partition int32, timestamp int64) (int64, error) {
+	for retry := 0; ; retry++ {
+		offset, err := ka.client.GetOffset(topic, partition, timestamp)
+		noLeader := errors.Is(err, sarama.ErrNotLeaderForPartition) || errors.Is(err, sarama.ErrLeaderNotAvailable)
+		if !noLeader || retry == leaderRetries {
+			return offset, err
+		}
+		time.Sleep(leaderBackoff)
+	}
+}
+
 func (ka *SaramaKafkaAdmin) fetchOffsets(
 	partitions []int,
 	topicName string,
@@ -908,7 +927,7 @@ func (ka *SaramaKafkaAdmin) fetchOffsets(
 		log.Debug("Fetching offsets", "topic", topicName, "partition", partition)
 
 		wg.Go(func() {
-			startOffset, err := ka.client.GetOffset(
+			startOffset, err := ka.offsetAt(
 				topicName,
 				int32(partition),
 				startPoint.time(),
@@ -924,7 +943,7 @@ func (ka *SaramaKafkaAdmin) fetchOffsets(
 				"startOffset", startOffset,
 			)
 
-			endOffset, err := ka.client.GetOffset(
+			endOffset, err := ka.offsetAt(
 				topicName,
 				int32(partition),
 				sarama.OffsetNewest,
