@@ -17,7 +17,7 @@ If you're a **k9s** user, you'll love **ktea**!
 - *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
 - *Consumer Group Insights*: Monitor consumer groups, view their members, track and reset offsets.
 - *Schema Registry Integration*: Browse, view, and register schemas effortlessly, with a compatibility check and a diff of every new version.
-- *Kafka Connect Integration*: List, pause, resume, restart, and delete connectors, view their configuration, and unfold them to see the state of their tasks and why they failed.
+- *Kafka Connect Integration*: List, pause, resume, restart, and delete connectors, view and edit their configuration, and unfold them to see the state of their tasks and why they failed.
 
 ## Contents
 
@@ -458,6 +458,22 @@ lagMonitor:
 > The lag is the end offset minus the committed offset. On compacted topics and topics written with transactions
 > the offsets have gaps (commit markers, removed records), so the lag can be higher than the number of records left to
 > read. Partitions without a committed offset are left out of the lag and counted separately.
+
+### Editing the config of a connector
+
+`e` on a connector (**Kafka Connect**), or on its config (`C-o`), opens the config as JSON in `$VISUAL`, `$EDITOR` or
+else `vi`.
+
+1. Save and close the editor. Nothing is sent when nothing changed.
+2. Connect checks the config. What it refuses is listed per setting, `e` continues with the text as it was typed.
+3. The **diff** is shown, `enter` applies it and `esc` discards it. Read it well: Connect does not report settings it
+   does not know, such as a misspelled name.
+4. Connect restarts the tasks. ktea follows them for up to 10 seconds and shows whether they run, or the stack trace
+   when one failed. A config that is applied is not rolled back when its tasks fail.
+
+The config is read again right before it is applied. If it was changed in the meantime nothing is applied, and the
+diff with the new config is shown to confirm again. Values that Connect masks (`****`) have to be filled in, applying
+them would replace the real password. The file is only readable by you and removed when the editor closes.
 
 ### Registering and evolving schemas
 

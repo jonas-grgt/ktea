@@ -109,6 +109,12 @@ func TestWaitForRestart(t *testing.T) {
 		assert.EqualValues(t, 3, calls)
 	})
 
+	t.Run("a running task goes down first", func(t *testing.T) {
+		state, calls := wait(time.Minute, 1, "RUNNING", "RESTARTING", "RUNNING")
+		assert.Equal(t, "RUNNING", state)
+		assert.EqualValues(t, 2+restartSteadyPolls, calls)
+	})
+
 	t.Run("shows what is there at the deadline", func(t *testing.T) {
 		state, _ := wait(20*time.Millisecond, noTask, "RUNNING")
 		assert.Equal(t, "RUNNING", state, "the other task of the connector stays failed")

@@ -9,6 +9,7 @@ import (
 	"github.com/jonas-grgt/ktea/ui"
 	"github.com/jonas-grgt/ktea/ui/clipper"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/editor"
 	"github.com/jonas-grgt/ktea/ui/pages"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_clusters_page"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_config_page"
@@ -64,8 +65,9 @@ func (m *Model) ToConnectorsPage() tea.Cmd {
 	return nil
 }
 
-func (m *Model) ToConnectorConfigPage(connector string) tea.Cmd {
-	page, cmd := kcon_config_page.New(m, m.kca, clipper.New(), m.kconName, connector)
+func (m *Model) ToConnectorConfigPage(connector string, edit bool) tea.Cmd {
+	page, cmd := kcon_config_page.New(
+		m, m.kca, clipper.New(), editor.Open("connector.json"), m.kconName, connector, edit)
 	m.active = page
 	m.statusbar.SetProvider(m.active)
 	return cmd

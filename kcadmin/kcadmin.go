@@ -20,6 +20,7 @@ type Admin interface {
 	Resumer
 	Restarter
 	ConfigReader
+	ConfigEditor
 }
 
 // ConnectorLister defines the behavior of listing active Kafka connectors.
@@ -209,7 +210,8 @@ func execReq[T any](
 
 	kadmin.MaybeIntroduceLatency()
 
-	log.Debug("Executing request", "request", req)
+	// not the request itself, its headers have the credentials
+	log.Debug("Executing request", "method", req.Method, "url", req.URL.Redacted())
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -254,15 +256,27 @@ func execReq[T any](
 	}
 }
 
-// responseError is the error Connect explains in the body of resp, or its status code when there is none.
+// ResponseError is a request that Connect answered with an error.
+type ResponseError struct {
+	Status int
+	// Message is the explanation of Connect, empty when there is none
+	Message string
+}
+
+func (e *ResponseError) Error() string {
+	if e.Message == "" {
+		return fmt.Sprintf("Error unexpected response code (%d)", e.Status)
+	}
+	return fmt.Sprintf("%s (%d)", e.Message, e.Status)
+}
+
 func responseError(resp *http.Response) error {
 	var body struct {
 		Message string `json:"message"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Message == "" {
-		return fmt.Errorf("Error unexpected response code (%d)", resp.StatusCode)
-	}
-	return fmt.Errorf("%s (%d)", body.Message, resp.StatusCode)
+	// a body that is not JSON, of a proxy for example, has no message
+	_ = json.NewDecoder(resp.Body).Decode(&body)
+	return &ResponseError{resp.StatusCode, body.Message}
 }
 
 func New(c Client, config *config.KafkaConnectConfig) *DefaultKcAdmin {

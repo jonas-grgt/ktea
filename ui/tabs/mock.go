@@ -226,11 +226,12 @@ func (m *MockKConTabNavigator) ToConnectorsPage() tea.Cmd {
 
 type ToConnectorConfigPageCalledMsg struct {
 	Connector string
+	Edit      bool
 }
 
-func (m *MockKConTabNavigator) ToConnectorConfigPage(connector string) tea.Cmd {
+func (m *MockKConTabNavigator) ToConnectorConfigPage(connector string, edit bool) tea.Cmd {
 	return func() tea.Msg {
-		return ToConnectorConfigPageCalledMsg{connector}
+		return ToConnectorConfigPageCalledMsg{connector, edit}
 	}
 }
 
