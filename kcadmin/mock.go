@@ -19,6 +19,15 @@ type ConnectorResumeCalledMsg struct {
 	Name string
 }
 
+type ConnectorRestartCalledMsg struct {
+	Name string
+}
+
+type TaskRestartCalledMsg struct {
+	Name string
+	Task int
+}
+
 type Option func(*MockKcAdmin)
 
 type MockConnectorListingStartedMsg struct {
@@ -50,6 +59,14 @@ func (m *MockKcAdmin) Pause(name string) tea.Msg {
 
 func (m *MockKcAdmin) Resume(name string) tea.Msg {
 	return ConnectorResumeCalledMsg{name}
+}
+
+func (m *MockKcAdmin) RestartFailed(name string) tea.Msg {
+	return ConnectorRestartCalledMsg{name}
+}
+
+func (m *MockKcAdmin) RestartTask(name string, task int) tea.Msg {
+	return TaskRestartCalledMsg{name, task}
 }
 
 type MockConnectionCheckedMsg struct {

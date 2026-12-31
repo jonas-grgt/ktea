@@ -18,6 +18,7 @@ type Admin interface {
 	VersionLister
 	Pauser
 	Resumer
+	Restarter
 }
 
 // ConnectorLister defines the behavior of listing active Kafka connectors.
@@ -215,14 +216,12 @@ func execReq[T any](
 		ef(err)
 		return
 	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			log.Error("Error closing response body", "error", err)
+		}
+	}()
 	if resp.StatusCode >= 200 && resp.StatusCode <= 299 {
-
-		defer func(Body io.ReadCloser) {
-			err := Body.Close()
-			if err != nil {
-				ef(err)
-			}
-		}(resp.Body)
 
 		if resp.ContentLength == 0 || resp.StatusCode == http.StatusNoContent {
 			log.Info("Executed Request Successfully without content")
@@ -250,8 +249,19 @@ func execReq[T any](
 		sf(res)
 	} else {
 		log.Error("Error", "statusCode", resp.StatusCode)
-		ef(fmt.Errorf("Error unexpected response code (%d)", resp.StatusCode))
+		ef(responseError(resp))
 	}
+}
+
+// responseError is the error Connect explains in the body of resp, or its status code when there is none.
+func responseError(resp *http.Response) error {
+	var body struct {
+		Message string `json:"message"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Message == "" {
+		return fmt.Errorf("Error unexpected response code (%d)", resp.StatusCode)
+	}
+	return fmt.Errorf("%s (%d)", body.Message, resp.StatusCode)
 }
 
 func New(c Client, config *config.KafkaConnectConfig) *DefaultKcAdmin {

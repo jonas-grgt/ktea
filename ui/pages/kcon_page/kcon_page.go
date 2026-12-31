@@ -34,6 +34,7 @@ var (
 	actionPause   = keymap.Define("kcon.pause", "kcon", "P")
 	actionResume  = keymap.Define("kcon.resume", "kcon", "R")
 	actionToggle  = keymap.Define("kcon.toggle", "kcon", "enter")
+	actionRestart = keymap.Define("kcon.restart", "kcon", "ctrl+r")
 )
 
 type Model struct {
@@ -60,8 +61,9 @@ type Model struct {
 
 	connectorName string
 	state
-	stateChangingConnectorName string
-	connectorChangeState       string
+	// changing is the connector or task being paused, resumed or restarted, nil when there is none
+	changing             *node
+	connectorChangeState string
 
 	// req is the connector listing the page waits for, the results of older
 	// listings, also those of the page of another Connect cluster, are dropped
@@ -131,8 +133,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	case kcadmin.ConnectorListingErrMsg:
 		if msg.ReqID != 0 && msg.ReqID == m.stateReq.Current() {
 			// the wait for the connector state timed out
-			m.stsSpinner = nil
-			m.stateChangingConnectorName = ""
+			m.stopChanging()
 		} else if m.req.Stale(msg.ReqID) {
 			return nil
 		}
@@ -163,8 +164,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				m.toggleSelected()
 				return nil
 			}
+		case keymap.Matches(msg, actionRestart):
+			if !m.cmdBar.IsFocussed() {
+				return m.restartSelected()
+			}
 		case keymap.Matches(msg, actionPause):
-			if m.stateChangingConnectorName == "" {
+			if m.changing == nil {
 				var name = m.selectedConnector()
 				log.Debug("Pausing", "connector name", name)
 				m.connectorChangeState = "PAUSING"
@@ -177,7 +182,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 				}
 			}
 		case keymap.Matches(msg, actionResume):
-			if m.stateChangingConnectorName == "" {
+			if m.changing == nil {
 				var name = m.selectedConnector()
 				m.connectorChangeState = "RESUMING"
 				log.Debug("Resuming", "connector name", name)
@@ -214,22 +219,30 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	case kcadmin.ResumingStartedMsg:
 		var name = m.selectedConnector()
-		cmd := m.newSpinner(name)
+		cmd := m.newSpinner(node{name, noTask})
 		return tea.Batch(cmd, msg.AwaitCompletion)
 	case kcadmin.ResumeRequestedMsg:
 		return m.awaitConnectorState("RUNNING")
 
 	case kcadmin.PausingStartedMsg:
 		var name = m.selectedConnector()
-		cmd := m.newSpinner(name)
+		cmd := m.newSpinner(node{name, noTask})
 		return tea.Batch(cmd, msg.AwaitCompletion)
 	case kcadmin.PauseRequestedMsg:
 		return m.awaitConnectorState("PAUSED")
 
+	case kcadmin.RestartStartedMsg:
+		cmd := m.newSpinner(node{msg.Name, msg.Task})
+		return tea.Batch(cmd, msg.AwaitCompletion)
+	case kcadmin.RestartRequestedMsg:
+		return m.awaitRestart(node{msg.Name, msg.Task})
+
+	case kcadmin.PausingErrMsg, kcadmin.ResumingErrMsg, kcadmin.RestartErrMsg:
+		m.stopChanging()
+
 	case ConnectorStateChanged:
-		m.stsSpinner = nil
+		m.stopChanging()
 		m.connectors = msg.Connectors
-		m.stateChangingConnectorName = ""
 
 	case kcadmin.ConnectorListingStartedMsg:
 		cmds = append(cmds, msg.AwaitCompletion)
@@ -261,11 +274,17 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-func (m *Model) newSpinner(name string) tea.Cmd {
+// stopChanging ends the change in progress, so another one can be started.
+func (m *Model) stopChanging() {
+	m.stsSpinner = nil
+	m.changing = nil
+}
+
+func (m *Model) newSpinner(n node) tea.Cmd {
 	model := spinner.New()
 	m.stsSpinner = &model
 	m.stsSpinner.Spinner = spinner.Dot
-	m.stateChangingConnectorName = name
+	m.changing = &n
 	return m.stsSpinner.Tick
 }
 
@@ -302,10 +321,14 @@ var connectorStatePollInterval = 500 * time.Millisecond
 // awaitConnectorState returns a command waiting for the connector being changed to reach state.
 // Everything the command needs is read here, a Cmd runs on its own goroutine.
 func (m *Model) awaitConnectorState(state string) tea.Cmd {
+	if m.changing == nil {
+		// an error of another request already ended the change
+		return nil
+	}
 	ctx := m.ctx
 	id := m.stateReq.Start()
 	lister := m.kca
-	name := m.stateChangingConnectorName
+	name := m.changing.connector
 	deadline := time.Now().Add(connectorStateTimeout)
 	return func() tea.Msg {
 		return waitForConnectorState(ctx, lister, name, state, deadline, id)
@@ -380,11 +403,17 @@ func reachedState(status kcadmin.ConnectorStatus, state string) bool {
 
 // selectedConnector is the connector of the selected row, which can be one of its tasks.
 func (m *Model) selectedConnector() string {
+	n, _ := m.selectedNode()
+	return n.connector
+}
+
+// selectedNode is the connector or task of the selected row.
+func (m *Model) selectedNode() (node, bool) {
 	cursor := m.table.Cursor()
 	if cursor < 0 || cursor >= len(m.shown) {
-		return ""
+		return node{}, false
 	}
-	return m.shown[cursor].connector
+	return m.shown[cursor].of, true
 }
 
 func (m *Model) confirmDelete(connector string) {
@@ -417,6 +446,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{"Refresh", keymap.Hint(actionRefresh)},
 		{"Pause", keymap.Hint(actionPause)},
 		{"Resume", keymap.Hint(actionResume)},
+		{"Restart", keymap.Hint(actionRestart)},
 	}
 }
 
@@ -605,6 +635,27 @@ func New(
 		) (bool, tea.Cmd) {
 			m.ShowError(fmt.Errorf("Other connector already in progress of changing state, wait until it completes."))
 			return true, m.AutoHideCmd("kcons-page")
+		},
+	)
+
+	cmdbar.BindNotificationHandler(
+		notifierCmdBar,
+		func(msg kcadmin.PausingErrMsg, m *notifier.Model) (bool, tea.Cmd) {
+			return true, m.ShowErrorMsg("Unable to pause", msg.Err)
+		},
+	)
+
+	cmdbar.BindNotificationHandler(
+		notifierCmdBar,
+		func(msg kcadmin.ResumingErrMsg, m *notifier.Model) (bool, tea.Cmd) {
+			return true, m.ShowErrorMsg("Unable to resume", msg.Err)
+		},
+	)
+
+	cmdbar.BindNotificationHandler(
+		notifierCmdBar,
+		func(msg kcadmin.RestartErrMsg, m *notifier.Model) (bool, tea.Cmd) {
+			return true, m.ShowErrorMsg("Unable to restart", msg.Err)
 		},
 	)
 
