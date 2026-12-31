@@ -38,6 +38,7 @@ var (
 	actionRestart = keymap.Define("kcon.restart", "kcon", "ctrl+r")
 	actionConfig  = keymap.Define("kcon.config", "kcon", "ctrl+o")
 	actionEdit    = keymap.Define("kcon.edit", "kcon", "e")
+	actionOffsets = keymap.Define("kcon.offsets", "kcon", "o")
 )
 
 type Model struct {
@@ -170,6 +171,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		case keymap.Matches(msg, actionConfig):
 			if name := m.selectedConnector(); name != "" && !m.cmdBar.IsFocussed() {
 				return m.navigator.ToConnectorConfigPage(name, false)
+			}
+		case keymap.Matches(msg, actionOffsets):
+			if name := m.selectedConnector(); name != "" && !m.cmdBar.IsFocussed() {
+				return m.navigator.ToConnectorOffsetsPage(name)
 			}
 		case keymap.Matches(msg, actionEdit):
 			if name := m.selectedConnector(); name != "" && !m.cmdBar.IsFocussed() {
@@ -481,6 +486,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{"Fold/Unfold", keymap.Hint(actionToggle)},
 		{"Config", keymap.Hint(actionConfig)},
 		{"Edit Config", keymap.Hint(actionEdit)},
+		{"Offsets", keymap.Hint(actionOffsets)},
 		{"Search", cmdbar.SearchHint()},
 		{"Delete", cmdbar.DeleteHint()},
 		{"Sort", cmdbar.SortHint()},

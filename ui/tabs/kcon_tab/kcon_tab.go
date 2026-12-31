@@ -13,6 +13,7 @@ import (
 	"github.com/jonas-grgt/ktea/ui/pages"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_clusters_page"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_config_page"
+	"github.com/jonas-grgt/ktea/ui/pages/kcon_offsets_page"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_page"
 	"net/http"
 )
@@ -21,7 +22,7 @@ type Model struct {
 	active    pages.Page
 	statusbar *statusbar.Model
 	kconsPage *kcon_clusters_page.Model
-	// the connectors of the Connect cluster opened last, kept while the config of one is shown
+	// the connectors of the Connect cluster opened last, kept while the config or offsets of one are shown
 	kconPage *kcon_page.Model
 	kca      kcadmin.Admin
 	kconName string
@@ -42,11 +43,11 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	// in case the active page might have changed, update the statusbar provider
 	m.statusbar.SetProvider(m.active)
 
-	if _, ok := m.active.(*kcon_config_page.Model); ok {
+	if m.kconPage != nil && m.active != pages.Page(m.kconPage) && m.active != pages.Page(m.kconsPage) {
 		switch msg.(type) {
 		case tea.KeyMsg, tea.MouseMsg, tea.PasteMsg:
 		default:
-			// the connectors behind the config still follow a listing, pause or restart
+			// the connectors behind the page of one still follow a listing, pause or restart
 			return tea.Batch(m.active.Update(msg), m.kconPage.Update(msg))
 		}
 	}
@@ -68,6 +69,14 @@ func (m *Model) ToConnectorsPage() tea.Cmd {
 func (m *Model) ToConnectorConfigPage(connector string, edit bool) tea.Cmd {
 	page, cmd := kcon_config_page.New(
 		m, m.kca, clipper.New(), editor.Open("connector.json"), m.kconName, connector, edit)
+	m.active = page
+	m.statusbar.SetProvider(m.active)
+	return cmd
+}
+
+func (m *Model) ToConnectorOffsetsPage(connector string) tea.Cmd {
+	page, cmd := kcon_offsets_page.New(
+		m, m.kca, clipper.New(), editor.Open("offsets.json"), m.kconName, connector)
 	m.active = page
 	m.statusbar.SetProvider(m.active)
 	return cmd

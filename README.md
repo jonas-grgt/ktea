@@ -17,7 +17,7 @@ If you're a **k9s** user, you'll love **ktea**!
 - *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
 - *Consumer Group Insights*: Monitor consumer groups, view their members, track and reset offsets.
 - *Schema Registry Integration*: Browse, view, and register schemas effortlessly, with a compatibility check and a diff of every new version.
-- *Kafka Connect Integration*: List, pause, resume, stop, restart, and delete connectors, view and edit their configuration, and unfold them to see the state of their tasks and why they failed.
+- *Kafka Connect Integration*: List, pause, resume, stop, restart, and delete connectors, view and edit their configuration and offsets, and unfold them to see the state of their tasks and why they failed.
 
 ## Contents
 
@@ -474,6 +474,22 @@ else `vi`.
 The config is read again right before it is applied. If it was changed in the meantime nothing is applied, and the
 diff with the new config is shown to confirm again. Values that Connect masks (`****`) have to be filled in, applying
 them would replace the real password. The file is only readable by you and removed when the editor closes.
+
+### Changing the offsets of a connector
+
+`o` on a connector (**Kafka Connect**) shows how far it is: the offsets of a sink in its topics, or the position of a
+source in the system it reads. `e` opens them as JSON in your editor, the connector keeps running meanwhile.
+
+- Change an offset to go back or forward. Going back repeats records, going forward skips them.
+- Set an `offset` to `null` to reset that partition, or all of them to start over.
+
+The **diff** is shown first. `enter` then stops the connector, changes only the offsets that differ, and brings the
+connector back in the state it had: running, paused or stopped. Every step is shown with the time that is left. When
+the connector does not stop within 30 seconds nothing is changed, and it is started again. If ktea is closed half way
+the connector can stay stopped, `R` in the list starts it.
+
+Connect cannot always tell whether a source connector uses the changed offsets, what it answers is shown. Viewing
+offsets and stopping connectors needs Kafka Connect 3.5, changing offsets 3.6.
 
 ### Registering and evolving schemas
 

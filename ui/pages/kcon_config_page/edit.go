@@ -10,6 +10,8 @@ import (
 
 	"github.com/jonas-grgt/ktea/async"
 	"github.com/jonas-grgt/ktea/kcadmin"
+	"github.com/jonas-grgt/ktea/ui/components/banner"
+	"github.com/jonas-grgt/ktea/ui/editor"
 )
 
 type phase int
@@ -37,34 +39,22 @@ const (
 	followTimeout = 10 * time.Second
 	// followSteadyPolls is how many listings in a row the tasks have to be up, their restart can take a moment to begin.
 	followSteadyPolls = 8
-	// instantClose is how soon an editor returns when it does not wait for its window to be closed.
-	instantClose = time.Second
 )
 
 var followInterval = 500 * time.Millisecond
 
-type level int
-
-const (
-	success level = iota
-	warning
-	failure
-)
-
 // outcome is how an edit ended.
 type outcome struct {
-	level level
+	level banner.Level
 	title string
 	// details are shown below the title, the config when empty
 	details string
 }
 
-// BackgroundMsg is the result of a step of an edit, it has to reach the page also when another tab is viewed.
-type BackgroundMsg interface{ background() }
-
+// background is a tabs.KConBackgroundMsg, id is the step it is the result of.
 type background struct{ id async.ReqID }
 
-func (background) background() {}
+func (background) KConBackground() {}
 
 type editedMsg struct {
 	background
@@ -110,23 +100,19 @@ func (m *Model) openEditor(text string) tea.Cmd {
 
 func (m *Model) onEdited(msg editedMsg) tea.Cmd {
 	if msg.err != nil {
-		return m.finish(failure, "Not applied, the editor failed", msg.err.Error()+"\n\nNothing was sent to Kafka Connect.")
+		return m.finish(banner.Failure, "Not applied, the editor failed", msg.err.Error()+"\n\nNothing was sent to Kafka Connect.")
 	}
 	m.pending = msg.text
 	edited, err := kcadmin.ParseConfig(m.connector, msg.text)
 	if err != nil {
-		return m.finish(failure, "Not applied, the config is invalid", err.Error())
+		return m.finish(banner.Failure, "Not applied, the config is invalid", err.Error())
 	}
 	if edited == m.config {
 		m.pending = ""
-		title := "No changes, nothing was applied"
-		if msg.took < instantClose {
-			title += ". An editor with its own window has to wait for it, such as EDITOR=\"code --wait\""
-		}
-		return m.finish(warning, title, "")
+		return m.finish(banner.Warning, "No changes, nothing was applied"+editor.WaitHint(msg.took), "")
 	}
 	if masked := kcadmin.MaskedSettings(edited); len(masked) > 0 {
-		return m.finish(failure, "Not applied, Connect masked values that would be lost",
+		return m.finish(banner.Failure, "Not applied, Connect masked values that would be lost",
 			"Fill in the real value of:\n\n"+strings.Join(masked, "\n"))
 	}
 	m.edited = edited
@@ -141,14 +127,14 @@ func (m *Model) onEdited(msg editedMsg) tea.Cmd {
 
 func (m *Model) onChecked(msg checkedMsg) tea.Cmd {
 	if msg.err != nil {
-		return m.finish(failure, "Not applied, the config could not be checked", msg.err.Error())
+		return m.finish(banner.Failure, "Not applied, the config could not be checked", msg.err.Error())
 	}
 	if len(msg.problems) > 0 {
 		var details []string
 		for _, p := range msg.problems {
 			details = append(details, p.Setting+"\n    "+p.Message)
 		}
-		return m.finish(failure, fmt.Sprintf("Not applied, Connect found %s", count(len(msg.problems), "problem")),
+		return m.finish(banner.Failure, fmt.Sprintf("Not applied, Connect found %s", count(len(msg.problems), "problem")),
 			strings.Join(details, "\n\n"))
 	}
 	m.setPhase(reviewing)
@@ -171,7 +157,7 @@ func (m *Model) onApplied(msg appliedMsg) tea.Cmd {
 		m.config = changed.Current
 		if m.config == m.edited {
 			m.pending = ""
-			return m.finish(warning, "Someone else already applied the same config", "")
+			return m.finish(banner.Warning, "Someone else already applied the same config", "")
 		}
 		// review it again, now against what it became
 		m.changedMeanwhile = true
@@ -180,9 +166,9 @@ func (m *Model) onApplied(msg appliedMsg) tea.Cmd {
 	case errors.Is(msg.err, kcadmin.ErrMaybeApplied):
 		// read it again on the next edit, it is not known what the config is
 		m.pending = ""
-		return m.finish(warning, "Unclear whether the config was applied, open it again to see", msg.err.Error())
+		return m.finish(banner.Warning, "Unclear whether the config was applied, open it again to see", msg.err.Error())
 	case msg.err != nil:
-		return m.finish(failure, "Not applied, Connect refused the config", msg.err.Error())
+		return m.finish(banner.Failure, "Not applied, Connect refused the config", msg.err.Error())
 	}
 
 	m.config, m.pending = m.edited, ""
@@ -198,7 +184,7 @@ func (m *Model) onApplied(msg appliedMsg) tea.Cmd {
 
 func (m *Model) onFollowed(msg followedMsg) tea.Cmd {
 	if msg.err != nil {
-		return m.finish(warning, "Applied, but the state of the tasks could not be read", msg.err.Error())
+		return m.finish(banner.Warning, "Applied, but the state of the tasks could not be read", msg.err.Error())
 	}
 	o := outcomeOf((*msg.connectors)[m.connector].Status)
 	m.finish(o.level, o.title, o.details)
@@ -216,7 +202,7 @@ func listed(connectors *kcadmin.Connectors) tea.Cmd {
 // outcomeOf tells how the connector does with the config that was applied to it.
 func outcomeOf(status kcadmin.ConnectorStatus) outcome {
 	if status.Connector.State == "FAILED" {
-		return outcome{failure, "Applied, but the connector failed", status.Connector.Trace}
+		return outcome{banner.Failure, "Applied, but the connector failed", status.Connector.Trace}
 	}
 	running, failed, trace := 0, 0, ""
 	for _, t := range status.Tasks {
@@ -233,19 +219,19 @@ func outcomeOf(status kcadmin.ConnectorStatus) outcome {
 	tasks := fmt.Sprintf("%d/%d tasks running", running, len(status.Tasks))
 	switch {
 	case failed > 0:
-		return outcome{failure, fmt.Sprintf("Applied, but %s failed", count(failed, "task")), trace}
+		return outcome{banner.Failure, fmt.Sprintf("Applied, but %s failed", count(failed, "task")), trace}
 	case status.Connector.State != "RUNNING":
-		return outcome{warning, "Applied, the connector is " + status.Connector.State, ""}
+		return outcome{banner.Warning, "Applied, the connector is " + status.Connector.State, ""}
 	case len(status.Tasks) == 0:
-		return outcome{warning, "Applied, but there are no tasks yet", ""}
+		return outcome{banner.Warning, "Applied, but there are no tasks yet", ""}
 	case running < len(status.Tasks):
-		return outcome{warning, fmt.Sprintf("Applied, %s after %s", tasks, followTimeout), ""}
+		return outcome{banner.Warning, fmt.Sprintf("Applied, %s after %s", tasks, followTimeout), ""}
 	default:
-		return outcome{success, "Applied, " + tasks, ""}
+		return outcome{banner.Success, "Applied, " + tasks, ""}
 	}
 }
 
-func (m *Model) finish(l level, title, details string) tea.Cmd {
+func (m *Model) finish(l banner.Level, title, details string) tea.Cmd {
 	m.outcome = outcome{l, title, details}
 	m.setPhase(finished)
 	return nil

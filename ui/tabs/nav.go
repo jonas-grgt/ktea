@@ -98,10 +98,15 @@ type ClustersTabNavigator interface {
 	ToClustersPage() tea.Cmd
 }
 
+// KConBackgroundMsg is the result of a step of changing a connector. It has to reach the page that waits for it also
+// when another tab is viewed.
+type KConBackgroundMsg interface{ KConBackground() }
+
 type KConTabNavigator interface {
 	ToKConsPage() tea.Cmd
 	// ToConnectorsPage returns to the connectors of the Connect cluster that was opened last.
 	ToConnectorsPage() tea.Cmd
 	// ToConnectorConfigPage shows the config of the connector, opened in the editor with edit.
 	ToConnectorConfigPage(connector string, edit bool) tea.Cmd
+	ToConnectorOffsetsPage(connector string) tea.Cmd
 }

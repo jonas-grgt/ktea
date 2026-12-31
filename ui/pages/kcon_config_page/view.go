@@ -1,7 +1,6 @@
 package kcon_config_page
 
 import (
-	"image/color"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -10,16 +9,16 @@ import (
 	"github.com/jonas-grgt/ktea/kontext"
 	"github.com/jonas-grgt/ktea/styles"
 	"github.com/jonas-grgt/ktea/ui"
-	"github.com/jonas-grgt/ktea/ui/components/cmdbar"
+	"github.com/jonas-grgt/ktea/ui/components/banner"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"github.com/jonas-grgt/ktea/ui/diff"
 )
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
 	head := m.notifier.View(ktx, renderer)
-	if banner := m.banner(ktx.WindowWidth); banner != "" {
-		ktx.AvailableHeight -= lipgloss.Height(banner)
-		head = ui.JoinVertical(lipgloss.Top, head, banner)
+	if b := m.banner(ktx.WindowWidth); b != "" {
+		ktx.AvailableHeight -= lipgloss.Height(b)
+		head = ui.JoinVertical(lipgloss.Top, head, b)
 	}
 
 	// the box has its full size while the config is read, so the page does not jump when it arrives
@@ -59,12 +58,12 @@ func (m *Model) diff(width int) []string {
 
 // banner tells how far the edit is, or how it ended. It is empty when nothing is edited.
 func (m *Model) banner(width int) string {
-	text, c := "", styles.Current.TextMuted
+	text, level := "", banner.Progress
 	switch m.phase {
 	case checking:
 		text = "Checking the config…"
 	case reviewing:
-		text, c = "Not applied yet: "+keymap.Hint(actionApply)+" applies these changes and restarts the tasks", styles.Current.Highlight
+		text, level = "Not applied yet: "+keymap.Hint(actionApply)+" applies these changes and restarts the tasks", banner.Warning
 		if m.changedMeanwhile {
 			text = "Not applied, the config was changed in the meantime. This is the difference with the new one: " +
 				keymap.Hint(actionApply) + " applies it"
@@ -74,25 +73,11 @@ func (m *Model) banner(width int) string {
 	case following:
 		text = "Applied, waiting for the tasks to start…"
 	case finished:
-		text, c = m.outcome.title, m.outcome.level.color()
-		text = map[level]string{success: "✔ ", warning: "! ", failure: "✘ "}[m.outcome.level] + text
+		text, level = m.outcome.level.Mark()+m.outcome.title, m.outcome.level
 	default:
 		return ""
 	}
-	return styles.CmdBarWithWidth(width - cmdbar.BorderedPadding).
-		BorderForeground(c).
-		Render(styles.FG(c).Bold(true).Render(text))
-}
-
-func (l level) color() color.Color {
-	switch l {
-	case success:
-		return styles.Current.Success
-	case failure:
-		return styles.Current.Error
-	default:
-		return styles.Current.Highlight
-	}
+	return banner.Render(level, text, width)
 }
 
 func (m *Model) Shortcuts() []statusbar.Shortcut {

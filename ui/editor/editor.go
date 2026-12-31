@@ -9,12 +9,24 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 )
 
 // Editor lets the user edit text, done gets the text as it was saved.
 type Editor func(text string, done func(edited string, err error) tea.Msg) tea.Cmd
+
+// instantClose is how soon an editor returns when it does not wait for its window to be closed.
+const instantClose = time.Second
+
+// WaitHint explains why there can be no changes, when the editor was only open for took.
+func WaitHint(took time.Duration) string {
+	if took >= instantClose {
+		return ""
+	}
+	return ". An editor with its own window has to wait for it, such as EDITOR=\"code --wait\""
+}
 
 // Open edits text in $VISUAL, $EDITOR or else vi, as a file with the given name. ktea is suspended meanwhile.
 func Open(name string) Editor {

@@ -44,6 +44,7 @@ var sections = []struct{ scope, name string }{
 	{"kcon_clusters", "Kafka Connect Clusters"},
 	{"kcon", "Kafka Connect"},
 	{"kcon_config", "Connector Config"},
+	{"kcon_offsets", "Connector Offsets"},
 	{"clusters", "Clusters"},
 	{"ccloud", "Confluent Cloud"},
 	{"upsert_cluster", "Edit Cluster"},

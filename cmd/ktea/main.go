@@ -19,7 +19,6 @@ import (
 	"github.com/jonas-grgt/ktea/ui/components/tab"
 	"github.com/jonas-grgt/ktea/ui/mouse"
 	"github.com/jonas-grgt/ktea/ui/pages/clusters_page"
-	"github.com/jonas-grgt/ktea/ui/pages/kcon_config_page"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_page"
 	"github.com/jonas-grgt/ktea/ui/tabs"
 	"github.com/jonas-grgt/ktea/ui/tabs/cgroups_tab"
@@ -314,7 +313,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		kcadmin.RestartStartedMsg, kcadmin.RestartRequestedMsg, kcadmin.RestartErrMsg,
 		kcadmin.ConfigReadingStartedMsg, kcadmin.ConfigReadMsg, kcadmin.ConfigReadingErrMsg,
 		kcon_page.ConnectorStateChanged,
-		kcon_config_page.BackgroundMsg:
+		tabs.KConBackgroundMsg:
 		if m.kconTabCtrl != nil {
 			return m, m.kconTabCtrl.Update(msg)
 		}

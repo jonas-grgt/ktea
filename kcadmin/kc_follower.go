@@ -31,7 +31,7 @@ func Follow(
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		connectors, err := list(lister)
+		connectors, err := ListConnectors(lister)
 		if err != nil {
 			log.Error("Error listing connectors while following", "connector", name, "error", err)
 			lastErr = err
@@ -61,7 +61,8 @@ func Follow(
 	}
 }
 
-func list(lister ConnectorLister) (*Connectors, error) {
+// ListConnectors lists the connectors and waits for the result, it is called from a tea.Cmd.
+func ListConnectors(lister ConnectorLister) (*Connectors, error) {
 	msg := lister.ListActiveConnectors()
 	if started, ok := msg.(ConnectorListingStartedMsg); ok {
 		msg = started.AwaitCompletion()
