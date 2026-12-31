@@ -142,6 +142,7 @@ func TestActionsOnATaskApplyToItsConnector(t *testing.T) {
 
 	assert.Equal(t, kcadmin.ConnectorPauseCalledMsg{Name: "a-sink"}, page.Update(tests.Key('P'))())
 	assert.Equal(t, tabs.ToConnectorConfigPageCalledMsg{Connector: "a-sink"}, page.Update(tests.Ctrl('o'))())
+	assert.Equal(t, tabs.ToConnectorConfigPageCalledMsg{Connector: "a-sink", Edit: true}, page.Update(tests.Key('e'))())
 	page.Update(tests.Key(tea.KeyF2))
 	assert.Contains(t, renderTree(page), "a-sink will be deleted permanently")
 }

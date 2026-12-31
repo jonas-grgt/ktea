@@ -20,7 +20,7 @@ import (
 const connectorConfig = "{\n  \"tasks.max\": \"1\",\n  \"topics\": \"orders\"\n}"
 
 func newPage(clip clipper.Writer) *Model {
-	page, _ := New(tabs.NewMockKConTabNavigator(), kcadmin.NewMock(), clip, "my-connect", "my-sink")
+	page, _ := New(tabs.NewMockKConTabNavigator(), kcadmin.NewMock(), clip, nil, "my-connect", "my-sink", false)
 	return page
 }
 
@@ -29,7 +29,7 @@ func render(page *Model) string {
 }
 
 func TestReadsTheConfigOfTheConnector(t *testing.T) {
-	_, cmd := New(tabs.NewMockKConTabNavigator(), kcadmin.NewMock(), clipper.NewMock(), "my-connect", "my-sink")
+	_, cmd := New(tabs.NewMockKConTabNavigator(), kcadmin.NewMock(), clipper.NewMock(), nil, "my-connect", "my-sink", false)
 
 	assert.Equal(t, kcadmin.ReadConfigCalledMsg{Name: "my-sink"}, cmd())
 }

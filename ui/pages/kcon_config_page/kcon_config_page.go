@@ -1,30 +1,39 @@
-// Package kcon_config_page shows the configuration of a Kafka Connect connector.
+// Package kcon_config_page shows and edits the configuration of a Kafka Connect connector.
 package kcon_config_page
 
 import (
+	"context"
+
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/jonas-grgt/ktea/async"
 	"github.com/jonas-grgt/ktea/kcadmin"
 	"github.com/jonas-grgt/ktea/keymap"
-	"github.com/jonas-grgt/ktea/kontext"
-	"github.com/jonas-grgt/ktea/styles"
 	"github.com/jonas-grgt/ktea/ui"
 	"github.com/jonas-grgt/ktea/ui/clipper"
 	"github.com/jonas-grgt/ktea/ui/components/cmdbar"
 	"github.com/jonas-grgt/ktea/ui/components/notifier"
-	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/diff"
+	"github.com/jonas-grgt/ktea/ui/editor"
 	"github.com/jonas-grgt/ktea/ui/tabs"
 )
 
 const notifierTag = "kcon-config-page"
 
 var (
-	actionBack = keymap.Define("kcon_config.back", "kcon_config", "esc")
-	actionCopy = keymap.Define("kcon_config.copy", "kcon_config", "c")
+	actionBack  = keymap.Define("kcon_config.back", "kcon_config", "esc")
+	actionCopy  = keymap.Define("kcon_config.copy", "kcon_config", "c")
+	actionEdit  = keymap.Define("kcon_config.edit", "kcon_config", "e")
+	actionApply = keymap.Define("kcon_config.apply", "kcon_config", "enter")
 )
+
+// ConnectAdmin is what the page needs of Kafka Connect.
+type ConnectAdmin interface {
+	kcadmin.ConfigReader
+	kcadmin.ConfigEditor
+	kcadmin.ConnectorLister
+}
 
 type Model struct {
 	notifier    *cmdbar.NotifierCmdBar
@@ -39,39 +48,56 @@ type Model struct {
 	navigator  tabs.KConTabNavigator
 	// req is the read the page waits for, the results of the page of another connector are dropped
 	req async.Tracker
+
+	kca    ConnectAdmin
+	editor editor.Editor
+	phase  phase
+	// step is the step of the edit the page waits for, the result of a cancelled one is dropped
+	step async.Tracker
+	// pending is the text as it was typed, kept until it is applied or discarded
+	pending string
+	// edited is the config in pending
+	edited string
+	hunks  []diff.Hunk
+	// changedMeanwhile is set when the config was changed by someone else since it was opened
+	changedMeanwhile bool
+	outcome          outcome
+	// ctx ends following the tasks when the page is left
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 type configCopiedMsg struct{}
 
 type copyErrMsg struct{ err error }
 
-func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
-	notifierView := m.notifier.View(ktx, renderer)
-
-	// the box has its full size while the config is read, so the page does not jump when it arrives
-	m.vp.SetWidth(ktx.WindowWidth - 3)
-	m.vp.SetHeight(ktx.AvailableHeight - 2)
-	switch {
-	case m.config != "":
-		// highlighted on every render to follow the theme
-		m.vp.SetContent(ui.PrettyPrintJson(m.config))
-	case m.failed:
-		m.vp.SetContent("")
-	default:
-		m.vp.SetContent(styles.FG(styles.Current.TextMuted).Render("Loading config…"))
-	}
-	return ui.JoinVertical(lipgloss.Top, notifierView, renderer.RenderWithStyle(m.vp.View(), styles.TextViewPort))
-}
-
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		switch {
-		case keymap.Matches(msg, actionBack):
-			return m.navigator.ToConnectorsPage()
-		case keymap.Matches(msg, actionCopy):
-			return m.copyConfig()
+		if cmd, handled := m.onKey(msg); handled {
+			return cmd
 		}
+	case editedMsg:
+		if m.step.Stale(msg.id) {
+			return nil
+		}
+		return m.onEdited(msg)
+	case checkedMsg:
+		if m.step.Stale(msg.id) {
+			return nil
+		}
+		return m.onChecked(msg)
+	case appliedMsg:
+		if m.step.Stale(msg.id) {
+			return nil
+		}
+		return m.onApplied(msg)
+	case followedMsg:
+		if m.step.Stale(msg.id) {
+			// not waited for anymore, the connectors page still shows it
+			return listed(msg.connectors)
+		}
+		return m.onFollowed(msg)
 	case kcadmin.ConfigReadingStartedMsg:
 		// also awaited when stale, so the read completes, its result is dropped below
 		return msg.AwaitCompletion
@@ -79,18 +105,55 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		if m.req.Stale(msg.ReqID) {
 			return nil
 		}
-		m.config = msg.Config
+		m.config, m.failed = msg.Config, false
+		if m.phase == opening {
+			m.notifier.Update(msg)
+			return m.openEditor(m.config)
+		}
 	case kcadmin.ConfigReadingErrMsg:
 		if m.req.Stale(msg.ReqID) {
 			return nil
 		}
-		m.failed = true
+		m.failed = m.config == ""
+		m.setPhase(viewing)
 	}
 
 	_, _, notifierCmd := m.notifier.Update(msg)
 	var vpCmd tea.Cmd
 	m.vp, vpCmd = m.vp.Update(msg)
 	return tea.Batch(notifierCmd, vpCmd)
+}
+
+func (m *Model) onKey(msg tea.KeyPressMsg) (cmd tea.Cmd, handled bool) {
+	switch {
+	case keymap.Matches(msg, actionBack):
+		switch m.phase {
+		case viewing:
+			m.cancel()
+			return m.navigator.ToConnectorsPage(), true
+		case editing, applying:
+			// Connect is changing the config, the outcome has to be seen
+		default:
+			m.stopEditing()
+		}
+		return nil, true
+	case keymap.Matches(msg, actionEdit):
+		if m.phase == viewing || m.phase == reviewing || m.phase == finished {
+			return m.startEditing(), true
+		}
+		return nil, true
+	case keymap.Matches(msg, actionApply):
+		if m.phase == reviewing {
+			return m.apply(), true
+		}
+		return nil, true
+	case keymap.Matches(msg, actionCopy):
+		if m.phase == viewing {
+			return m.copyConfig(), true
+		}
+		return nil, true
+	}
+	return nil, false
 }
 
 func (m *Model) copyConfig() tea.Cmd {
@@ -103,24 +166,20 @@ func (m *Model) copyConfig() tea.Cmd {
 	return ui.PublishMsg(configCopiedMsg{})
 }
 
-func (m *Model) Shortcuts() []statusbar.Shortcut {
-	return []statusbar.Shortcut{
-		{Name: "Copy Config", Keybinding: keymap.Hint(actionCopy)},
-		{Name: "Go Back", Keybinding: keymap.Hint(actionBack)},
-	}
-}
-
 func (m *Model) Title() string {
 	return "Kafka Connect Clusters / " + m.clusterName + " / " + m.connector + " / Config"
 }
 
-// New creates the page and returns the command reading the config of connector.
+// New creates the page and returns the command reading the config of connector, which is opened in the
+// editor right away with startEditing.
 func New(
 	navigator tabs.KConTabNavigator,
-	reader kcadmin.ConfigReader,
+	kca ConnectAdmin,
 	clipWriter clipper.Writer,
+	edit editor.Editor,
 	clusterName string,
 	connector string,
+	startEditing bool,
 ) (*Model, tea.Cmd) {
 	m := &Model{
 		notifier:    newNotifier(),
@@ -129,14 +188,25 @@ func New(
 		connector:   connector,
 		clipWriter:  clipWriter,
 		navigator:   navigator,
+		kca:         kca,
+		editor:      edit,
 	}
+	m.ctx, m.cancel = context.WithCancel(context.Background())
 	// values such as queries can be much longer than a line
 	m.vp.SoftWrap = true
 
-	// tagged here, a Cmd runs on its own goroutine
-	id := m.req.Start()
-	return m, func() tea.Msg {
-		switch msg := reader.ReadConfig(connector).(type) {
+	if startEditing {
+		return m, m.startEditing()
+	}
+	return m, m.read()
+}
+
+// read starts reading the config, replacing the read the page waits for.
+// It is tagged here, a Cmd runs on its own goroutine.
+func (m *Model) read() tea.Cmd {
+	id, kca, connector := m.req.Start(), m.kca, m.connector
+	return func() tea.Msg {
+		switch msg := kca.ReadConfig(connector).(type) {
 		case kcadmin.ConfigReadingStartedMsg:
 			msg.ReqID = id
 			return msg
@@ -151,6 +221,10 @@ func New(
 
 func newNotifier() *cmdbar.NotifierCmdBar {
 	n := cmdbar.NewNotifierCmdBar(notifierTag)
+	cmdbar.BindNotificationHandler(n, func(_ kcadmin.ConfigReadMsg, m *notifier.Model) (bool, tea.Cmd) {
+		m.Idle()
+		return true, nil
+	})
 	cmdbar.BindNotificationHandler(n, func(msg kcadmin.ConfigReadingErrMsg, m *notifier.Model) (bool, tea.Cmd) {
 		return true, m.ShowErrorMsg("Unable to read config", msg.Err)
 	})

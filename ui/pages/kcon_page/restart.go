@@ -2,11 +2,9 @@ package kcon_page
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/log/v2"
 
 	"github.com/jonas-grgt/ktea/async"
 	"github.com/jonas-grgt/ktea/kcadmin"
@@ -50,8 +48,7 @@ func (m *Model) awaitRestart(n node) tea.Cmd {
 	}
 }
 
-// waitForRestart lists the connectors until n is up and stays up, until it failed again, or until the deadline.
-// Connect accepts a restart before it carries it out, so n can still be listed as failed at first.
+// waitForRestart follows the restart of n and returns the connectors as they are then, tagged with id.
 func waitForRestart(
 	ctx context.Context,
 	lister kcadmin.ConnectorLister,
@@ -59,70 +56,14 @@ func waitForRestart(
 	deadline time.Time,
 	id async.ReqID,
 ) tea.Msg {
-	var (
-		latest  *kcadmin.Connectors
-		lastErr error
-		up      int
-	)
-	for {
-		if ctx.Err() != nil {
-			return nil
-		}
-		connectors, err := listOnce(lister)
-		if err != nil {
-			log.Error("Error listing connectors while restarting", "connector", n.connector, "error", err)
-			lastErr = err
-		} else {
-			latest = connectors
-			if isUp((*connectors)[n.connector].Status, n.task) {
-				up++
-			} else if up > 0 {
-				return ConnectorStateChanged{Connectors: latest, ReqID: id}
-			}
-			if up >= restartSteadyPolls {
-				return ConnectorStateChanged{Connectors: latest, ReqID: id}
-			}
-		}
-		if time.Now().After(deadline) {
-			if latest == nil {
-				return kcadmin.ConnectorListingErrMsg{Err: lastErr, ReqID: id}
-			}
-			return ConnectorStateChanged{Connectors: latest, ReqID: id}
-		}
-		select {
-		case <-ctx.Done():
-		case <-time.After(connectorStatePollInterval):
-		}
-	}
-}
-
-func listOnce(lister kcadmin.ConnectorLister) (*kcadmin.Connectors, error) {
-	msg := lister.ListActiveConnectors()
-	if started, ok := msg.(kcadmin.ConnectorListingStartedMsg); ok {
-		msg = started.AwaitCompletion()
-	}
-	switch msg := msg.(type) {
-	case kcadmin.ConnectorsListedMsg:
-		return &msg.Connectors, nil
-	case kcadmin.ConnectorListingErrMsg:
-		return nil, msg.Err
+	connectors, err := kcadmin.Follow(
+		ctx, lister, n.connector, n.task, restartSteadyPolls, connectorStatePollInterval, deadline)
+	switch {
+	case ctx.Err() != nil:
+		return nil
+	case err != nil:
+		return kcadmin.ConnectorListingErrMsg{Err: err, ReqID: id}
 	default:
-		return nil, fmt.Errorf("unexpected listing result %T", msg)
+		return ConnectorStateChanged{Connectors: connectors, ReqID: id}
 	}
-}
-
-// isUp tells whether the task, or the connector with all its tasks, neither failed nor still has to start.
-func isUp(status kcadmin.ConnectorStatus, task int) bool {
-	down := func(state string) bool {
-		return state == "FAILED" || state == "UNASSIGNED" || state == "RESTARTING"
-	}
-	if task == noTask && down(status.Connector.State) {
-		return false
-	}
-	for _, t := range status.Tasks {
-		if (task == noTask || task == t.ID) && down(t.State) {
-			return false
-		}
-	}
-	return true
 }

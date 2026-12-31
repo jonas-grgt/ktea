@@ -7,6 +7,8 @@ import (
 
 type MockKcAdmin struct {
 	listActiveConnectorsFunc func() tea.Msg
+	checkConfigFunc          func(config string) ([]ConfigProblem, error)
+	applyConfigFunc          func(name, base, config string) error
 }
 
 type ListActiveConnectorsCalledMsg struct{}
@@ -75,6 +77,28 @@ func (m *MockKcAdmin) RestartTask(name string, task int) tea.Msg {
 
 func (m *MockKcAdmin) ReadConfig(name string) tea.Msg {
 	return ReadConfigCalledMsg{name}
+}
+
+func (m *MockKcAdmin) CheckConfig(config string) ([]ConfigProblem, error) {
+	if m.checkConfigFunc != nil {
+		return m.checkConfigFunc(config)
+	}
+	return nil, nil
+}
+
+func (m *MockKcAdmin) ApplyConfig(name, base, config string) error {
+	if m.applyConfigFunc != nil {
+		return m.applyConfigFunc(name, base, config)
+	}
+	return nil
+}
+
+func WithCheckConfigFunc(f func(config string) ([]ConfigProblem, error)) Option {
+	return func(m *MockKcAdmin) { m.checkConfigFunc = f }
+}
+
+func WithApplyConfigFunc(f func(name, base, config string) error) Option {
+	return func(m *MockKcAdmin) { m.applyConfigFunc = f }
 }
 
 type MockConnectionCheckedMsg struct {
