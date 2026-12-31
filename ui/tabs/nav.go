@@ -100,4 +100,7 @@ type ClustersTabNavigator interface {
 
 type KConTabNavigator interface {
 	ToKConsPage() tea.Cmd
+	// ToConnectorsPage returns to the connectors of the Connect cluster that was opened last.
+	ToConnectorsPage() tea.Cmd
+	ToConnectorConfigPage(connector string) tea.Cmd
 }

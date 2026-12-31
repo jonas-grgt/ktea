@@ -43,6 +43,7 @@ var sections = []struct{ scope, name string }{
 	{"create_schema", "Create Schema"},
 	{"kcon_clusters", "Kafka Connect Clusters"},
 	{"kcon", "Kafka Connect"},
+	{"kcon_config", "Connector Config"},
 	{"clusters", "Clusters"},
 	{"ccloud", "Confluent Cloud"},
 	{"upsert_cluster", "Edit Cluster"},

@@ -7,9 +7,11 @@ import (
 	"github.com/jonas-grgt/ktea/kcadmin"
 	"github.com/jonas-grgt/ktea/kontext"
 	"github.com/jonas-grgt/ktea/ui"
+	"github.com/jonas-grgt/ktea/ui/clipper"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	"github.com/jonas-grgt/ktea/ui/pages"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_clusters_page"
+	"github.com/jonas-grgt/ktea/ui/pages/kcon_config_page"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_page"
 	"net/http"
 )
@@ -18,6 +20,10 @@ type Model struct {
 	active    pages.Page
 	statusbar *statusbar.Model
 	kconsPage *kcon_clusters_page.Model
+	// the connectors of the Connect cluster opened last, kept while the config of one is shown
+	kconPage *kcon_page.Model
+	kca      kcadmin.Admin
+	kconName string
 }
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -35,6 +41,14 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	// in case the active page might have changed, update the statusbar provider
 	m.statusbar.SetProvider(m.active)
 
+	if _, ok := m.active.(*kcon_config_page.Model); ok {
+		switch msg.(type) {
+		case tea.KeyMsg, tea.MouseMsg, tea.PasteMsg:
+		default:
+			// the connectors behind the config still follow a listing, pause or restart
+			return tea.Batch(m.active.Update(msg), m.kconPage.Update(msg))
+		}
+	}
 	return m.active.Update(msg)
 }
 
@@ -44,10 +58,25 @@ func (m *Model) ToKConsPage() tea.Cmd {
 	return nil
 }
 
+func (m *Model) ToConnectorsPage() tea.Cmd {
+	m.active = m.kconPage
+	m.statusbar.SetProvider(m.active)
+	return nil
+}
+
+func (m *Model) ToConnectorConfigPage(connector string) tea.Cmd {
+	page, cmd := kcon_config_page.New(m, m.kca, clipper.New(), m.kconName, connector)
+	m.active = page
+	m.statusbar.SetProvider(m.active)
+	return cmd
+}
+
 func (m *Model) loadKConPage(c config.KafkaConnectConfig) tea.Cmd {
-	kca := kcadmin.New(http.DefaultClient, &c)
+	m.kca = kcadmin.New(http.DefaultClient, &c)
+	m.kconName = c.Name
 	var cmd tea.Cmd
-	m.active, cmd = kcon_page.New(m, kca, c.Name)
+	m.kconPage, cmd = kcon_page.New(m, m.kca, c.Name)
+	m.active = m.kconPage
 	return cmd
 }
 
