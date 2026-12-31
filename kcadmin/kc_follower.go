@@ -90,6 +90,10 @@ func stateOf(status ConnectorStatus, task int) (up, failed bool) {
 	}
 	if task == WholeConnector {
 		see(status.Connector.State)
+		if status.Connector.State == "RUNNING" && len(status.Tasks) == 0 {
+			// its tasks still have to be created
+			up = false
+		}
 	}
 	for _, t := range status.Tasks {
 		if task == WholeConnector || task == t.ID {

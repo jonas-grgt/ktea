@@ -167,6 +167,10 @@ func (k *DefaultKcAdmin) ApplyConfig(name, base, config string) error {
 
 // call sends a request and waits for its answer.
 func call[T any](k *DefaultKcAdmin, method, path, body string) (T, error) {
+	return callWithin[T](k, configTimeout, method, path, body)
+}
+
+func callWithin[T any](k *DefaultKcAdmin, timeout time.Duration, method, path, body string) (T, error) {
 	var (
 		result T
 		failed error
@@ -175,7 +179,7 @@ func call[T any](k *DefaultKcAdmin, method, path, body string) (T, error) {
 	if err != nil {
 		return result, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), configTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	req.Header.Set("Content-Type", "application/json")
 	execReq(

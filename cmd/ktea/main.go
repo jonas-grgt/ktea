@@ -310,6 +310,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// changing a connector or its config continues while another tab is viewed
 	case kcadmin.PausingStartedMsg, kcadmin.PauseRequestedMsg, kcadmin.PausingErrMsg,
 		kcadmin.ResumingStartedMsg, kcadmin.ResumeRequestedMsg, kcadmin.ResumingErrMsg,
+		kcadmin.StoppingStartedMsg, kcadmin.StopRequestedMsg, kcadmin.StoppingErrMsg,
 		kcadmin.RestartStartedMsg, kcadmin.RestartRequestedMsg, kcadmin.RestartErrMsg,
 		kcadmin.ConfigReadingStartedMsg, kcadmin.ConfigReadMsg, kcadmin.ConfigReadingErrMsg,
 		kcon_page.ConnectorStateChanged,
