@@ -109,6 +109,18 @@ func WithApplyConfigFunc(f func(name, base, config string) error) Option {
 	return func(m *MockKcAdmin) { m.applyConfigFunc = f }
 }
 
+func (m *MockKcAdmin) ReadOffsets(name string) (string, error) {
+	return `{"offsets": []}`, nil
+}
+
+func (m *MockKcAdmin) ChangeOffsets(name, changes string) (string, error) {
+	return "", nil
+}
+
+func (m *MockKcAdmin) SetState(name string, state State) error {
+	return nil
+}
+
 type MockConnectionCheckedMsg struct {
 	Config *config.KafkaConnectConfig
 }

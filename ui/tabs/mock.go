@@ -224,6 +224,16 @@ func (m *MockKConTabNavigator) ToConnectorsPage() tea.Cmd {
 	}
 }
 
+type ToConnectorOffsetsPageCalledMsg struct {
+	Connector string
+}
+
+func (m *MockKConTabNavigator) ToConnectorOffsetsPage(connector string) tea.Cmd {
+	return func() tea.Msg {
+		return ToConnectorOffsetsPageCalledMsg{connector}
+	}
+}
+
 type ToConnectorConfigPageCalledMsg struct {
 	Connector string
 	Edit      bool
