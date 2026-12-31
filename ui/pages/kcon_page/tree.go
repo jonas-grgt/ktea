@@ -14,7 +14,7 @@ import (
 )
 
 // noTask is the task of a node that is the connector itself.
-const noTask = -1
+const noTask = kcadmin.WholeConnector
 
 // node identifies a connector or one of its tasks in the tree.
 type node struct {
@@ -24,8 +24,9 @@ type node struct {
 
 // treeRow is a line of the tree: a connector, a task or a line of a stack trace.
 type treeRow struct {
-	cells     table.Row
-	connector string
+	cells table.Row
+	// of is the connector or task the row belongs to
+	of node
 	// toggles is the node that is folded or unfolded on this row, for a row without anything below it, its parent
 	toggles node
 	// tasksColor and stateColor color the tasks and status cells, nil leaves them as they are
@@ -35,11 +36,7 @@ type treeRow struct {
 // connectorRows returns the row of a connector, followed by its trace and tasks when it is unfolded.
 func (m *Model) connectorRows(name string, status kcadmin.ConnectorStatus) []treeRow {
 	self := node{name, noTask}
-	state, stateColor := status.Connector.State, colorOf(status.Connector.State)
-	if m.stateChangingConnectorName == name && m.stsSpinner != nil {
-		state = m.stsSpinner.View() + fmt.Sprintf(" %s ", m.connectorChangeState) + m.stsSpinner.View()
-		stateColor = styles.Current.Highlight
-	}
+	state, stateColor := m.stateCell(self, status.Connector.State)
 	marker := "  "
 	if len(status.Tasks) > 0 || status.Connector.Trace != "" {
 		marker = m.foldMarker(self)
@@ -47,7 +44,7 @@ func (m *Model) connectorRows(name string, status kcadmin.ConnectorStatus) []tre
 	summary, tasksColor := taskSummary(status.Tasks)
 	rows := []treeRow{{
 		cells:      table.Row{marker + name, summary, state},
-		connector:  name,
+		of:         self,
 		toggles:    self,
 		tasksColor: tasksColor,
 		stateColor: stateColor,
@@ -67,17 +64,19 @@ func (m *Model) connectorRows(name string, status kcadmin.ConnectorStatus) []tre
 		if i == len(status.Tasks)-1 {
 			branch, guide = "└─ ", "   "
 		}
+		of := node{name, task.ID}
 		label := fmt.Sprintf("task %d · %s", task.ID, task.WorkerID)
 		toggles := self
 		if task.Trace != "" {
-			toggles = node{name, task.ID}
+			toggles = of
 			label = m.foldMarker(toggles) + label
 		}
+		state, stateColor := m.stateCell(of, task.State)
 		rows = append(rows, treeRow{
-			cells:      table.Row{branch + label, "", task.State},
-			connector:  name,
+			cells:      table.Row{branch + label, "", state},
+			of:         of,
 			toggles:    toggles,
-			stateColor: colorOf(task.State),
+			stateColor: stateColor,
 		})
 		if task.Trace != "" && m.unfolded[toggles] {
 			rows = append(rows, m.traceRows(toggles, guide+"   ", task.Trace)...)
@@ -95,12 +94,20 @@ func (m *Model) traceRows(owner node, guide string, trace string) []treeRow {
 	var rows []treeRow
 	for _, line := range strings.Split(ansi.Wrap(trace, m.nameWidth-ansi.StringWidth(guide), ""), "\n") {
 		rows = append(rows, treeRow{
-			cells:     table.Row{guide + line, "", ""},
-			connector: owner.connector,
-			toggles:   owner,
+			cells:   table.Row{guide + line, "", ""},
+			of:      owner,
+			toggles: owner,
 		})
 	}
 	return rows
+}
+
+// stateCell is the state of n and its color, or the change that is in progress.
+func (m *Model) stateCell(n node, state string) (string, color.Color) {
+	if m.changing != nil && *m.changing == n && m.stsSpinner != nil {
+		return m.stsSpinner.View() + " " + m.connectorChangeState + " " + m.stsSpinner.View(), styles.Current.Highlight
+	}
+	return state, colorOf(state)
 }
 
 func (m *Model) foldMarker(n node) string {
