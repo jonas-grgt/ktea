@@ -17,6 +17,7 @@ import (
 	"github.com/jonas-grgt/ktea/styles"
 	"github.com/jonas-grgt/ktea/tests"
 	ktable "github.com/jonas-grgt/ktea/ui/components/table"
+	"github.com/jonas-grgt/ktea/ui/tabs"
 )
 
 const taskTrace = "org.apache.kafka.connect.errors.ConnectException: Tolerance exceeded\n" +
@@ -140,6 +141,7 @@ func TestActionsOnATaskApplyToItsConnector(t *testing.T) {
 	press(page, tea.KeyDown)
 
 	assert.Equal(t, kcadmin.ConnectorPauseCalledMsg{Name: "a-sink"}, page.Update(tests.Key('P'))())
+	assert.Equal(t, tabs.ToConnectorConfigPageCalledMsg{Connector: "a-sink"}, page.Update(tests.Ctrl('o'))())
 	page.Update(tests.Key(tea.KeyF2))
 	assert.Contains(t, renderTree(page), "a-sink will be deleted permanently")
 }

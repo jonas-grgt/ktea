@@ -17,7 +17,7 @@ If you're a **k9s** user, you'll love **ktea**!
 - *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
 - *Consumer Group Insights*: Monitor consumer groups, view their members, track and reset offsets.
 - *Schema Registry Integration*: Browse, view, and register schemas effortlessly, with a compatibility check and a diff of every new version.
-- *Kafka Connect Integration*: List, pause, resume, restart, and delete connectors, and unfold them to see the state of their tasks and why they failed.
+- *Kafka Connect Integration*: List, pause, resume, restart, and delete connectors, view their configuration, and unfold them to see the state of their tasks and why they failed.
 
 ## Contents
 

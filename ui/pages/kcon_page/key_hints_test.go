@@ -55,15 +55,15 @@ func TestPauseAndResumeFollowTheKeyBindings(t *testing.T) {
 	})
 
 	t.Run("the configured keys", func(t *testing.T) {
-		require.NoError(t, keymap.Apply(map[string][]string{"kcon.pause": {"ctrl+y"}, "kcon.resume": {"ctrl+o"}}))
+		require.NoError(t, keymap.Apply(map[string][]string{"kcon.pause": {"ctrl+y"}, "kcon.resume": {"ctrl+g"}}))
 
 		page := newListedPage()
 		assert.Contains(t, page.Shortcuts(), statusbar.Shortcut{Name: "Pause", Keybinding: "C-y"})
-		assert.Contains(t, page.Shortcuts(), statusbar.Shortcut{Name: "Resume", Keybinding: "C-o"})
+		assert.Contains(t, page.Shortcuts(), statusbar.Shortcut{Name: "Resume", Keybinding: "C-g"})
 		assert.Nil(t, page.Update(tests.Key('P')), "P no longer pauses")
 		assert.Equal(t, kcadmin.ConnectorPauseCalledMsg{Name: "my-connector"}, page.Update(tests.Ctrl('y'))())
 
 		page = newListedPage()
-		assert.Equal(t, kcadmin.ConnectorResumeCalledMsg{Name: "my-connector"}, page.Update(tests.Ctrl('o'))())
+		assert.Equal(t, kcadmin.ConnectorResumeCalledMsg{Name: "my-connector"}, page.Update(tests.Ctrl('g'))())
 	})
 }

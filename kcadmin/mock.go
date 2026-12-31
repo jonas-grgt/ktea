@@ -28,6 +28,10 @@ type TaskRestartCalledMsg struct {
 	Task int
 }
 
+type ReadConfigCalledMsg struct {
+	Name string
+}
+
 type Option func(*MockKcAdmin)
 
 type MockConnectorListingStartedMsg struct {
@@ -67,6 +71,10 @@ func (m *MockKcAdmin) RestartFailed(name string) tea.Msg {
 
 func (m *MockKcAdmin) RestartTask(name string, task int) tea.Msg {
 	return TaskRestartCalledMsg{name, task}
+}
+
+func (m *MockKcAdmin) ReadConfig(name string) tea.Msg {
+	return ReadConfigCalledMsg{name}
 }
 
 type MockConnectionCheckedMsg struct {

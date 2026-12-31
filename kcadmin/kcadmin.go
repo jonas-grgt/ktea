@@ -19,6 +19,7 @@ type Admin interface {
 	Pauser
 	Resumer
 	Restarter
+	ConfigReader
 }
 
 // ConnectorLister defines the behavior of listing active Kafka connectors.
