@@ -51,8 +51,15 @@ type editedMsg struct {
 
 type checkedMsg struct {
 	background
-	problems []kcadmin.ConfigProblem
-	err      error
+	check kcadmin.ConfigCheck
+	err   error
+}
+
+// typesMsg has the types of the settings in the config that is shown.
+type typesMsg struct {
+	background
+	types map[string]string
+	err   error
 }
 
 type appliedMsg struct {
@@ -106,8 +113,8 @@ func (m *Model) onEdited(msg editedMsg) tea.Cmd {
 	m.setPhase(checking)
 	id, kca := m.step.Start(), m.kca
 	return func() tea.Msg {
-		problems, err := kca.CheckConfig(edited)
-		return checkedMsg{background{id}, problems, err}
+		check, err := kca.CheckConfig(edited)
+		return checkedMsg{background{id}, check, err}
 	}
 }
 
@@ -115,8 +122,9 @@ func (m *Model) onChecked(msg checkedMsg) tea.Cmd {
 	if msg.err != nil {
 		return m.finish(banner.Failure, "Not applied, the config could not be checked", msg.err.Error())
 	}
-	if len(msg.problems) > 0 {
-		return m.finishWith(connect.Refused("Not applied", msg.problems))
+	m.types.Add(msg.check.Types)
+	if len(msg.check.Problems) > 0 {
+		return m.finishWith(connect.Refused("Not applied", msg.check.Problems))
 	}
 	m.setPhase(reviewing)
 	return nil

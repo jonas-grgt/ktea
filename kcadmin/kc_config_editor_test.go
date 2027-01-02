@@ -72,29 +72,33 @@ func newFakeConnect(t *testing.T, answers map[string]answer) *fakeConnect {
 func TestCheckConfig(t *testing.T) {
 	const validate = "PUT /connector-plugins/Sink/config/validate"
 	f := newFakeConnect(t, map[string]answer{validate: {200,
-		`{"error_count":1,"configs":[{"value":{"name":"name","errors":[]}},{"value":{"name":"topics","errors":["is missing"]}}]}`}})
+		`{"error_count":1,"configs":[
+			{"definition":{"name":"name","type":"STRING"},"value":{"name":"name","errors":[]}},
+			{"definition":{"name":"db.password","type":"PASSWORD"},"value":{"name":"db.password","errors":[]}},
+			{"definition":{"name":"topics","type":"LIST"},"value":{"name":"topics","errors":["is missing"]}}]}`}})
 
-	problems, err := f.CheckConfig(sinkConfig)
+	check, err := f.CheckConfig(sinkConfig)
 
 	require.NoError(t, err)
-	assert.Equal(t, []ConfigProblem{{"topics", "is missing"}}, problems)
+	assert.Equal(t, []ConfigProblem{{"topics", "is missing"}}, check.Problems)
+	assert.Equal(t, map[string]string{"name": "STRING", "db.password": TypePassword, "topics": "LIST"}, check.Types)
 	assert.JSONEq(t, sinkConfig, f.got[validate])
 
 	const versioned = `{"name":"my sink","connector.class":"Sink","connector.plugin.version":"1.0"}`
-	problems, err = f.CheckConfig(versioned)
+	check, err = f.CheckConfig(versioned)
 	require.NoError(t, err)
-	require.Len(t, problems, 2)
-	assert.Equal(t, "connector.plugin.version", problems[1].Setting, "a Connect without it would ignore it")
+	require.Len(t, check.Problems, 2)
+	assert.Equal(t, "connector.plugin.version", check.Problems[1].Setting, "a Connect without it would ignore it")
 
-	problems, err = newFakeConnect(t, map[string]answer{validate: {200, `{"configs":[
+	check, err = newFakeConnect(t, map[string]answer{validate: {200, `{"configs":[
 		{"definition":{"name":"connector.plugin.version"},"value":{"name":"connector.plugin.version","errors":[]}}]}`}}).
 		CheckConfig(versioned)
 	require.NoError(t, err)
-	assert.Empty(t, problems)
+	assert.Empty(t, check.Problems)
 
-	problems, err = f.CheckConfig(`{"name":"my sink"}`)
+	check, err = f.CheckConfig(`{"name":"my sink"}`)
 	require.NoError(t, err)
-	assert.Equal(t, []ConfigProblem{{"connector.class", "is required"}}, problems)
+	assert.Equal(t, []ConfigProblem{{"connector.class", "is required"}}, check.Problems)
 }
 
 func TestApplyConfig(t *testing.T) {

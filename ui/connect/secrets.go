@@ -4,34 +4,38 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/jonas-grgt/ktea/kcadmin"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 )
 
 // hidden replaces a secret, its length says nothing about it.
 const hidden = "••••••"
 
-var (
-	// setting is a line of a config formatted by kcadmin: indent and name, name, value and comma.
-	setting = regexp.MustCompile(`^(\s*"((?:[^"\\]|\\.)*)": ")(.*)(",?)$`)
-	// secretName matches the names of settings whose value is a secret. Connect only tells which are for those of the
-	// plugin itself, not for those of its converters, transformations and clients.
-	secretName = regexp.MustCompile(
-		`(?i)passw|passphrase|pwd|secret|token|credential|jaas|user\.info|(api|access|account|private|keystore|encryption)[._-]?key`)
-	// reference is a value that Connect looks up elsewhere, such as ${file:/secrets:password}.
-	reference = regexp.MustCompile(`^\$\{[^{}]*}$`)
-	// userInfo is the password in a URL such as mongodb://user:password@host.
-	userInfo = regexp.MustCompile(`(://[^/\s:@]*:)[^/\s@]+(@)`)
-	// parameter is a secret in a URL or connection string, such as ?password=secret.
-	parameter = regexp.MustCompile(`(?i)((?:passw(?:or)?d|pwd|secret|token|api_?key|accountkey|sharedaccesskey)=)[^&;,\s"\\]+`)
-)
+// setting is a line of a config formatted by kcadmin: indent and name, name, value and comma.
+var setting = regexp.MustCompile(`^(\s*"((?:[^"\\]|\\.)*)": ")(.*)(",?)$`)
 
-// HideSecrets replaces the secrets in config, as formatted by kcadmin. It goes by the names of the settings, so it
-// protects against people who look along and not more.
-func HideSecrets(config string) string { return HideSecretsSince(config, config) }
+// Types are the types of settings by name, as Connect reports them. Only they decide what is hidden: passwords, and
+// settings without a type, as Connect does not tell that those are no secret.
+type Types map[string]string
 
-// HideSecretsSince does the same for a config that was base before, and marks the secrets that changed: they would look
+// Add adds types that Connect reported. What is a password for one config stays one, its value can still be in view.
+func (t *Types) Add(reported map[string]string) {
+	if *t == nil {
+		*t = Types{}
+	}
+	for name, kind := range reported {
+		if (*t)[name] != kcadmin.TypePassword {
+			(*t)[name] = kind
+		}
+	}
+}
+
+// Hide replaces the values in config, as formatted by kcadmin, that are or can be secret.
+func (t Types) Hide(config string) string { return t.HideSince(config, config) }
+
+// HideSince does the same for a config that was base before, and marks the hidden values that changed: they would look
 // the same otherwise.
-func HideSecretsSince(base, config string) string {
+func (t Types) HideSince(base, config string) string {
 	before := map[string]string{}
 	for _, line := range strings.Split(base, "\n") {
 		if s := setting.FindStringSubmatch(line); s != nil {
@@ -41,12 +45,11 @@ func HideSecretsSince(base, config string) string {
 	lines := strings.Split(config, "\n")
 	for i, line := range lines {
 		s := setting.FindStringSubmatch(line)
-		if s == nil {
+		if s == nil || s[3] == "" || !t.hides(s[2]) {
 			continue
 		}
-		name, value := s[2], s[3]
-		shown := hide(name, value)
-		if old, known := before[name]; known && old != value && shown == hide(name, old) {
+		shown := hidden
+		if old := before[s[2]]; old != "" && old != s[3] {
 			shown += " (changed)"
 		}
 		lines[i] = s[1] + shown + s[4]
@@ -54,15 +57,13 @@ func HideSecretsSince(base, config string) string {
 	return strings.Join(lines, "\n")
 }
 
-func hide(name, value string) string {
-	switch {
-	case value == "" || reference.MatchString(value):
-		return value
-	case secretName.MatchString(name):
-		return hidden
+func (t Types) hides(name string) bool {
+	switch name {
+	case "name", "connector.class":
+		// every connector has them, they tell which one it is while the types are not known yet
+		return false
 	}
-	value = userInfo.ReplaceAllString(value, "${1}"+hidden+"${2}")
-	return parameter.ReplaceAllString(value, "${1}"+hidden)
+	return t[name] == "" || t[name] == kcadmin.TypePassword
 }
 
 // SecretsShortcut is the shortcut that shows the secrets, or hides them again when shown.

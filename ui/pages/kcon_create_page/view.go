@@ -63,7 +63,7 @@ func (m *Model) content() string {
 		if m.showSecrets {
 			return ui.PrettyPrintJson(m.config)
 		}
-		return ui.PrettyPrintJson(connect.HideSecrets(m.config))
+		return ui.PrettyPrintJson(m.types.Hide(m.config))
 	default:
 		return ""
 	}
@@ -110,7 +110,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		shortcuts := []statusbar.Shortcut{
 			{Name: "Create", Keybinding: keymap.Hint(actionCreate)}, edit("Edit Again"), back("Discard"),
 		}
-		if connect.HideSecrets(m.config) != m.config {
+		if m.types.Hide(m.config) != m.config {
 			shortcuts = append(shortcuts, connect.SecretsShortcut(m.showSecrets, keymap.Hint(actionSecrets)))
 		}
 		return shortcuts
