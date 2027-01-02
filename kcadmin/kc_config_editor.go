@@ -47,25 +47,37 @@ var maskedValue = regexp.MustCompile(`^(\*{4,}|\[hidden])$`)
 
 // ParseConfig returns the config of connector name that was typed as text, formatted like ConfigReadMsg.
 func ParseConfig(name, text string) (string, error) {
+	config, err := parseSettings(text)
+	if err != nil {
+		return "", err
+	}
+	if config["name"] != name {
+		return "", fmt.Errorf("name has to stay %q, a connector cannot be renamed", name)
+	}
+	return formatConfig(config)
+}
+
+// parseSettings returns the settings typed as text, each a string or nil.
+func parseSettings(text string) (map[string]any, error) {
 	if strings.TrimSpace(text) == "" {
-		return "", errors.New("the config is empty")
+		return nil, errors.New("the config is empty")
 	}
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(text), &raw); err != nil {
-		return "", describeJSONError(text, err)
+		return nil, describeJSONError(text, err)
 	}
 	if raw == nil {
-		return "", errors.New("the config has to be a JSON object")
+		return nil, errors.New("the config has to be a JSON object")
 	}
 	config := make(map[string]any, len(raw))
 	for setting, value := range raw {
 		switch value[0] {
 		case '{', '[':
-			return "", fmt.Errorf("%s has to be a single value, not a list or an object", setting)
+			return nil, fmt.Errorf("%s has to be a single value, not a list or an object", setting)
 		case '"':
 			var s string
 			if err := json.Unmarshal(value, &s); err != nil {
-				return "", fmt.Errorf("%s: %w", setting, err)
+				return nil, fmt.Errorf("%s: %w", setting, err)
 			}
 			config[setting] = s
 		case 'n':
@@ -75,10 +87,7 @@ func ParseConfig(name, text string) (string, error) {
 			config[setting] = string(value)
 		}
 	}
-	if config["name"] != name {
-		return "", fmt.Errorf("name has to stay %q, a connector cannot be renamed", name)
-	}
-	return formatConfig(config)
+	return config, nil
 }
 
 func describeJSONError(text string, err error) error {
@@ -134,10 +143,19 @@ func (k *DefaultKcAdmin) CheckConfig(config string) ([]ConfigProblem, error) {
 		return nil, err
 	}
 	var problems []ConfigProblem
+	_, versioned := settingsOf(config)[pluginVersion]
 	for _, c := range result.Configs {
+		if c.Value.Name == pluginVersion {
+			versioned = false
+		}
 		for _, message := range c.Value.Errors {
 			problems = append(problems, ConfigProblem{c.Value.Name, message})
 		}
+	}
+	if versioned {
+		// it would be ignored without a word
+		problems = append(problems, ConfigProblem{pluginVersion,
+			"is not supported by this Connect, it always uses the latest version: remove the setting to use that one"})
 	}
 	return problems, nil
 }
@@ -158,6 +176,11 @@ func (k *DefaultKcAdmin) ApplyConfig(name, base, config string) error {
 	}
 
 	_, err = call[any](k, http.MethodPut, path, config)
+	return maybeApplied(err)
+}
+
+// maybeApplied adds ErrMaybeApplied to the error of a change that Connect did not clearly refuse.
+func maybeApplied(err error) error {
 	var refused *ResponseError
 	if err != nil && (!errors.As(err, &refused) || refused.Status >= 500) {
 		return fmt.Errorf("%w: %w", ErrMaybeApplied, err)

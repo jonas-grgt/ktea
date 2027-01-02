@@ -1,6 +1,9 @@
 package kcon_tab
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -59,4 +62,42 @@ func TestConnectorsAreKeptUpToDateBehindTheConfig(t *testing.T) {
 	assert.Contains(t, view, "PAUSED")
 	assert.NotContains(t, view, "PAUSING")
 	assert.NotContains(t, view, "deleted permanently")
+}
+
+func TestRefreshedConnectorsStayWithTheirConnectCluster(t *testing.T) {
+	serve := func(connector string) config.KafkaConnectConfig {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprintf(w, `{%q: {"status": {"name": %q, "connector": {"state": "RUNNING"}, "tasks": []}}}`, connector, connector)
+		}))
+		t.Cleanup(srv.Close)
+		return config.KafkaConnectConfig{Name: connector, Url: srv.URL}
+	}
+	tab, _ := New(&config.Cluster{}, statusbar.New())
+	list := func(msg tea.Msg) {
+		started := msg.(kcadmin.ConnectorListingStartedMsg)
+		tab.Update(started.AwaitCompletion())
+	}
+
+	tab.loadKConPage(serve("sink-of-a"))
+	refresh := tab.ToConnectorsPage(true)
+	list(refresh())
+	assert.Contains(t, render(tab), "sink-of-a")
+
+	late := tab.ToConnectorsPage(true)()
+	list(tab.loadKConPage(serve("sink-of-b"))())
+	list(late)
+	assert.Contains(t, render(tab), "sink-of-b")
+	assert.NotContains(t, render(tab), "sink-of-a")
+}
+
+func TestConnectorsAreRefreshedBehindTheConfig(t *testing.T) {
+	tab := newConnectorsTab()
+	refresh := tab.ToConnectorsPage(true)
+	tab.ToConnectorConfigPage("new-sink", false)
+	id := refresh().(kcadmin.ConnectorListingStartedMsg).ReqID
+
+	tab.Update(kcadmin.ConnectorsListedMsg{ReqID: id, Connectors: kcadmin.Connectors{"new-sink": {}}})
+	tab.Update(tests.Key(tea.KeyEsc))
+
+	assert.Contains(t, render(tab), "new-sink")
 }

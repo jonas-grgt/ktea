@@ -121,6 +121,18 @@ func (m *MockKcAdmin) SetState(name string, state State) error {
 	return nil
 }
 
+func (m *MockKcAdmin) ListPlugins() ([]Plugin, error) {
+	return nil, nil
+}
+
+func (m *MockKcAdmin) ConfigTemplate(class, version string) (string, error) {
+	return "{}", nil
+}
+
+func (m *MockKcAdmin) CreateConnector(config string) error {
+	return nil
+}
+
 type MockConnectionCheckedMsg struct {
 	Config *config.KafkaConnectConfig
 }

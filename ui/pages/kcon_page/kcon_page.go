@@ -39,6 +39,7 @@ var (
 	actionConfig  = keymap.Define("kcon.config", "kcon", "ctrl+o")
 	actionEdit    = keymap.Define("kcon.edit", "kcon", "e")
 	actionOffsets = keymap.Define("kcon.offsets", "kcon", "o")
+	actionCreate  = keymap.Define("kcon.create", "kcon", "ctrl+n")
 )
 
 type Model struct {
@@ -171,6 +172,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		case keymap.Matches(msg, actionConfig):
 			if name := m.selectedConnector(); name != "" && !m.cmdBar.IsFocussed() {
 				return m.navigator.ToConnectorConfigPage(name, false)
+			}
+		case keymap.Matches(msg, actionCreate):
+			if !m.cmdBar.IsFocussed() {
+				return m.navigator.ToCreateConnectorPage()
 			}
 		case keymap.Matches(msg, actionOffsets):
 			if name := m.selectedConnector(); name != "" && !m.cmdBar.IsFocussed() {
@@ -323,6 +328,11 @@ func (m *Model) newSpinner(n node) tea.Cmd {
 type ConnectorStateChanged struct {
 	Connectors *kcadmin.Connectors
 	ReqID      async.ReqID
+}
+
+// Refresh lists the connectors again, those listed before are shown until then.
+func (m *Model) Refresh() tea.Cmd {
+	return m.listConnectors()
 }
 
 // listConnectors starts a new listing, replacing the one the page waits for.
@@ -487,6 +497,7 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 		{"Config", keymap.Hint(actionConfig)},
 		{"Edit Config", keymap.Hint(actionEdit)},
 		{"Offsets", keymap.Hint(actionOffsets)},
+		{"Create", keymap.Hint(actionCreate)},
 		{"Search", cmdbar.SearchHint()},
 		{"Delete", cmdbar.DeleteHint()},
 		{"Sort", cmdbar.SortHint()},

@@ -33,8 +33,8 @@ func (m *Model) content(width int) string {
 	case checking, reviewing, applying, following:
 		return strings.Join(m.diff(width), "\n")
 	case finished:
-		if m.outcome.details != "" {
-			return strings.ReplaceAll(m.outcome.details, "\t", "    ")
+		if m.outcome.Details != "" {
+			return strings.ReplaceAll(m.outcome.Details, "\t", "    ")
 		}
 	}
 	switch {
@@ -73,7 +73,7 @@ func (m *Model) banner(width int) string {
 	case following:
 		text = "Applied, waiting for the tasks to start…"
 	case finished:
-		text, level = m.outcome.level.Mark()+m.outcome.title, m.outcome.level
+		text, level = m.outcome.Level.Mark()+m.outcome.Title, m.outcome.Level
 	default:
 		return ""
 	}

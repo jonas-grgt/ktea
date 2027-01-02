@@ -17,7 +17,7 @@ If you're a **k9s** user, you'll love **ktea**!
 - *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
 - *Consumer Group Insights*: Monitor consumer groups, view their members, track and reset offsets.
 - *Schema Registry Integration*: Browse, view, and register schemas effortlessly, with a compatibility check and a diff of every new version.
-- *Kafka Connect Integration*: List, pause, resume, stop, restart, and delete connectors, view and edit their configuration and offsets, and unfold them to see the state of their tasks and why they failed.
+- *Kafka Connect Integration*: Create, list, pause, resume, stop, restart, and delete connectors, view and edit their configuration and offsets, and unfold them to see the state of their tasks and why they failed.
 
 ## Contents
 
@@ -458,6 +458,16 @@ lagMonitor:
 > The lag is the end offset minus the committed offset. On compacted topics and topics written with transactions
 > the offsets have gaps (commit markers, removed records), so the lag can be higher than the number of records left to
 > read. Partitions without a committed offset are left out of the lag and counted separately.
+
+### Creating a connector
+
+`C-n` on the connectors (**Kafka Connect**) lists the installed plugins. `enter` on one opens a config to fill in with
+your editor. It has the settings that are required or important and have no default. Add others as needed, what stays
+`null` is left out.
+
+Connect then checks the config, as it does when [editing one](#editing-the-config-of-a-connector). `enter` creates the
+connector after you reviewed it, and ktea shows whether its tasks run. A connector with the same name is never
+overwritten.
 
 ### Editing the config of a connector
 
