@@ -80,6 +80,18 @@ func TestCheckConfig(t *testing.T) {
 	assert.Equal(t, []ConfigProblem{{"topics", "is missing"}}, problems)
 	assert.JSONEq(t, sinkConfig, f.got[validate])
 
+	const versioned = `{"name":"my sink","connector.class":"Sink","connector.plugin.version":"1.0"}`
+	problems, err = f.CheckConfig(versioned)
+	require.NoError(t, err)
+	require.Len(t, problems, 2)
+	assert.Equal(t, "connector.plugin.version", problems[1].Setting, "a Connect without it would ignore it")
+
+	problems, err = newFakeConnect(t, map[string]answer{validate: {200, `{"configs":[
+		{"definition":{"name":"connector.plugin.version"},"value":{"name":"connector.plugin.version","errors":[]}}]}`}}).
+		CheckConfig(versioned)
+	require.NoError(t, err)
+	assert.Empty(t, problems)
+
 	problems, err = f.CheckConfig(`{"name":"my sink"}`)
 	require.NoError(t, err)
 	assert.Equal(t, []ConfigProblem{{"connector.class", "is required"}}, problems)

@@ -114,7 +114,7 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (cmd tea.Cmd, handled bool) {
 	case keymap.Matches(msg, actionBack):
 		switch {
 		case m.phase == viewing:
-			return m.navigator.ToConnectorsPage(), true
+			return m.navigator.ToConnectorsPage(false), true
 		case m.phase == editing || m.changing():
 			// the connector is stopped, it has to be started again first
 			return nil, true

@@ -104,9 +104,11 @@ type KConBackgroundMsg interface{ KConBackground() }
 
 type KConTabNavigator interface {
 	ToKConsPage() tea.Cmd
-	// ToConnectorsPage returns to the connectors of the Connect cluster that was opened last.
-	ToConnectorsPage() tea.Cmd
+	// ToConnectorsPage returns to the connectors of the Connect cluster that was opened last, listing them
+	// again when refresh is true.
+	ToConnectorsPage(refresh bool) tea.Cmd
 	// ToConnectorConfigPage shows the config of the connector, opened in the editor with edit.
 	ToConnectorConfigPage(connector string, edit bool) tea.Cmd
 	ToConnectorOffsetsPage(connector string) tea.Cmd
+	ToCreateConnectorPage() tea.Cmd
 }

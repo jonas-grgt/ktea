@@ -215,12 +215,19 @@ func (m *MockKConTabNavigator) ToKConsPage() tea.Cmd {
 	}
 }
 
-type ToConnectorsPageCalledMsg struct {
+type ToConnectorsPageCalledMsg struct{ Refresh bool }
+
+func (m *MockKConTabNavigator) ToConnectorsPage(refresh bool) tea.Cmd {
+	return func() tea.Msg {
+		return ToConnectorsPageCalledMsg{refresh}
+	}
 }
 
-func (m *MockKConTabNavigator) ToConnectorsPage() tea.Cmd {
+type ToCreateConnectorPageCalledMsg struct{}
+
+func (m *MockKConTabNavigator) ToCreateConnectorPage() tea.Cmd {
 	return func() tea.Msg {
-		return ToConnectorsPageCalledMsg{}
+		return ToCreateConnectorPageCalledMsg{}
 	}
 }
 

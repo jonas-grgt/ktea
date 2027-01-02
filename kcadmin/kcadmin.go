@@ -23,6 +23,7 @@ type Admin interface {
 	ConfigReader
 	ConfigEditor
 	OffsetEditor
+	ConnectorCreator
 }
 
 // ConnectorLister defines the behavior of listing active Kafka connectors.

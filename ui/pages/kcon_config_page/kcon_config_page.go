@@ -14,6 +14,7 @@ import (
 	"github.com/jonas-grgt/ktea/ui/clipper"
 	"github.com/jonas-grgt/ktea/ui/components/cmdbar"
 	"github.com/jonas-grgt/ktea/ui/components/notifier"
+	"github.com/jonas-grgt/ktea/ui/connect"
 	"github.com/jonas-grgt/ktea/ui/diff"
 	"github.com/jonas-grgt/ktea/ui/editor"
 	"github.com/jonas-grgt/ktea/ui/tabs"
@@ -61,7 +62,7 @@ type Model struct {
 	hunks  []diff.Hunk
 	// changedMeanwhile is set when the config was changed by someone else since it was opened
 	changedMeanwhile bool
-	outcome          outcome
+	outcome          connect.Outcome
 	// ctx ends following the tasks when the page is left
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -95,7 +96,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	case followedMsg:
 		if m.step.Stale(msg.id) {
 			// not waited for anymore, the connectors page still shows it
-			return listed(msg.connectors)
+			return connect.Listed(msg.connectors)
 		}
 		return m.onFollowed(msg)
 	case kcadmin.ConfigReadingStartedMsg:
@@ -130,7 +131,7 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (cmd tea.Cmd, handled bool) {
 		switch m.phase {
 		case viewing:
 			m.cancel()
-			return m.navigator.ToConnectorsPage(), true
+			return m.navigator.ToConnectorsPage(false), true
 		case editing, applying:
 			// Connect is changing the config, the outcome has to be seen
 		default:

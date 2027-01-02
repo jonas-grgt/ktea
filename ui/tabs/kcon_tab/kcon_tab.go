@@ -13,6 +13,7 @@ import (
 	"github.com/jonas-grgt/ktea/ui/pages"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_clusters_page"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_config_page"
+	"github.com/jonas-grgt/ktea/ui/pages/kcon_create_page"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_offsets_page"
 	"github.com/jonas-grgt/ktea/ui/pages/kcon_page"
 	"net/http"
@@ -60,9 +61,12 @@ func (m *Model) ToKConsPage() tea.Cmd {
 	return nil
 }
 
-func (m *Model) ToConnectorsPage() tea.Cmd {
+func (m *Model) ToConnectorsPage(refresh bool) tea.Cmd {
 	m.active = m.kconPage
 	m.statusbar.SetProvider(m.active)
+	if refresh {
+		return m.kconPage.Refresh()
+	}
 	return nil
 }
 
@@ -77,6 +81,13 @@ func (m *Model) ToConnectorConfigPage(connector string, edit bool) tea.Cmd {
 func (m *Model) ToConnectorOffsetsPage(connector string) tea.Cmd {
 	page, cmd := kcon_offsets_page.New(
 		m, m.kca, clipper.New(), editor.Open("offsets.json"), m.kconName, connector)
+	m.active = page
+	m.statusbar.SetProvider(m.active)
+	return cmd
+}
+
+func (m *Model) ToCreateConnectorPage() tea.Cmd {
+	page, cmd := kcon_create_page.New(m, m.kca, editor.Open("connector.json"), m.kconName)
 	m.active = page
 	m.statusbar.SetProvider(m.active)
 	return cmd

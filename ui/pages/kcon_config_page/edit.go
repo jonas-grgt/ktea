@@ -2,7 +2,6 @@ package kcon_config_page
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/jonas-grgt/ktea/async"
 	"github.com/jonas-grgt/ktea/kcadmin"
 	"github.com/jonas-grgt/ktea/ui/components/banner"
+	"github.com/jonas-grgt/ktea/ui/connect"
 	"github.com/jonas-grgt/ktea/ui/editor"
 )
 
@@ -35,21 +35,7 @@ const (
 	finished
 )
 
-const (
-	followTimeout = 10 * time.Second
-	// followSteadyPolls is how many listings in a row the tasks have to be up, their restart can take a moment to begin.
-	followSteadyPolls = 8
-)
-
 var followInterval = 500 * time.Millisecond
-
-// outcome is how an edit ended.
-type outcome struct {
-	level banner.Level
-	title string
-	// details are shown below the title, the config when empty
-	details string
-}
 
 // background is a tabs.KConBackgroundMsg, id is the step it is the result of.
 type background struct{ id async.ReqID }
@@ -130,12 +116,7 @@ func (m *Model) onChecked(msg checkedMsg) tea.Cmd {
 		return m.finish(banner.Failure, "Not applied, the config could not be checked", msg.err.Error())
 	}
 	if len(msg.problems) > 0 {
-		var details []string
-		for _, p := range msg.problems {
-			details = append(details, p.Setting+"\n    "+p.Message)
-		}
-		return m.finish(banner.Failure, fmt.Sprintf("Not applied, Connect found %s", count(len(msg.problems), "problem")),
-			strings.Join(details, "\n\n"))
+		return m.finishWith(connect.Refused("Not applied", msg.problems))
 	}
 	m.setPhase(reviewing)
 	return nil
@@ -174,10 +155,10 @@ func (m *Model) onApplied(msg appliedMsg) tea.Cmd {
 	m.config, m.pending = m.edited, ""
 	m.setPhase(following)
 	id, kca, ctx, name := m.step.Start(), m.kca, m.ctx, m.connector
-	deadline := time.Now().Add(followTimeout)
+	deadline := time.Now().Add(connect.FollowTimeout)
 	return func() tea.Msg {
 		connectors, err := kcadmin.Follow(
-			ctx, kca, name, kcadmin.WholeConnector, followSteadyPolls, followInterval, deadline)
+			ctx, kca, name, kcadmin.WholeConnector, connect.FollowSteadyPolls, followInterval, deadline)
 		return followedMsg{background{id}, connectors, err}
 	}
 }
@@ -186,53 +167,16 @@ func (m *Model) onFollowed(msg followedMsg) tea.Cmd {
 	if msg.err != nil {
 		return m.finish(banner.Warning, "Applied, but the state of the tasks could not be read", msg.err.Error())
 	}
-	o := outcomeOf((*msg.connectors)[m.connector].Status)
-	m.finish(o.level, o.title, o.details)
-	return listed(msg.connectors)
-}
-
-// listed updates the connectors page with connectors.
-func listed(connectors *kcadmin.Connectors) tea.Cmd {
-	if connectors == nil {
-		return nil
-	}
-	return func() tea.Msg { return kcadmin.ConnectorsListedMsg{Connectors: *connectors} }
-}
-
-// outcomeOf tells how the connector does with the config that was applied to it.
-func outcomeOf(status kcadmin.ConnectorStatus) outcome {
-	if status.Connector.State == "FAILED" {
-		return outcome{banner.Failure, "Applied, but the connector failed", status.Connector.Trace}
-	}
-	running, failed, trace := 0, 0, ""
-	for _, t := range status.Tasks {
-		switch t.State {
-		case "RUNNING":
-			running++
-		case "FAILED":
-			failed++
-			if trace == "" {
-				trace = fmt.Sprintf("Task %d:\n%s", t.ID, t.Trace)
-			}
-		}
-	}
-	tasks := fmt.Sprintf("%d/%d tasks running", running, len(status.Tasks))
-	switch {
-	case failed > 0:
-		return outcome{banner.Failure, fmt.Sprintf("Applied, but %s failed", count(failed, "task")), trace}
-	case status.Connector.State != "RUNNING":
-		return outcome{banner.Warning, "Applied, the connector is " + status.Connector.State, ""}
-	case len(status.Tasks) == 0:
-		return outcome{banner.Warning, "Applied, but there are no tasks yet", ""}
-	case running < len(status.Tasks):
-		return outcome{banner.Warning, fmt.Sprintf("Applied, %s after %s", tasks, followTimeout), ""}
-	default:
-		return outcome{banner.Success, "Applied, " + tasks, ""}
-	}
+	m.finishWith(connect.Started("Applied", (*msg.connectors)[m.connector].Status))
+	return connect.Listed(msg.connectors)
 }
 
 func (m *Model) finish(l banner.Level, title, details string) tea.Cmd {
-	m.outcome = outcome{l, title, details}
+	return m.finishWith(connect.Outcome{Level: l, Title: title, Details: details})
+}
+
+func (m *Model) finishWith(o connect.Outcome) tea.Cmd {
+	m.outcome = o
 	m.setPhase(finished)
 	return nil
 }
@@ -247,11 +191,4 @@ func (m *Model) stopEditing() {
 func (m *Model) setPhase(p phase) {
 	m.phase = p
 	m.vp.GotoTop()
-}
-
-func count(n int, noun string) string {
-	if n == 1 {
-		return "1 " + noun
-	}
-	return fmt.Sprintf("%d %ss", n, noun)
 }
