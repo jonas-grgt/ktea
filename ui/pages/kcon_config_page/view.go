@@ -11,6 +11,7 @@ import (
 	"github.com/jonas-grgt/ktea/ui"
 	"github.com/jonas-grgt/ktea/ui/components/banner"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
+	"github.com/jonas-grgt/ktea/ui/connect"
 	"github.com/jonas-grgt/ktea/ui/diff"
 )
 
@@ -40,7 +41,7 @@ func (m *Model) content(width int) string {
 	switch {
 	case m.config != "":
 		// highlighted on every render to follow the theme
-		return ui.PrettyPrintJson(m.config)
+		return ui.PrettyPrintJson(m.visible(m.config))
 	case m.failed:
 		return ""
 	default:
@@ -48,10 +49,28 @@ func (m *Model) content(width int) string {
 	}
 }
 
+// visible is config as it is shown.
+func (m *Model) visible(config string) string {
+	if m.showSecrets {
+		return config
+	}
+	return connect.HideSecrets(config)
+}
+
+// visibleEdit is the edited config as it is shown, in which secrets that changed can be told apart.
+func (m *Model) visibleEdit() string {
+	if m.showSecrets {
+		return m.edited
+	}
+	return connect.HideSecretsSince(m.config, m.edited)
+}
+
+func (m *Model) hidesSecrets() bool { return m.visible(m.config) != m.config }
+
 // diff is what the edit changes. Once applied m.config is the edited one, so it is kept from before.
 func (m *Model) diff(width int) []string {
 	if m.phase != following {
-		m.hunks = diff.Lines(m.config, m.edited)
+		m.hunks = diff.Lines(m.visible(m.config), m.visibleEdit())
 	}
 	return diff.Render(m.hunks, width)
 }
@@ -81,6 +100,15 @@ func (m *Model) banner(width int) string {
 }
 
 func (m *Model) Shortcuts() []statusbar.Shortcut {
+	shortcuts := m.phaseShortcuts()
+	reviewed := m.phase == reviewing && connect.HideSecrets(m.edited) != m.edited
+	if reviewed || (m.phase == viewing && connect.HideSecrets(m.config) != m.config) {
+		return append(shortcuts, connect.SecretsShortcut(m.showSecrets, keymap.Hint(actionSecrets)))
+	}
+	return shortcuts
+}
+
+func (m *Model) phaseShortcuts() []statusbar.Shortcut {
 	edit := statusbar.Shortcut{Name: "Edit", Keybinding: keymap.Hint(actionEdit)}
 	back := func(name string) statusbar.Shortcut {
 		return statusbar.Shortcut{Name: name, Keybinding: keymap.Hint(actionBack)}

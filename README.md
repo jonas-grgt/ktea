@@ -489,6 +489,12 @@ The config is read again right before it is applied. If it was changed in the me
 diff with the new config is shown to confirm again. Values that Connect masks (`****`) have to be filled in, applying
 them would replace the real password. The file is only readable by you and removed when the editor closes.
 
+### Secrets in the config of a connector
+
+Passwords, tokens and the like are shown as `••••••` in a config and its diff, `s` shows them and hides them again. ktea
+recognises them by the name of the setting, and in URLs, so it can miss some. References such as `${file:…}` are shown.
+The editor and a copy (`c`) have the real values.
+
 ### Changing the offsets of a connector
 
 `o` on a connector (**Kafka Connect**) shows how far it is: the offsets of a sink in its topics, or the position of a

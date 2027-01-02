@@ -14,6 +14,7 @@ import (
 	"github.com/jonas-grgt/ktea/ui/components/cmdbar"
 	"github.com/jonas-grgt/ktea/ui/components/statusbar"
 	ktable "github.com/jonas-grgt/ktea/ui/components/table"
+	"github.com/jonas-grgt/ktea/ui/connect"
 )
 
 func (m *Model) View(ktx *kontext.ProgramKtx, renderer *ui.Renderer) string {
@@ -59,7 +60,10 @@ func (m *Model) content() string {
 	case m.phase == finished && m.outcome.Details != "":
 		return strings.ReplaceAll(m.outcome.Details, "\t", "    ")
 	case m.config != "":
-		return ui.PrettyPrintJson(m.config)
+		if m.showSecrets {
+			return ui.PrettyPrintJson(m.config)
+		}
+		return ui.PrettyPrintJson(connect.HideSecrets(m.config))
 	default:
 		return ""
 	}
@@ -103,9 +107,13 @@ func (m *Model) Shortcuts() []statusbar.Shortcut {
 	case m.phase == editing || m.phase == creating:
 		return nil
 	case m.phase == reviewing:
-		return []statusbar.Shortcut{
+		shortcuts := []statusbar.Shortcut{
 			{Name: "Create", Keybinding: keymap.Hint(actionCreate)}, edit("Edit Again"), back("Discard"),
 		}
+		if connect.HideSecrets(m.config) != m.config {
+			shortcuts = append(shortcuts, connect.SecretsShortcut(m.showSecrets, keymap.Hint(actionSecrets)))
+		}
+		return shortcuts
 	case m.phase == finished && m.created:
 		return []statusbar.Shortcut{edit("Edit Config"), back("Back to Connectors")}
 	case m.phase == finished && m.unclear && m.pending != "":

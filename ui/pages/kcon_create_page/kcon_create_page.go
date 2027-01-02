@@ -23,10 +23,11 @@ import (
 )
 
 var (
-	actionBack   = keymap.Define("kcon_create.back", "kcon_create", "esc")
-	actionPick   = keymap.Define("kcon_create.pick", "kcon_create", "enter")
-	actionEdit   = keymap.Define("kcon_create.edit", "kcon_create", "e")
-	actionCreate = keymap.Define("kcon_create.create", "kcon_create", "enter")
+	actionBack    = keymap.Define("kcon_create.back", "kcon_create", "esc")
+	actionPick    = keymap.Define("kcon_create.pick", "kcon_create", "enter")
+	actionEdit    = keymap.Define("kcon_create.edit", "kcon_create", "e")
+	actionCreate  = keymap.Define("kcon_create.create", "kcon_create", "enter")
+	actionSecrets = keymap.Define("kcon_create.secrets", "kcon_create", "s")
 )
 
 // ConnectAdmin is what the page needs of Kafka Connect.
@@ -63,6 +64,8 @@ type Model struct {
 	// name and config are those in pending
 	name   string
 	config string
+	// showSecrets is set to show the passwords in the config too
+	showSecrets bool
 	// created is set when the connector exists
 	created bool
 	// unclear is set when Connect gave no clear answer to creating a connector, so one can exist
@@ -134,6 +137,9 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (cmd tea.Cmd, handled bool) {
 		return m.pick(), true
 	case m.phase == reviewing && keymap.Matches(msg, actionCreate):
 		return m.create(), true
+	case m.phase != picking && keymap.Matches(msg, actionSecrets):
+		m.showSecrets = !m.showSecrets
+		return nil, true
 	case m.phase != picking && keymap.Matches(msg, actionEdit):
 		switch {
 		case m.phase == finished && m.created:
