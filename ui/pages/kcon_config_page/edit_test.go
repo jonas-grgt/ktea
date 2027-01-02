@@ -3,6 +3,7 @@ package kcon_config_page
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -262,4 +263,22 @@ func TestReadErrorIsGoneAfterARetry(t *testing.T) {
 
 	f.edit()
 	assert.NotContains(t, f.screen(), "unreachable")
+}
+
+func TestSecretsAreHiddenUntilShown(t *testing.T) {
+	const secret = "{\n  \"db.password\": \"s3cret\",\n  \"name\": \"my-sink\"\n}"
+	f := newFlow(kcadmin.NewMock(), strings.Replace(secret, "s3cret", "n3w", 1))
+	f.Update(kcadmin.ConfigReadMsg{Config: secret})
+	assert.NotContains(t, f.screen(), "s3cret")
+	f.Update(tests.Key('s'))
+	assert.Contains(t, f.screen(), "s3cret")
+	f.Update(tests.Key('s'))
+
+	cmd := f.Update(tests.Key('e'))
+	cmd = f.Update(kcadmin.ConfigReadMsg{Config: secret})
+	assert.Equal(t, secret, f.opened[0], "the editor has the real value")
+	f.Update(f.Update(cmd())())
+	assert.NotContains(t, f.screen(), "s3cret")
+	assert.NotContains(t, f.screen(), "n3w")
+	assert.Contains(t, f.screen(), "•••••• (changed)", "a changed secret is part of the diff")
 }

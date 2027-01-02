@@ -23,10 +23,11 @@ import (
 const notifierTag = "kcon-config-page"
 
 var (
-	actionBack  = keymap.Define("kcon_config.back", "kcon_config", "esc")
-	actionCopy  = keymap.Define("kcon_config.copy", "kcon_config", "c")
-	actionEdit  = keymap.Define("kcon_config.edit", "kcon_config", "e")
-	actionApply = keymap.Define("kcon_config.apply", "kcon_config", "enter")
+	actionBack    = keymap.Define("kcon_config.back", "kcon_config", "esc")
+	actionCopy    = keymap.Define("kcon_config.copy", "kcon_config", "c")
+	actionEdit    = keymap.Define("kcon_config.edit", "kcon_config", "e")
+	actionApply   = keymap.Define("kcon_config.apply", "kcon_config", "enter")
+	actionSecrets = keymap.Define("kcon_config.secrets", "kcon_config", "s")
 )
 
 // ConnectAdmin is what the page needs of Kafka Connect.
@@ -43,6 +44,8 @@ type Model struct {
 	connector   string
 	// config is the JSON shown, empty until it is read
 	config string
+	// showSecrets is set to show the passwords in the config too
+	showSecrets bool
 	// failed is set when the config could not be read, the notifier tells why
 	failed     bool
 	clipWriter clipper.Writer
@@ -68,7 +71,8 @@ type Model struct {
 	cancel context.CancelFunc
 }
 
-type configCopiedMsg struct{}
+// configCopiedMsg has hidden set when the copy has secrets that are not shown.
+type configCopiedMsg struct{ hidden bool }
 
 type copyErrMsg struct{ err error }
 
@@ -148,6 +152,11 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (cmd tea.Cmd, handled bool) {
 			return m.apply(), true
 		}
 		return nil, true
+	case keymap.Matches(msg, actionSecrets):
+		if m.phase == viewing || m.phase == reviewing || m.phase == finished {
+			m.showSecrets = !m.showSecrets
+		}
+		return nil, true
 	case keymap.Matches(msg, actionCopy):
 		if m.phase == viewing {
 			return m.copyConfig(), true
@@ -164,7 +173,7 @@ func (m *Model) copyConfig() tea.Cmd {
 	if err := m.clipWriter.Write(m.config); err != nil {
 		return ui.PublishMsg(copyErrMsg{err})
 	}
-	return ui.PublishMsg(configCopiedMsg{})
+	return ui.PublishMsg(configCopiedMsg{m.hidesSecrets()})
 }
 
 func (m *Model) Title() string {
@@ -229,8 +238,12 @@ func newNotifier() *cmdbar.NotifierCmdBar {
 	cmdbar.BindNotificationHandler(n, func(msg kcadmin.ConfigReadingErrMsg, m *notifier.Model) (bool, tea.Cmd) {
 		return true, m.ShowErrorMsg("Unable to read config", msg.Err)
 	})
-	cmdbar.BindNotificationHandler(n, func(_ configCopiedMsg, m *notifier.Model) (bool, tea.Cmd) {
-		m.ShowSuccessMsg("Config copied")
+	cmdbar.BindNotificationHandler(n, func(msg configCopiedMsg, m *notifier.Model) (bool, tea.Cmd) {
+		text := "Config copied"
+		if msg.hidden {
+			text += ", with the secrets that are hidden here"
+		}
+		m.ShowSuccessMsg(text)
 		return true, m.AutoHideCmd(notifierTag)
 	})
 	cmdbar.BindNotificationHandler(n, func(msg copyErrMsg, m *notifier.Model) (bool, tea.Cmd) {

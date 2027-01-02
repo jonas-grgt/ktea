@@ -287,3 +287,16 @@ func TestClone(t *testing.T) {
 	f = newFlowOf(kca, "old-sink")
 	assert.Contains(t, f.screen(), "✘ Unable to read the config of old-sink")
 }
+
+func TestSecretsAreHiddenInTheReview(t *testing.T) {
+	kca := newConnect()
+	f := newFlow(kca, `{"name": "my-sink", "db.password": "s3cret"}`)
+	f.press(tea.KeyEnter)
+	assert.NotContains(t, f.screen(), "s3cret")
+
+	f.press('s')
+	assert.Contains(t, f.screen(), "s3cret")
+
+	f.press(tea.KeyEnter)
+	assert.Contains(t, kca.created[0], "s3cret", "the real value is sent")
+}
