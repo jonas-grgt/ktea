@@ -68,8 +68,8 @@ type editedMsg struct {
 
 type checkedMsg struct {
 	background
-	problems []kcadmin.ConfigProblem
-	err      error
+	check kcadmin.ConfigCheck
+	err   error
 }
 
 type createdMsg struct {
@@ -165,12 +165,13 @@ func (m *Model) onEdited(msg editedMsg) tea.Cmd {
 		return m.finish(banner.Failure, "Not created, some values are masked",
 			"Fill in the real value of:\n\n"+strings.Join(masked, "\n"))
 	}
-	m.name, m.config = name, config
+	// it can be for another plugin now
+	m.name, m.config, m.types = name, config, nil
 	m.setPhase(checking)
 	id, kca := m.step.Start(), m.kca
 	return func() tea.Msg {
-		problems, err := kca.CheckConfig(config)
-		return checkedMsg{background{id}, problems, err}
+		check, err := kca.CheckConfig(config)
+		return checkedMsg{background{id}, check, err}
 	}
 }
 
@@ -178,8 +179,9 @@ func (m *Model) onChecked(msg checkedMsg) tea.Cmd {
 	if msg.err != nil {
 		return m.finish(banner.Failure, "Not created, the config could not be checked", msg.err.Error())
 	}
-	if len(msg.problems) > 0 {
-		return m.finishWith(connect.Refused("Not created", msg.problems))
+	m.types.Add(msg.check.Types)
+	if len(msg.check.Problems) > 0 {
+		return m.finishWith(connect.Refused("Not created", msg.check.Problems))
 	}
 	m.setPhase(reviewing)
 	return nil

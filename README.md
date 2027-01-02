@@ -491,9 +491,13 @@ them would replace the real password. The file is only readable by you and remov
 
 ### Secrets in the config of a connector
 
-Passwords, tokens and the like are shown as `••••••` in a config and its diff, `s` shows them and hides them again. ktea
-recognises them by the name of the setting, and in URLs, so it can miss some. References such as `${file:…}` are shown.
-The editor and a copy (`c`) have the real values.
+Secrets are shown as `••••••` in a config and its diff, `s` shows them and hides them again. ktea hides every setting
+that Connect reports as a `PASSWORD`, and every setting that Connect does not report at all, such as those of an Avro
+converter. A password inside a setting of another type, such as the URL of a JDBC connector, is shown.
+
+Connect reports the types when it checks the config, which ktea asks for when you open it. Some plugins connect to their
+database for that, so it can take a few seconds. Until then, and when it fails, all values are hidden except the name and
+class of the connector. The editor and a copy (`c`) always have the real values.
 
 ### Changing the offsets of a connector
 
@@ -761,7 +765,7 @@ committed offsets etc. All clusters bind port 9092, so only one runs at a time: 
 
 | Goal            | Compose file                     | What runs                                                                                                                                                  |
 |-----------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `make docker-up` | `docker/docker-compose.yml`       | broker on `localhost:9092`, Schema Registry on `:8081`, Kafka Connect on `:8083` (basic auth `admin` / `secret`) and `:8084` (no auth) with datagen connectors |
+| `make docker-up` | `docker/docker-compose.yml`       | broker on `localhost:9092`, Schema Registry on `:8081`, Kafka Connect on `:8083` (basic auth `admin` / `secret`) and `:8084` (no auth) with datagen connectors, of which `kafka-connect-datagen-secret` has a password in its config |
 | `make docker-up-ssl` | `docker/docker-compose-ssl.yml`   | a cluster only: PLAINTEXT on `9092`, SSL on `9093`, SASL_SSL on `9094` (users in `docker/cert/server-jaas.conf`), CA in `docker/cert/ca.crt`             |
 | `make docker-up-scram` | `docker/docker-compose-scram.yml` | Redpanda with SASL/SCRAM-SHA-256 (`admin` / `adminadmin`) and its Schema Registry on `:8081`                                                               |
 | `make docker-up-oauthbearer` | `docker/docker-compose-oauthbearer.yml` | Kafka with SASL/OAUTHBEARER on `9092` and a mock OIDC server whose token url is `http://localhost:8090/default/token` (any client id/secret, scope `kafka`) |

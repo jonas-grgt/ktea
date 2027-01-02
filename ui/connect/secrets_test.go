@@ -5,32 +5,42 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/jonas-grgt/ktea/kcadmin"
 )
 
-func TestHideSecrets(t *testing.T) {
+func TestHide(t *testing.T) {
+	var types Types
+	types.Add(map[string]string{"login": kcadmin.TypePassword, "db.password": "STRING", "name": "STRING"})
+
 	for line, shown := range map[string]string{
-		`"connection.password": "s3cret"`:                                    `"connection.password": "••••••"`,
-		`"a.basic.auth.user.info": "me:s3cret"`:                              `"a.basic.auth.user.info": "••••••"`,
-		`"aws.secret.access.key": "s3cret"`:                                  `"aws.secret.access.key": "••••••"`,
-		`"producer.override.sasl.jaas.config": "x password=\"s3cret\";"`:     `"producer.override.sasl.jaas.config": "••••••"`,
-		`"connection.uri": "mongodb://me:s3cret@host/db"`:                    `"connection.uri": "mongodb://me:••••••@host/db"`,
-		`"connection.url": "jdbc:mysql://h:3306/d?user=me&password=s3c&a=b"`: `"connection.url": "jdbc:mysql://h:3306/d?user=me&password=••••••&a=b"`,
+		`"login": "s3cret"`:           `"login": "••••••"`,
+		`"login": "a \"quoted\" one"`: `"login": "••••••"`,
+		`"login": "${file:/s:p}"`:     `"login": "••••••"`,
+		`"no.type": "x"`:              `"no.type": "••••••"`,
 		// nothing to hide
-		`"connection.password": "${file:/secrets:password}"`: `"connection.password": "${file:/secrets:password}"`,
-		`"connection.password": ""`:                          `"connection.password": ""`,
-		`"key.converter": "StringConverter"`:                 `"key.converter": "StringConverter"`,
-		`"url": "http://host:8081/a@b"`:                      `"url": "http://host:8081/a@b"`,
-		`"partition.key": "id"`:                              `"partition.key": "id"`,
-		`"some.token": null`:                                 `"some.token": null`,
+		`"db.password": "x"`:        `"db.password": "x"`,
+		`"login": ""`:               `"login": ""`,
+		`"login": null`:             `"login": null`,
+		`"name": "my-sink"`:         `"name": "my-sink"`,
+		`"connector.class": "Sink"`: `"connector.class": "Sink"`,
 	} {
-		assert.Equal(t, "{\n  "+shown+",\n  \"z\": \"1\"\n}", HideSecrets("{\n  "+line+",\n  \"z\": \"1\"\n}"))
+		assert.Equal(t, "{\n  "+shown+",\n  \"z\": \"\"\n}", types.Hide("{\n  "+line+",\n  \"z\": \"\"\n}"))
 	}
 }
 
+func TestAPasswordStaysOne(t *testing.T) {
+	var types Types
+	types.Add(map[string]string{"a": kcadmin.TypePassword, "b": "STRING"})
+	types.Add(map[string]string{"a": "STRING", "b": kcadmin.TypePassword})
+
+	assert.Equal(t, Types{"a": kcadmin.TypePassword, "b": kcadmin.TypePassword}, types)
+}
+
 func TestChangedSecretsAreMarked(t *testing.T) {
-	base := "{\n  \"a.password\": \"one\",\n  \"b.password\": \"two\"\n}"
+	base := "{\n  \"a\": \"one\",\n  \"b\": \"two\"\n}"
 
-	shown := HideSecretsSince(base, strings.Replace(base, "two", "three", 1))
+	shown := Types{"a": kcadmin.TypePassword}.HideSince(base, strings.Replace(base, "two", "three", 1))
 
-	assert.Equal(t, "{\n  \"a.password\": \"••••••\",\n  \"b.password\": \"•••••• (changed)\"\n}", shown)
+	assert.Equal(t, "{\n  \"a\": \"••••••\",\n  \"b\": \"•••••• (changed)\"\n}", shown)
 }

@@ -19,13 +19,24 @@ const configTimeout = 100 * time.Second
 // ConfigEditor changes the configuration of a connector. Its methods wait for the answer of Connect,
 // they are called from a tea.Cmd. A config is JSON as returned by ParseConfig.
 type ConfigEditor interface {
-	// CheckConfig asks Connect what is wrong with config, without changing anything.
-	// Connect does not report settings it does not know.
-	CheckConfig(config string) ([]ConfigProblem, error)
+	// CheckConfig asks Connect what is wrong with config and what its settings are, without changing anything.
+	// It can take a while, plugins may connect to the system they read or write.
+	CheckConfig(config string) (ConfigCheck, error)
 	// ApplyConfig replaces the config of the connector if it still is base, otherwise it returns a
 	// ConfigChangedError. An error that is ErrMaybeApplied leaves open whether the config was applied.
 	ApplyConfig(name, base, config string) error
 }
+
+// ConfigCheck is what Connect makes of a config.
+type ConfigCheck struct {
+	Problems []ConfigProblem
+	// Types are the types of the settings by name, such as TypePassword. Connect does not report settings it does not
+	// know, those of an Avro converter for example.
+	Types map[string]string
+}
+
+// TypePassword is the type of a setting that is secret.
+const TypePassword = "PASSWORD"
 
 // ConfigProblem is why Connect does not accept the value of a setting.
 type ConfigProblem struct {
@@ -124,13 +135,17 @@ func settingsOf(config string) map[string]any {
 	return settings
 }
 
-func (k *DefaultKcAdmin) CheckConfig(config string) ([]ConfigProblem, error) {
+func (k *DefaultKcAdmin) CheckConfig(config string) (ConfigCheck, error) {
 	class, _ := settingsOf(config)["connector.class"].(string)
 	if class == "" {
-		return []ConfigProblem{{"connector.class", "is required"}}, nil
+		return ConfigCheck{Problems: []ConfigProblem{{"connector.class", "is required"}}}, nil
 	}
 	type validation struct {
 		Configs []struct {
+			Definition struct {
+				Name string `json:"name"`
+				Type string `json:"type"`
+			} `json:"definition"`
 			Value struct {
 				Name   string   `json:"name"`
 				Errors []string `json:"errors"`
@@ -140,24 +155,25 @@ func (k *DefaultKcAdmin) CheckConfig(config string) ([]ConfigProblem, error) {
 	result, err := call[validation](k, http.MethodPut,
 		fmt.Sprintf("/connector-plugins/%s/config/validate", url.PathEscape(class)), config)
 	if err != nil {
-		return nil, err
+		return ConfigCheck{}, err
 	}
-	var problems []ConfigProblem
+	check := ConfigCheck{Types: make(map[string]string, len(result.Configs))}
 	_, versioned := settingsOf(config)[pluginVersion]
 	for _, c := range result.Configs {
 		if c.Value.Name == pluginVersion {
 			versioned = false
 		}
+		check.Types[c.Definition.Name] = c.Definition.Type
 		for _, message := range c.Value.Errors {
-			problems = append(problems, ConfigProblem{c.Value.Name, message})
+			check.Problems = append(check.Problems, ConfigProblem{c.Value.Name, message})
 		}
 	}
 	if versioned {
 		// it would be ignored without a word
-		problems = append(problems, ConfigProblem{pluginVersion,
+		check.Problems = append(check.Problems, ConfigProblem{pluginVersion,
 			"is not supported by this Connect, it always uses the latest version: remove the setting to use that one"})
 	}
-	return problems, nil
+	return check, nil
 }
 
 func (k *DefaultKcAdmin) ApplyConfig(name, base, config string) error {

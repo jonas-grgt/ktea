@@ -43,7 +43,11 @@ func (f *fakeConnect) CloneTemplate(name string) (string, error) {
 	return `{"name": null, "topics": "orders"}`, f.pluginsErr
 }
 
-func (f *fakeConnect) CheckConfig(string) ([]kcadmin.ConfigProblem, error) { return f.problems, nil }
+func (f *fakeConnect) CheckConfig(string) (kcadmin.ConfigCheck, error) {
+	return kcadmin.ConfigCheck{Problems: f.problems, Types: map[string]string{
+		"topics": "LIST", "db.login": kcadmin.TypePassword,
+	}}, nil
+}
 
 func (f *fakeConnect) CreateConnector(config string) error {
 	f.created = append(f.created, config)
@@ -290,9 +294,11 @@ func TestClone(t *testing.T) {
 
 func TestSecretsAreHiddenInTheReview(t *testing.T) {
 	kca := newConnect()
-	f := newFlow(kca, `{"name": "my-sink", "db.password": "s3cret"}`)
+	f := newFlow(kca, `{"name": "my-sink", "topics": "orders", "db.login": "s3cret", "no.type": "unkn0wn"}`)
 	f.press(tea.KeyEnter)
+	assert.Contains(t, f.screen(), "orders")
 	assert.NotContains(t, f.screen(), "s3cret")
+	assert.NotContains(t, f.screen(), "unkn0wn", "Connect does not tell that it is no secret")
 
 	f.press('s')
 	assert.Contains(t, f.screen(), "s3cret")

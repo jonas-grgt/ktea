@@ -169,6 +169,21 @@ services:
             "value.converter.schemas.enable": "false",
             "tasks.max": "1"
           }'
+
+        echo "Registering secret connector..."
+        # the password is not used, the broker has no TLS: it is there to see how ktea hides it
+        curl -u 'admin:secret' -i -X PUT -H "Content-Type:application/json" \
+          http://kafka-connect-secured:8083/connectors/kafka-connect-datagen-secret/config \
+          -d '{
+            "connector.class": "io.confluent.kafka.connect.datagen.DatagenConnector",
+            "kafka.topic": "dev.secret.events",
+            "quickstart": "product",
+            "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+            "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+            "value.converter.schemas.enable": "false",
+            "producer.override.ssl.truststore.password": "not-a-real-secret",
+            "tasks.max": "1"
+          }'
   kafka-connect-unsecured-init:
     image: curlimages/curl:latest
     depends_on:
@@ -202,5 +217,20 @@ services:
             "key.converter": "org.apache.kafka.connect.storage.StringConverter",
             "value.converter": "org.apache.kafka.connect.json.JsonConverter",
             "value.converter.schemas.enable": "false",
+            "tasks.max": "1"
+          }'
+
+        echo "Registering secret connector..."
+        # the password is not used, the broker has no TLS: it is there to see how ktea hides it
+        curl -i -X PUT -H "Content-Type:application/json" \
+          http://kafka-connect-unsecured:8084/connectors/kafka-connect-datagen-secret/config \
+          -d '{
+            "connector.class": "io.confluent.kafka.connect.datagen.DatagenConnector",
+            "kafka.topic": "dev.secret.events",
+            "quickstart": "product",
+            "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+            "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+            "value.converter.schemas.enable": "false",
+            "producer.override.ssl.truststore.password": "not-a-real-secret",
             "tasks.max": "1"
           }'

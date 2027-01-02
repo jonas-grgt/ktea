@@ -46,6 +46,14 @@ type Model struct {
 	config string
 	// showSecrets is set to show the passwords in the config too
 	showSecrets bool
+	// types tell which settings are secret, those without one are hidden
+	types connect.Types
+	// typesOf is the config of which the types were asked last, empty to ask them again
+	typesOf string
+	// typesReq is the request for the types, which is pending while typesPending is set
+	typesReq     async.Tracker
+	typesPending bool
+	typesErr     error
 	// failed is set when the config could not be read, the notifier tells why
 	failed     bool
 	clipWriter clipper.Writer
@@ -71,7 +79,7 @@ type Model struct {
 	cancel context.CancelFunc
 }
 
-// configCopiedMsg has hidden set when the copy has secrets that are not shown.
+// configCopiedMsg has hidden set when the copy has values that are not shown.
 type configCopiedMsg struct{ hidden bool }
 
 type copyErrMsg struct{ err error }
@@ -97,6 +105,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		return m.onApplied(msg)
+	case typesMsg:
+		if m.typesReq.Stale(msg.id) {
+			return nil
+		}
+		m.onTypes(msg)
+		return nil
 	case followedMsg:
 		if m.step.Stale(msg.id) {
 			// not waited for anymore, the connectors page still shows it
@@ -111,10 +125,11 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		m.config, m.failed = msg.Config, false
+		m.notifier.Update(msg)
 		if m.phase == opening {
-			m.notifier.Update(msg)
-			return m.openEditor(m.config)
+			return tea.Batch(m.readTypes(), m.openEditor(m.config))
 		}
+		return m.readTypes()
 	case kcadmin.ConfigReadingErrMsg:
 		if m.req.Stale(msg.ReqID) {
 			return nil
@@ -229,6 +244,28 @@ func (m *Model) read() tea.Cmd {
 	}
 }
 
+// readTypes asks Connect for the types of the settings in the config, unless that was done already.
+func (m *Model) readTypes() tea.Cmd {
+	if m.typesOf == m.config {
+		return nil
+	}
+	m.typesOf, m.typesPending, m.typesErr = m.config, true, nil
+	id, kca, config := m.typesReq.Start(), m.kca, m.config
+	return func() tea.Msg {
+		check, err := kca.CheckConfig(config)
+		return typesMsg{background{id}, check.Types, err}
+	}
+}
+
+func (m *Model) onTypes(msg typesMsg) {
+	m.typesPending, m.typesErr = false, msg.err
+	if msg.err != nil {
+		m.typesOf = ""
+		return
+	}
+	m.types.Add(msg.types)
+}
+
 func newNotifier() *cmdbar.NotifierCmdBar {
 	n := cmdbar.NewNotifierCmdBar(notifierTag)
 	cmdbar.BindNotificationHandler(n, func(_ kcadmin.ConfigReadMsg, m *notifier.Model) (bool, tea.Cmd) {
@@ -241,7 +278,7 @@ func newNotifier() *cmdbar.NotifierCmdBar {
 	cmdbar.BindNotificationHandler(n, func(msg configCopiedMsg, m *notifier.Model) (bool, tea.Cmd) {
 		text := "Config copied"
 		if msg.hidden {
-			text += ", with the secrets that are hidden here"
+			text += ", with the values that are hidden here"
 		}
 		m.ShowSuccessMsg(text)
 		return true, m.AutoHideCmd(notifierTag)

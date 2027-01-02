@@ -42,6 +42,7 @@ func newFlow(kca *kcadmin.MockKcAdmin, saves ...string) *flow {
 	}
 	f.Model, _ = New(tabs.NewMockKConTabNavigator(), kca, clipper.NewMock(), edit, "my-connect", "my-sink", false)
 	f.Update(kcadmin.ConfigReadMsg{Config: current})
+	f.Update(typesMsg{types: map[string]string{"tasks.max": "INT"}})
 	return f
 }
 
@@ -141,11 +142,11 @@ func TestOutcomes(t *testing.T) {
 func TestARefusedEditCanBeContinued(t *testing.T) {
 	refused := []kcadmin.ConfigProblem{{Setting: "tasks.max", Message: "Not a number"}}
 	const wrong = `{"name": "my-sink", "tasks.max": "abc"}`
-	f := newFlow(kcadmin.NewMock(kcadmin.WithCheckConfigFunc(func(config string) ([]kcadmin.ConfigProblem, error) {
+	f := newFlow(kcadmin.NewMock(kcadmin.WithCheckConfigFunc(func(config string) (kcadmin.ConfigCheck, error) {
 		if config == edited {
-			return nil, nil
+			return kcadmin.ConfigCheck{}, nil
 		}
-		return refused, nil
+		return kcadmin.ConfigCheck{Problems: refused}, nil
 	})), wrong, edited)
 
 	f.edit()
@@ -159,9 +160,9 @@ func TestARefusedEditCanBeContinued(t *testing.T) {
 }
 
 func TestInvalidJsonIsNotSent(t *testing.T) {
-	f := newFlow(kcadmin.NewMock(kcadmin.WithCheckConfigFunc(func(string) ([]kcadmin.ConfigProblem, error) {
+	f := newFlow(kcadmin.NewMock(kcadmin.WithCheckConfigFunc(func(string) (kcadmin.ConfigCheck, error) {
 		t.Fatal("sent to Connect")
-		return nil, nil
+		return kcadmin.ConfigCheck{}, nil
 	})), "{\n\"name\" \"my-sink\"}", `{"name": "my-sink", "password": "********"}`)
 
 	f.edit()
@@ -265,20 +266,55 @@ func TestReadErrorIsGoneAfterARetry(t *testing.T) {
 	assert.NotContains(t, f.screen(), "unreachable")
 }
 
+// secret has a password, a setting that is none, and one of which Connect does not tell.
+const secret = "{\n  \"db.login\": \"s3cret\",\n  \"name\": \"my-sink\",\n  \"no.type\": \"unkn0wn\",\n  \"topics\": \"orders\"\n}"
+
+func checksSecret(string) (kcadmin.ConfigCheck, error) {
+	return kcadmin.ConfigCheck{Types: map[string]string{
+		"db.login": kcadmin.TypePassword, "name": "STRING", "topics": "LIST",
+	}}, nil
+}
+
 func TestSecretsAreHiddenUntilShown(t *testing.T) {
-	const secret = "{\n  \"db.password\": \"s3cret\",\n  \"name\": \"my-sink\"\n}"
-	f := newFlow(kcadmin.NewMock(), strings.Replace(secret, "s3cret", "n3w", 1))
-	f.Update(kcadmin.ConfigReadMsg{Config: secret})
+	f := newFlow(kcadmin.NewMock(kcadmin.WithCheckConfigFunc(checksSecret)), strings.Replace(secret, "s3cret", "n3w", 1))
+
+	types := f.Update(kcadmin.ConfigReadMsg{Config: secret})
+	assert.Contains(t, f.screen(), "Asking Connect which values are secret")
+	assert.NotContains(t, f.screen(), "orders", "everything is hidden until it is known")
+	assert.Contains(t, f.screen(), "my-sink")
+
+	f.Update(types())
+	assert.NotContains(t, f.screen(), "Asking Connect")
+	assert.Contains(t, f.screen(), "orders")
 	assert.NotContains(t, f.screen(), "s3cret")
+	assert.NotContains(t, f.screen(), "unkn0wn")
 	f.Update(tests.Key('s'))
 	assert.Contains(t, f.screen(), "s3cret")
+	assert.Contains(t, f.screen(), "unkn0wn")
 	f.Update(tests.Key('s'))
 
-	cmd := f.Update(tests.Key('e'))
-	cmd = f.Update(kcadmin.ConfigReadMsg{Config: secret})
+	f.Update(tests.Key('e'))
+	cmd := f.Update(kcadmin.ConfigReadMsg{Config: secret})
 	assert.Equal(t, secret, f.opened[0], "the editor has the real value")
 	f.Update(f.Update(cmd())())
 	assert.NotContains(t, f.screen(), "s3cret")
 	assert.NotContains(t, f.screen(), "n3w")
 	assert.Contains(t, f.screen(), "•••••• (changed)", "a changed secret is part of the diff")
+}
+
+func TestEverythingIsHiddenWhenTheTypesAreUnknown(t *testing.T) {
+	f := newFlow(kcadmin.NewMock(kcadmin.WithCheckConfigFunc(func(string) (kcadmin.ConfigCheck, error) {
+		return kcadmin.ConfigCheck{}, errors.New("plugin not found (500)")
+	})))
+
+	f.Update(f.Update(kcadmin.ConfigReadMsg{Config: secret})())
+	assert.Contains(t, f.screen(), "plugin not found (500)")
+	assert.NotContains(t, f.screen(), "s3cret")
+	assert.NotContains(t, f.screen(), "orders")
+
+	f.Update(tests.Key('s'))
+	assert.Contains(t, f.screen(), "s3cret")
+	assert.NotContains(t, f.screen(), "plugin not found")
+
+	assert.NotNil(t, f.Update(kcadmin.ConfigReadMsg{Config: secret}), "they are asked again")
 }

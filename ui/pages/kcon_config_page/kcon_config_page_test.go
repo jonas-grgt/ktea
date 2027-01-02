@@ -21,6 +21,7 @@ const connectorConfig = "{\n  \"tasks.max\": \"1\",\n  \"topics\": \"orders\"\n}
 
 func newPage(clip clipper.Writer) *Model {
 	page, _ := New(tabs.NewMockKConTabNavigator(), kcadmin.NewMock(), clip, nil, "my-connect", "my-sink", false)
+	page.types.Add(map[string]string{"tasks.max": "INT", "topics": "LIST", "query": "STRING"})
 	return page
 }
 

@@ -54,7 +54,7 @@ func (m *Model) visible(config string) string {
 	if m.showSecrets {
 		return config
 	}
-	return connect.HideSecrets(config)
+	return m.types.Hide(config)
 }
 
 // visibleEdit is the edited config as it is shown, in which secrets that changed can be told apart.
@@ -62,7 +62,7 @@ func (m *Model) visibleEdit() string {
 	if m.showSecrets {
 		return m.edited
 	}
-	return connect.HideSecretsSince(m.config, m.edited)
+	return m.types.HideSince(m.config, m.edited)
 }
 
 func (m *Model) hidesSecrets() bool { return m.visible(m.config) != m.config }
@@ -75,7 +75,8 @@ func (m *Model) diff(width int) []string {
 	return diff.Render(m.hunks, width)
 }
 
-// banner tells how far the edit is, or how it ended. It is empty when nothing is edited.
+// banner tells how far the edit is, or how it ended. When nothing is edited it tells
+// why all values are hidden, if they are.
 func (m *Model) banner(width int) string {
 	text, level := "", banner.Progress
 	switch m.phase {
@@ -93,6 +94,17 @@ func (m *Model) banner(width int) string {
 		text = "Applied, waiting for the tasks to start…"
 	case finished:
 		text, level = m.outcome.Level.Mark()+m.outcome.Title, m.outcome.Level
+	case viewing:
+		switch {
+		case m.config == "" || m.showSecrets:
+			return ""
+		case m.typesPending:
+			text = "Asking Connect which values are secret, they are all hidden until then…"
+		case m.typesErr != nil:
+			text, level = "All values are hidden, Connect did not tell which are secret: "+m.typesErr.Error(), banner.Warning
+		default:
+			return ""
+		}
 	default:
 		return ""
 	}
@@ -101,8 +113,8 @@ func (m *Model) banner(width int) string {
 
 func (m *Model) Shortcuts() []statusbar.Shortcut {
 	shortcuts := m.phaseShortcuts()
-	reviewed := m.phase == reviewing && connect.HideSecrets(m.edited) != m.edited
-	if reviewed || (m.phase == viewing && connect.HideSecrets(m.config) != m.config) {
+	reviewed := m.phase == reviewing && m.types.Hide(m.edited) != m.edited
+	if reviewed || (m.phase == viewing && m.types.Hide(m.config) != m.config) {
 		return append(shortcuts, connect.SecretsShortcut(m.showSecrets, keymap.Hint(actionSecrets)))
 	}
 	return shortcuts

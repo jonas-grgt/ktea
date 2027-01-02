@@ -66,6 +66,8 @@ type Model struct {
 	config string
 	// showSecrets is set to show the passwords in the config too
 	showSecrets bool
+	// types tell which settings are secret, those without one are hidden
+	types connect.Types
 	// created is set when the connector exists
 	created bool
 	// unclear is set when Connect gave no clear answer to creating a connector, so one can exist
