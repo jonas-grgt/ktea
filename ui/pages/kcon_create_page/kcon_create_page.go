@@ -41,6 +41,8 @@ type Model struct {
 	editor      editor.Editor
 	navigator   tabs.KConTabNavigator
 	clusterName string
+	// cloned is the connector whose config is the start of the new one, empty to pick a plugin
+	cloned string
 
 	cmdBar *cmdbar.TableCmdsBar
 	border *border.Model
@@ -123,6 +125,7 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (cmd tea.Cmd, handled bool) {
 			// Connect is creating it, the outcome has to be seen
 			return nil, true
 		case m.phase == picking || m.created || m.unclear || m.plugins == nil:
+			// without plugins there is nothing to return to, as when a connector is cloned
 			return m.leave(), true
 		}
 		m.discard()
@@ -169,21 +172,27 @@ func (m *Model) showPlugins() {
 }
 
 func (m *Model) Title() string {
+	if m.cloned != "" {
+		return "Kafka Connect Clusters / " + m.clusterName + " / Clone " + m.cloned
+	}
 	return "Kafka Connect Clusters / " + m.clusterName + " / Create Connector"
 }
 
-// New creates the page and returns the command listing the plugins.
+// New creates the page and returns the command listing the plugins, or with cloned the one reading the config of
+// that connector.
 func New(
 	navigator tabs.KConTabNavigator,
 	kca ConnectAdmin,
 	edit editor.Editor,
 	clusterName string,
+	cloned string,
 ) (*Model, tea.Cmd) {
 	m := &Model{
 		kca:         kca,
 		editor:      edit,
 		navigator:   navigator,
 		clusterName: clusterName,
+		cloned:      cloned,
 		table:       ktable.NewDefaultTable(),
 		vp:          viewport.New(),
 		cmdBar: cmdbar.NewTableCmdsBar(
@@ -197,6 +206,9 @@ func New(
 	m.border = border.New(border.WithTitleFn(func() string {
 		return border.KeyValueTitle("Installed Plugins", fmt.Sprintf("%d/%d", len(m.shown), len(m.plugins)), true)
 	}))
+	if cloned != "" {
+		return m, m.openTemplate(func() (string, error) { return kca.CloneTemplate(cloned) })
+	}
 	return m, m.listPlugins()
 }
 

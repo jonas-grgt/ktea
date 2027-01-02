@@ -49,7 +49,10 @@ func (m *Model) content() string {
 	switch {
 	case m.phase == loading:
 		text := "Loading the installed plugins…"
-		if m.plugins != nil {
+		switch {
+		case m.cloned != "":
+			text = "Loading the config of " + m.cloned + "…"
+		case m.plugins != nil:
 			text = "Loading the settings of the plugin…"
 		}
 		return styles.FG(styles.Current.TextMuted).Render(text)

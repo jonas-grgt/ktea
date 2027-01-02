@@ -16,6 +16,8 @@ type ConnectorCreator interface {
 	// ConfigTemplate returns a config to fill in for a connector of class, as JSON. What has no value yet is null.
 	// The connector uses that version of the plugin, or the latest when version is empty.
 	ConfigTemplate(class, version string) (string, error)
+	// CloneTemplate returns the config of connector name to fill in for a new one, which needs a name of its own.
+	CloneTemplate(name string) (string, error)
 	// CreateConnector creates a connector with config, a result of ParseNewConfig. It never changes one that exists.
 	// An error that is ErrMaybeApplied leaves open whether it was created.
 	CreateConnector(config string) error
@@ -77,6 +79,21 @@ func (k *DefaultKcAdmin) ConfigTemplate(class, version string) (string, error) {
 		}
 	}
 	return "{\n" + strings.Join(lines, ",\n") + "\n}", nil
+}
+
+func (k *DefaultKcAdmin) CloneTemplate(name string) (string, error) {
+	settings, err := call[map[string]any](k, http.MethodGet,
+		fmt.Sprintf("/connectors/%s/config", url.PathEscape(name)), "")
+	if err != nil {
+		return "", err
+	}
+	delete(settings, "name")
+	config, err := formatConfig(settings)
+	if err != nil {
+		return "", err
+	}
+	// first, it is what has to be filled in
+	return strings.Replace(config, "{\n", "{\n  \"name\": null,\n", 1), nil
 }
 
 // isSecuritySetting tells whether it is one of the many settings of the Kafka clients a plugin has inside.

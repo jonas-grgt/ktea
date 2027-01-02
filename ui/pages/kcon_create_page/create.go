@@ -108,7 +108,7 @@ func (m *Model) pick() tea.Cmd {
 	if cursor < 0 || cursor >= len(m.shown) {
 		return nil
 	}
-	picked := m.shown[cursor]
+	kca, picked := m.kca, m.shown[cursor]
 	version := ""
 	if slices.ContainsFunc(m.plugins, func(p kcadmin.Plugin) bool {
 		return p.Class == picked.Class && p.Version != picked.Version
@@ -116,16 +116,24 @@ func (m *Model) pick() tea.Cmd {
 		// without it Connect uses the latest
 		version = picked.Version
 	}
+	return m.openTemplate(func() (string, error) { return kca.ConfigTemplate(picked.Class, version) })
+}
+
+// openTemplate reads a config to fill in and opens it.
+func (m *Model) openTemplate(read func() (string, error)) tea.Cmd {
 	m.setPhase(loading)
-	id, kca := m.step.Start(), m.kca
+	id := m.step.Start()
 	return func() tea.Msg {
-		template, err := kca.ConfigTemplate(picked.Class, version)
+		template, err := read()
 		return templateMsg{background{id}, template, err}
 	}
 }
 
 func (m *Model) onTemplate(msg templateMsg) tea.Cmd {
 	if msg.err != nil {
+		if m.cloned != "" {
+			return m.finish(banner.Failure, "Unable to read the config of "+m.cloned, msg.err.Error())
+		}
 		return m.finish(banner.Failure, "Unable to read the settings of the plugin", msg.err.Error())
 	}
 	m.template = msg.template
