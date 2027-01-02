@@ -17,7 +17,7 @@ If you're a **k9s** user, you'll love **ktea**!
 - *Record Consumption*: Consume records in text, JSON, and **Avro** formats, with powerful search capabilities.
 - *Consumer Group Insights*: Monitor consumer groups, view their members, track and reset offsets.
 - *Schema Registry Integration*: Browse, view, and register schemas effortlessly, with a compatibility check and a diff of every new version.
-- *Kafka Connect Integration*: Create, list, pause, resume, stop, restart, and delete connectors, view and edit their configuration and offsets, and unfold them to see the state of their tasks and why they failed.
+- *Kafka Connect Integration*: Create, clone, list, pause, resume, stop, restart, and delete connectors, view and edit their configuration and offsets, and unfold them to see the state of their tasks and why they failed.
 
 ## Contents
 
@@ -468,6 +468,10 @@ your editor. It has the settings that are required or important and have no defa
 Connect then checks the config, as it does when [editing one](#editing-the-config-of-a-connector). `enter` creates the
 connector after you reviewed it, and ktea shows whether its tasks run. A connector with the same name is never
 overwritten.
+
+`C` on a connector **clones** it: the same steps, starting with its config and only the name to fill in. Change what the
+two may not share as well, such as the topic or the file they write to. A clone has its own offsets, so it starts from
+the beginning unless its config says otherwise.
 
 ### Editing the config of a connector
 

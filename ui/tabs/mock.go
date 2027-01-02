@@ -223,11 +223,11 @@ func (m *MockKConTabNavigator) ToConnectorsPage(refresh bool) tea.Cmd {
 	}
 }
 
-type ToCreateConnectorPageCalledMsg struct{}
+type ToCreateConnectorPageCalledMsg struct{ Cloned string }
 
-func (m *MockKConTabNavigator) ToCreateConnectorPage() tea.Cmd {
+func (m *MockKConTabNavigator) ToCreateConnectorPage(cloned string) tea.Cmd {
 	return func() tea.Msg {
-		return ToCreateConnectorPageCalledMsg{}
+		return ToCreateConnectorPageCalledMsg{cloned}
 	}
 }
 

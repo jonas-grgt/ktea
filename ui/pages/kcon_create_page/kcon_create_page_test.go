@@ -38,6 +38,11 @@ func (f *fakeConnect) ConfigTemplate(class, version string) (string, error) {
 	return fmt.Sprintf(`{"name": null, "connector.class": %q}`, class), nil
 }
 
+func (f *fakeConnect) CloneTemplate(name string) (string, error) {
+	f.picked = name
+	return `{"name": null, "topics": "orders"}`, f.pluginsErr
+}
+
 func (f *fakeConnect) CheckConfig(string) ([]kcadmin.ConfigProblem, error) { return f.problems, nil }
 
 func (f *fakeConnect) CreateConnector(config string) error {
@@ -74,7 +79,9 @@ type flow struct {
 	others []tea.Msg
 }
 
-func newFlow(kca *fakeConnect, saves ...string) *flow {
+func newFlow(kca *fakeConnect, saves ...string) *flow { return newFlowOf(kca, "", saves...) }
+
+func newFlowOf(kca *fakeConnect, cloned string, saves ...string) *flow {
 	followInterval = time.Millisecond
 	f := &flow{saves: saves}
 	edit := func(text string, done func(string, error) tea.Msg) tea.Cmd {
@@ -84,7 +91,7 @@ func newFlow(kca *fakeConnect, saves ...string) *flow {
 		return func() tea.Msg { return done(save, nil) }
 	}
 	var cmd tea.Cmd
-	f.Model, cmd = New(tabs.NewMockKConTabNavigator(), kca, edit, "my-connect")
+	f.Model, cmd = New(tabs.NewMockKConTabNavigator(), kca, edit, "my-connect", cloned)
 	f.run(cmd)
 	return f
 }
@@ -259,4 +266,24 @@ func TestPluginsThatCannotBeListed(t *testing.T) {
 	assert.Contains(t, f.screen(), "✘ Unable to list the installed plugins")
 	assert.Contains(t, f.screen(), "connection refused")
 	assert.Equal(t, tabs.ToConnectorsPageCalledMsg{}, f.Update(tests.Key(tea.KeyEsc))())
+}
+
+func TestClone(t *testing.T) {
+	kca := newConnect()
+	f := newFlowOf(kca, "old-sink", filledIn)
+	assert.Equal(t, "old-sink", kca.picked)
+	assert.Equal(t, []string{`{"name": null, "topics": "orders"}`}, f.opened, "it is opened right away")
+	assert.Contains(t, f.screen(), "Not created yet: enter creates my-sink")
+
+	f.press(tea.KeyEnter)
+	assert.Contains(t, f.screen(), "✔ Created, 2/2 tasks running")
+
+	f = newFlowOf(kca, "old-sink", filledIn)
+	f.press(tea.KeyEsc)
+	assert.Equal(t, []tea.Msg{tabs.ToConnectorsPageCalledMsg{}}, f.others, "there are no plugins to return to")
+	assert.Len(t, kca.created, 1)
+
+	kca.pluginsErr = errors.New("connection refused")
+	f = newFlowOf(kca, "old-sink")
+	assert.Contains(t, f.screen(), "✘ Unable to read the config of old-sink")
 }

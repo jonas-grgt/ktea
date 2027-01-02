@@ -64,6 +64,14 @@ func TestConfigTemplate(t *testing.T) {
 	})
 }
 
+func TestCloneTemplate(t *testing.T) {
+	template, err := newFakeConnect(t, map[string]answer{"GET /connectors/my%20sink/config": {200,
+		`{"url":"a&b","name":"my sink","connector.class":"Sink"}`}}).CloneTemplate("my sink")
+
+	require.NoError(t, err)
+	assert.Equal(t, "{\n  \"name\": null,\n  \"connector.class\": \"Sink\",\n  \"url\": \"a&b\"\n}", template)
+}
+
 func TestParseNewConfig(t *testing.T) {
 	name, config, err := ParseNewConfig(`{"name": "my sink", "tasks.max": 2, "file": null}`)
 	require.NoError(t, err)

@@ -86,8 +86,8 @@ func (m *Model) ToConnectorOffsetsPage(connector string) tea.Cmd {
 	return cmd
 }
 
-func (m *Model) ToCreateConnectorPage() tea.Cmd {
-	page, cmd := kcon_create_page.New(m, m.kca, editor.Open("connector.json"), m.kconName)
+func (m *Model) ToCreateConnectorPage(cloned string) tea.Cmd {
+	page, cmd := kcon_create_page.New(m, m.kca, editor.Open("connector.json"), m.kconName, cloned)
 	m.active = page
 	m.statusbar.SetProvider(m.active)
 	return cmd

@@ -145,6 +145,7 @@ func TestActionsOnATaskApplyToItsConnector(t *testing.T) {
 	assert.Equal(t, tabs.ToConnectorConfigPageCalledMsg{Connector: "a-sink", Edit: true}, page.Update(tests.Key('e'))())
 	assert.Equal(t, tabs.ToConnectorOffsetsPageCalledMsg{Connector: "a-sink"}, page.Update(tests.Key('o'))())
 	assert.Equal(t, tabs.ToCreateConnectorPageCalledMsg{}, page.Update(tests.Ctrl('n'))())
+	assert.Equal(t, tabs.ToCreateConnectorPageCalledMsg{Cloned: "a-sink"}, page.Update(tests.Key('C'))())
 	page.Update(tests.Key(tea.KeyF2))
 	assert.Contains(t, renderTree(page), "a-sink will be deleted permanently")
 }

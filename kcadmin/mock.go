@@ -129,6 +129,10 @@ func (m *MockKcAdmin) ConfigTemplate(class, version string) (string, error) {
 	return "{}", nil
 }
 
+func (m *MockKcAdmin) CloneTemplate(name string) (string, error) {
+	return "{}", nil
+}
+
 func (m *MockKcAdmin) CreateConnector(config string) error {
 	return nil
 }

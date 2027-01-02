@@ -110,5 +110,6 @@ type KConTabNavigator interface {
 	// ToConnectorConfigPage shows the config of the connector, opened in the editor with edit.
 	ToConnectorConfigPage(connector string, edit bool) tea.Cmd
 	ToConnectorOffsetsPage(connector string) tea.Cmd
-	ToCreateConnectorPage() tea.Cmd
+	// ToCreateConnectorPage creates a connector from a plugin, or from the config of the connector cloned.
+	ToCreateConnectorPage(cloned string) tea.Cmd
 }
